@@ -124,7 +124,7 @@ export function App(props: AppProps) {
   const { actionHandlers, actionHandlersRef, openProject } = actionHandlersApi;
   const { handleClearFileContext, handleRequestFileContext } = fileViewerActionsApi;
   const { refreshManagedRoots } = managedRootActionsApi;
-  const { actionBarInputHistory, actionBarQueuedMessages, actionBarSession, canOpenSessionDrawer, detachedBoundSession, selectedKey, selectedRoot } = actionBarModelApi;
+  const { actionBarQueuedMessages, actionBarSession, canOpenSessionDrawer, detachedBoundSession, selectedKey, selectedRoot } = actionBarModelApi;
   const { drawerSessionSnapshot, handleAskUserAnswer, handleDrawerSessionFileClick, handleEditUserMessage, ideaUserMessageSummaries, rootSessionIndicators } = sessionViewModelApi;
   const { handleProjectTreeRefresh, renderRootGitContent, renderRootWorktreeContent } = projectSidebarModelApi;
   const { handleRelayAction, publicStandaloneVersion, relayActionDisabled, relayActionLabel, setStandaloneRemoteOpen, showUpdateButton, standalonePage, standaloneRemoteOpen, updateBusy, updateHelp, updateLabel, updateSummary } = relayChromeApi;
@@ -295,7 +295,6 @@ export function App(props: AppProps) {
               detachedBoundSession={false}
               editDraftRequest={editDraftRequest}
               queuedMessages={actionBarQueuedMessages}
-              inputHistory={actionBarInputHistory}
               onSendMessage={handleSendMessage}
               onSetPlanMode={handleSetPlanMode}
               onCancelCurrentTurn={handleCancelCurrentTurn}
@@ -599,7 +598,6 @@ export function App(props: AppProps) {
               detachedBoundSession={detachedBoundSession}
               editDraftRequest={editDraftRequest}
               queuedMessages={actionBarQueuedMessages}
-              inputHistory={actionBarInputHistory}
               onSendMessage={handleSendMessage}
               onSetPlanMode={handleSetPlanMode}
               onCancelCurrentTurn={handleCancelCurrentTurn}

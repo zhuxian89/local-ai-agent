@@ -1,4 +1,3 @@
-import { sessionInputHistory } from "../sessionModel";
 import { useMemo } from "react";
 import type { useAppFoundation } from "./useAppFoundation";
 import type { useCurrentRoot } from "./useCurrentRoot";
@@ -16,7 +15,6 @@ export function useActionBarModel({ appFoundationApi, currentRootApi, sessionSel
   const { queuedMessagesBySessionRef, sessionCacheRef } = appFoundationApi;
   const { currentRootId } = currentRootApi;
   const { activeBoundSessionKey, currentSession, interactionMode, isDrawerOpen, queueVersion, rootSessionKey, selectedSession } = sessionSelectionApi;
-  const { getSessionSnapshot } = sessionCacheStateApi;
 
   const selectedRoot =
     (selectedSession?.root_id as string | undefined) || currentRootId || "";
@@ -59,13 +57,6 @@ export function useActionBarModel({ appFoundationApi, currentRootApi, sessionSel
     (actionBarSession as any)?.key ||
     (actionBarSession as any)?.session_key ||
     "";
-  const actionBarInputHistory = sessionInputHistory(
-    getSessionSnapshot(
-      ((actionBarSession as any)?.root_id as string | undefined) ||
-        currentRootId,
-      actionBarSession as any,
-    ) || (actionBarSession as any),
-  );
   const isBoundSessionInMain =
     !!activeBoundSessionKey &&
     selectedKey === activeBoundSessionKey &&
@@ -82,5 +73,5 @@ export function useActionBarModel({ appFoundationApi, currentRootApi, sessionSel
     );
   }, [actionBarSessionKey, currentRootId, queueVersion, rootSessionKey]);
 
-  return { actionBarInputHistory, actionBarQueuedMessages, actionBarSession, canOpenSessionDrawer, detachedBoundSession, selectedKey, selectedRoot };
+  return { actionBarQueuedMessages, actionBarSession, canOpenSessionDrawer, detachedBoundSession, selectedKey, selectedRoot };
 }

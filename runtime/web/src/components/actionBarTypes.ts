@@ -59,7 +59,6 @@ export type ActionBarProps = {
     mode?: "replace" | "append";
   } | null;
   queuedMessages?: QueuedMessageInfo[];
-  inputHistory?: string[];
   onSendMessage?: (
     message: string,
     mode: SessionMode,

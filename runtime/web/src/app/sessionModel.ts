@@ -124,26 +124,6 @@ export function latestExchangeText(
   return "";
 }
 
-export function sessionInputHistory(
-  session:
-    | { exchanges?: Array<{ role?: string; content?: string }> }
-    | null
-    | undefined,
-): string[] {
-  const exchanges = Array.isArray(session?.exchanges) ? session.exchanges : [];
-  const items: string[] = [];
-  for (const exchange of exchanges) {
-    if (exchange?.role !== "user") {
-      continue;
-    }
-    const content = String(exchange.content || "").trim();
-    if (content) {
-      items.push(content);
-    }
-  }
-  return items;
-}
-
 export function toSessionItem(
   rootID: string | null | undefined,
   session: any,
