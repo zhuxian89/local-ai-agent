@@ -15,6 +15,7 @@ export const meetingTurnStatus = {
 // 议题区底部三个动作的说明：只出现在悬停提示里（手机上没有悬停，靠按钮文字和状态行讲清楚）。
 export const DISCUSS_HINT = "只让成员讨论还没谈拢的议题，再来一轮";
 export const DECIDE_HINT = "你逐条选定每个议题的结论，不必等讨论轮次跑完";
+export const REOPEN_HINT = "对计划不满意：写下纠正方向，成员重新讨论一轮后再生成新计划";
 export const OVERRIDE_HINT = "不采用任何成员的结论，由你写下方向，直接生成正式计划";
 
 export function meetingMemberAlias(index: number) {

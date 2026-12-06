@@ -34,6 +34,9 @@ func meetingPrompt(run Run, round MeetingRound, turn MeetingTurn, standards stri
 				return path.Base(doc) == meetingSummaryDoc || path.Base(path.Dir(doc)) == "01-独立提案"
 			})
 			scope = "只处理本轮清单中尚未对齐的条目。逐条回应需要更新的条目，提交首次表态、立场变化或会影响结论的新证据。维持对同一版本的有效立场时省略该条，没有更新就提交空 items。后台沿用已达成的共识，修订在本轮结束时生效。\n\n"
+			if round.ReopenedNote != "" {
+				scope = reopenedReviewScope(round) + scope
+			}
 		}
 		exampleID := "<清单条目编号>"
 		if run.Snapshot.TopicMode == TopicSingle {
@@ -87,6 +90,9 @@ func meetingPrompt(run Run, round MeetingRound, turn MeetingTurn, standards stri
 			if len(round.Decisions) > 0 {
 				inputs = append(inputs, round.doc(meetingDecisionDoc))
 			}
+		}
+		if round.ReopenedNote != "" {
+			task += reopenedPlanNote(round)
 		}
 		if previous := previousMeetingPlan(round, turn.ID); previous != nil {
 			task += " 按作者退回的理由修订上一稿，处理前次核对提出的异议。"
@@ -323,4 +329,14 @@ func (a *meetingReadAudit) paths() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return append([]string(nil), a.read...)
+}
+
+func reopenedReviewScope(round MeetingRound) string {
+	return fmt.Sprintf("作者看过正式计划后不满意，纠正方向在作者补充的 %s。请对照上一稿 `%s`，逐条对照本轮清单。仍成立的立场可沿用，有冲突请说明原因或提出修订。\n\n",
+		round.ReopenedNote, DocRelPath(round.RunID, round.RejectedPlanDoc))
+}
+
+func reopenedPlanNote(round MeetingRound) string {
+	return fmt.Sprintf(" 参照作者补充的 %s 和上一稿 `%s`。新计划必须按作者的纠正方向调整，以作者最新裁决为准，写明与上一稿的主要差异。",
+		round.ReopenedNote, DocRelPath(round.RunID, round.RejectedPlanDoc))
 }

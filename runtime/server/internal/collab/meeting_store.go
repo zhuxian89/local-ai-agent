@@ -48,7 +48,11 @@ type MeetingRound struct {
 	Decisions        []MeetingDecision          `json:"decisions,omitempty"`
 	AuthorOverride   string                     `json:"author_override,omitempty"`
 	PlanResolutions  []MeetingPlanResolution    `json:"plan_resolutions,omitempty"`
-	QuickRunID       string                     `json:"-"`
+	// ReopenedNote 非空表示本轮沿用作者对上一稿的纠正方向，值是作者纠正方向所在的补充条目编号。
+	ReopenedNote string `json:"reopened_note,omitempty"`
+	// RejectedPlanDoc 是被作者退回的上一稿正式计划的原始路径，供成员和主笔对照。
+	RejectedPlanDoc string `json:"rejected_plan_doc,omitempty"`
+	QuickRunID      string `json:"-"`
 }
 
 type MeetingTurn struct {

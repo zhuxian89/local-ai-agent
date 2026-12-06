@@ -235,6 +235,15 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
           );
           detail.docs.push(revisedPlan);
           break;
+        case "reopen": {
+          const note = { id: "m-01-006", kind: "author", status: "done", body: action.text, at: at(33) };
+          round.turns.push(note);
+          detail.run.round++;
+          detail.run.current_step = "review";
+          detail.run.status = "running";
+          detail.meeting.rounds.push({ ...newRound(detail.run.round, "running"), reopened_note: note.id });
+          break;
+        }
         case "finish":
           detail.run.status = "completed";
           break;
@@ -752,5 +761,18 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await expect(page.getByRole("button", { name: "作者裁决", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "确认并开始实现" })).toBeVisible();
   assert.deepEqual(submitted, [{ action: "plan", round: 1, override_all: true, text: direction }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const reopen = page.getByRole("button", { name: "回到讨论", exact: true });
+  await reopen.click();
+  const submitCorrection = page.getByRole("button", { name: "按这个方向重新讨论" });
+  await expect(submitCorrection).toBeDisabled();
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await reopen.click();
+  const correction = "保留旧接口，只修复重复请求";
+  await page.getByRole("textbox", { name: /写下要纠正的方向/ }).fill(correction);
+  await submitCorrection.click();
+  await expect(page.getByText("按你的纠正重新讨论", { exact: true })).toBeVisible();
+  await expect(reopen).toHaveCount(0);
+  assert.deepEqual(submitted.at(-1), { action: "reopen", round: 1, plan_id: "m-01-005", text: correction });
   assert.deepEqual(errors, []);
 });

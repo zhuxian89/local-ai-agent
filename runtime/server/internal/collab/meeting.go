@@ -114,7 +114,9 @@ func (r *MeetingRound) addTurn(run Run, kind, slotID, replyTo string) {
 	case meetingReview:
 		doc = r.doc("02-互评/" + memberName + ".md")
 	case meetingPlan:
-		if currentMeetingPlan(*r) == nil {
+		// 固定路径只给整场会议的第一份计划。回到讨论开的轮次即使还没有计划，也要用新路径：
+		// 否则后台读到上一稿，会把新计划当作“已经交付”而不再调用主笔。
+		if currentMeetingPlan(*r) == nil && r.ReopenedNote == "" {
 			doc = MeetingPlanDoc
 		} else {
 			doc = r.doc(fmt.Sprintf("05-正式计划-m-%02d-%03d.md", r.Number, len(r.Turns)+1))
@@ -259,9 +261,13 @@ func (s *Service) MeetingAction(ctx context.Context, rootID, runID string, input
 		}
 		detail.Rounds[run.Round-1] = round
 		inputs := append([]string{MeetingTopicDoc}, meetingNoteInputs(detail.Rounds...)...)
+		if round.RejectedPlanDoc != "" {
+			inputs = append(inputs, round.RejectedPlanDoc)
+		}
 		run.Round++
 		run.CurrentStep, run.Status, run.ErrorMessage = meetingReview, RunStatusRunning, ""
-		round = MeetingRound{RunID: run.ID, Number: run.Round, Inputs: inputs, Items: round.Items}
+		round = MeetingRound{RunID: run.ID, Number: run.Round, Inputs: inputs, Items: round.Items,
+			ReopenedNote: round.ReopenedNote, RejectedPlanDoc: round.RejectedPlanDoc}
 		round.addMembers(run, meetingReview)
 	case "plan":
 		if active || run.CurrentStep != meetingAligned || hasPendingMeetingAnswer(round) {
@@ -297,6 +303,13 @@ func (s *Service) MeetingAction(ctx context.Context, rootID, runID string, input
 		}
 		run.Status, run.ErrorMessage = RunStatusCompleted, ""
 		run.CompletedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	case "reopen":
+		next, err := reopenMeetingDiscussion(root, &run, &round, detail.Rounds[:run.Round-1], input, active)
+		if err != nil {
+			return RunDetail{}, err
+		}
+		updatedRounds = append(updatedRounds, round)
+		round = next
 	case "revise_plan", "implement":
 		if active || run.CurrentStep != meetingReady || run.Status == RunStatusCompleted {
 			return RunDetail{}, errors.New("请先生成并核对正式计划，已结束的会议不能再开始实现")

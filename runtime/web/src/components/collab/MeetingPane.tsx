@@ -10,7 +10,7 @@ import { MeetingComposer } from "./MeetingComposer";
 import { MeetingDecisions } from "./MeetingDecisions";
 import { MeetingPositionDetails } from "./MeetingPositionDetails";
 import { collabPermissionLabel } from "./collabModelDisplay";
-import { DECIDE_HINT, DISCUSS_HINT, describeMeetingMember, meetingCandidateLabel, meetingItemState, meetingItemStateLabels, OVERRIDE_HINT } from "./meetingDisplay";
+import { DECIDE_HINT, DISCUSS_HINT, REOPEN_HINT, describeMeetingMember, meetingCandidateLabel, meetingItemState, meetingItemStateLabels, OVERRIDE_HINT } from "./meetingDisplay";
 import "./MeetingPane.css";
 
 const topicDoc = "00-会议议题.md";
@@ -58,6 +58,7 @@ export function MeetingPane({
   const [selectedQuickTemplate, setSelectedQuickTemplate] = useState<string>();
   const [error, setError] = useState("");
   const [reasonDraft, setReasonDraft] = useState({ planId: "", text: "" });
+  const [reopening, setReopening] = useState<false | { planId: string; text: string }>(false);
   const [pendingJump, setPendingJump] = useState("");
   const timeline = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -76,6 +77,7 @@ export function MeetingPane({
   const canStartFromPartial = awaiting && !alignedPhase && !writing &&
     (run.current_step === "proposal" || run.current_step === "review" && current?.turns.some((turn) => turn.kind === "review" && turn.status === "done"));
   const plan = current?.turns.filter((turn) => turn.kind === "plan").at(-1);
+  const reopenDraft = reopening && reopening.planId === plan?.id ? reopening : undefined;
   const planDoc = plan?.doc || firstPlanDoc;
   const planDisputed = current?.turns.some((turn) => turn.kind === "confirmation" && turn.status === "done" && turn.confirmed === false &&
     (turn.plan_id === plan?.id || !turn.plan_id && planDoc === firstPlanDoc));
@@ -119,10 +121,11 @@ export function MeetingPane({
     try {
       await onAction(action);
       setDeciding(false);
-      if (action.action === "next") {
+      if (action.action === "next" || action.action === "reopen") {
         setOpenRounds({});
         following.current = true;
       }
+      if (action.action === "reopen") setReopening(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "会议操作失败");
     }
@@ -223,7 +226,7 @@ export function MeetingPane({
       <button type="button" className="meeting-round-toggle" aria-expanded={open}
         onClick={() => { following.current = false; setOpenRounds((old) => ({ ...old, [round.number]: !open })); }}>
         <strong>第 {round.number} 轮</strong>
-        <span>{open ? round.number === 1 ? hasReviews ? "互评" : "独立提案" : "轮流讨论" :
+        <span>{open ? round.number === 1 ? hasReviews ? "互评" : "独立提案" : round.reopened_note ? "按你的纠正重新讨论" : "轮流讨论" :
           [proposals ? `${proposals} 份提案` : "", `${reviews} 份互评`, round.summary_doc && `${consensus} 共识 · ${disputeCount} 分歧${pendingCount > 0 ? ` · ${pendingCount} 待表态` : ""}`].filter(Boolean).join(" · ")}</span>
         <CollabIcon name="chevron" />
       </button>
@@ -301,7 +304,7 @@ export function MeetingPane({
         <ol className="meeting-phases" aria-label="会议流程">
           {phases.map((label, index) => <li key={label} aria-current={index === stage ? "step" : undefined}
             data-complete={index < stage}>{label}</li>)}
-          {!compact && meeting.rounds.length > 0 && <li className="meeting-round-tag" aria-label="当前轮次">{singleTopic ? "单议题" : "多议题"} · 第 {current.number}/{maxRounds} 轮</li>}
+          {!compact && meeting.rounds.length > 0 && <li className="meeting-round-tag" aria-label="当前轮次">{singleTopic ? "单议题" : "多议题"} · 第 {current.number}{current.number <= maxRounds && `/${maxRounds}`} 轮</li>}
         </ol>
         <MeetingModels run={run} meeting={meeting} current={current} agents={agents} busy={busy}
           onProcess={onProcess} onEdit={!compact && !meeting.quick_run_id && run.status !== "completed" &&
@@ -346,7 +349,18 @@ export function MeetingPane({
           <span className="meeting-muted">会议已结束，没有进入实现。方案保存在正式计划里。</span>
           <button type="button" className="collab-btn-secondary" onClick={() => onDoc(planDoc)}><CollabIcon name="file" />查看正式计划</button>
         </div>}
-        {run.current_step === "ready" && !finishedOnly && <div className="meeting-next-actions">
+        {run.current_step === "ready" && !finishedOnly && reopenDraft && <div className="meeting-next-actions">
+          <label className="meeting-plan-reason">写下要纠正的方向。成员讨论后，你可以重新生成计划。
+            <textarea rows={4} autoFocus value={reopenDraft.text} placeholder="例如：不要新建缓存层，直接在现有接口里加本地缓存，别引入新依赖。"
+              onChange={(event) => setReopening({ ...reopenDraft, text: event.target.value })} />
+          </label>
+          <button type="button" className="collab-btn-secondary" disabled={readyBusy} onClick={() => setReopening(false)}>取消</button>
+          <button type="button" className="collab-btn-primary" disabled={readyBusy || !reopenDraft.text.trim()}
+            onClick={() => void act({ action: "reopen", round: current.number, plan_id: reopenDraft.planId, text: reopenDraft.text.trim() })}>
+            <CollabIcon name="back" />按这个方向重新讨论
+          </button>
+        </div>}
+        {run.current_step === "ready" && !finishedOnly && !reopenDraft && <div className="meeting-next-actions">
           <span className="meeting-muted">正式计划已生成，开始实现前请先查看</span>
           <button type="button" className="collab-btn-secondary" onClick={() => onDoc(planDoc)}><CollabIcon name="file" />查看正式计划</button>
           {quickTemplates.length > 0 && <select aria-label="实现模板" value={quickTemplateID} onChange={(event) => setSelectedQuickTemplate(event.target.value)}>
@@ -362,6 +376,8 @@ export function MeetingPane({
             <button type="button" className="collab-btn-secondary" disabled={readyBusy || !planReason.trim()}
               onClick={() => void act({ action: "revise_plan", round: current.number, plan_id: plan.id, text: planReason })}><CollabIcon name="back" />退回主笔修订</button>
           </>}
+          {plan && awaiting && <button type="button" className="collab-btn-secondary" disabled={readyBusy} title={REOPEN_HINT}
+            onClick={() => setReopening({ planId: plan.id, text: "" })}><CollabIcon name="back" />回到讨论</button>}
           <button type="button" className="collab-btn-secondary" disabled={readyBusy}
             title="不改代码，会议到此结束，方案保留在正式计划里"
             onClick={() => void act({ action: "finish", round: current.number })}><CollabIcon name="check" />只要方案，结束会议</button>

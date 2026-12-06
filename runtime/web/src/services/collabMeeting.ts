@@ -15,6 +15,8 @@ export interface MeetingRound {
   decisions?: MeetingDecision[];
   author_override?: string;
   plan_resolutions?: { plan_id: string; action: "revise_plan" | "implement"; reason: string }[];
+  /** 本轮讨论采用的作者纠正条目编号 */
+  reopened_note?: string;
 }
 
 export interface MeetingTurn {
@@ -84,5 +86,6 @@ export type MeetingAction = { round: number } & (
   | { action: "plan"; decisions?: MeetingDecision[]; override_all?: boolean; text?: string }
   | { action: "revise_plan"; plan_id: string; text: string }
   | { action: "finish" }
+  | { action: "reopen"; plan_id: string; text: string }
   | { action: "implement"; plan_id?: string; text?: string; quick_template_id?: string }
 );
