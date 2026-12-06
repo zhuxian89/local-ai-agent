@@ -63,6 +63,7 @@ type MeetingTurn struct {
 	Body          string             `json:"body,omitempty"`
 	LiveSeq       int                `json:"live_seq,omitempty"`
 	At            time.Time          `json:"at"`
+	FinishedAt    string             `json:"finished_at,omitempty"`
 	ReplyTo       string             `json:"reply_to,omitempty"`
 	Mentions      []string           `json:"mentions,omitempty"`
 	Positions     []MeetingPosition  `json:"positions,omitempty"`

@@ -1,5 +1,6 @@
 @import "tailwindcss/theme.css";
 @import "tailwindcss/utilities.css";
+@plugin "@tailwindcss/typography";
 @source "../node_modules/@json-render/shadcn/dist/index.js";
 
 .standalone-add-project { margin: 8px; padding: 7px 10px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--panel-bg); color: var(--text-primary); cursor: pointer; text-align: left; font: inherit; }

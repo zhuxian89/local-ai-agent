@@ -478,19 +478,19 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await expect(page.locator(".collab-sidebar .sidebar-service-footer .file-tree-relay-action")).toBeVisible();
   await page.getByRole("button", { name: "收起运行列表" }).first().click();
   if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, "desktop-light.png") });
-  const discussRemaining = page.getByRole("button", { name: "只讨论剩余分歧", exact: true });
+  const discussRemaining = page.getByRole("button", { name: "继续讨论未决议题", exact: true });
   const firstItems = detail.meeting.rounds[0].items;
   detail.meeting.rounds[0].items = firstItems.map((item) => ({ ...item, aligned: true }));
   update();
   await expect(page.getByRole("button", { name: "生成正式计划", exact: true })).toBeVisible();
   await expect(discussRemaining).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "再讨论一轮", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "继续讨论未决议题", exact: true })).toHaveCount(0);
   detail.meeting.rounds[0].items = firstItems;
   update();
   await discussRemaining.click();
   await expect(page.getByRole("button", { name: /第 1 轮.*份提案/ })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: /第 2 轮.*轮流讨论/ })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText("还有 2 项分歧未对齐，请你裁决")).toBeVisible();
+  await expect(page.getByText("还有 2 项分歧，请你人工裁决")).toBeVisible();
   await expect(page.locator("#meeting-m-02-002")).toContainText('未识别的条目编号："D01"');
   await page.locator(".meeting-summary .meeting-item summary").first().click();
   await expect(firstItem.getByText("本轮重述未通过校验（引文与正文不匹配），沿用上一轮有效立场")).toBeVisible();
@@ -520,8 +520,8 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   });
   await expect.poll(overflow).toEqual([0, 0]);
   if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, "phone.png") });
-  await page.getByRole("button", { name: "裁决", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "逐条裁决" });
+  await page.getByRole("button", { name: "人工裁决", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "人工裁决" });
   const generate = dialog.getByRole("button", { name: "生成正式计划" });
   const expand = dialog.getByRole("button", { name: "展开原文、理由和出处" });
   await expand.first().click();
@@ -532,7 +532,7 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await dialog.getByRole("radio", { name: "都不采纳，我来写" }).click();
   await dialog.getByLabel("D1 裁决说明").fill("读取已有库再验证");
   await dialog.getByRole("button", { name: "关闭裁决" }).click();
-  await page.getByRole("button", { name: "裁决", exact: true }).click();
+  await page.getByRole("button", { name: "人工裁决", exact: true }).click();
   await dialog.getByRole("button", { name: "上一条" }).click();
   await expect(dialog.getByLabel("D1 裁决说明")).toHaveValue("读取已有库再验证");
   await dialog.getByRole("button", { name: "下一条" }).click();
@@ -552,6 +552,10 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await page.getByRole("button", { name: "退回主笔修订" }).click();
   await page.getByLabel("实现模板").selectOption(quickTemplate.id);
   await expect(page.getByText("实现权限 只读", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "查看正式计划", exact: true })).toBeVisible();
+  await expect(page.getByText("正式计划已生成，开始实现前请先查看")).toBeVisible();
+  await expect(page.getByRole("button", { name: "打开计划文档" }).first()).toBeVisible();
+
   await page.getByRole("button", { name: "确认并开始实现" }).click();
   await expect(page.getByRole("button", { name: /会议.*正式计划已确认/ })).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".meeting-compact-line button")).toHaveCount(1);
@@ -669,8 +673,8 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
       id: "D3", slot_id: "member-3", version_id: "D3-v1", stance: "agree", source: "author",
     },
     {
-      // 成员 3 是提案人（上面有可采纳的提案），但这轮互评的控制块无效：未确认的互评不能被他的提案遮掉。
-      id: "D3", slot_id: "member-3", turn_id: "m-01-006", version_id: "D3-v1", stance: "unconfirmed", issue: "控制块无效",
+      // 成员 3 是提案人（上面有可采纳的提案），但这轮互评的结论格式有误，未计入：未确认的互评不能被他的提案遮掉。
+      id: "D3", slot_id: "member-3", turn_id: "m-01-006", version_id: "D3-v1", stance: "unconfirmed", issue: "结论格式有误，未计入",
     },
   ];
   detail.run.snapshot.members = [
@@ -690,24 +694,24 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await autoCollapsedToggle.click();
   await expect(autoCollapsedToggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".meeting-summary .meeting-item")).toHaveCount(4);
-  // 没有人反对、只是有成员没有有效表态的议题叫「待确认」，不再混进「分歧」：D3 待确认，D4 才是分歧。
+  // 没有人反对、只是有成员没有有效表态的议题叫「待表态」，不再混进「分歧」：D3 待表态，D4 才是分歧。
   const badgeOf = (id) => page.locator(".meeting-summary .meeting-item", { hasText: id }).locator(".meeting-item-badge");
-  await expect(badgeOf("D3")).toHaveText("待确认");
+  await expect(badgeOf("D3")).toHaveText("待表态");
   await expect(badgeOf("D4")).toHaveText("分歧");
-  await expect(page.locator(".meeting-summary-pill[data-state='pending']")).toHaveText("1 待确认");
+  await expect(page.locator(".meeting-summary-pill[data-state='pending']")).toHaveText("1 待表态");
   await expect(page.locator(".meeting-summary-pill[data-state='disputed']")).toHaveText("1 分歧");
-  await expect(page.locator(".meeting-next-actions")).toContainText("1 项分歧、1 项待确认");
+  await expect(page.locator(".meeting-next-actions")).toContainText("1 项分歧、1 项待表态");
 
   // 3 成员条目（2 同意 + 1 未确认无原话）：裁决弹窗里必须展示 3 家，并写明「2 同意 · 1 未确认」与未确认原因
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "提前裁决", exact: true }).click();
-  const threeDialog = page.getByRole("dialog", { name: "逐条裁决" });
+  await page.getByRole("button", { name: "人工裁决", exact: true }).click();
+  const threeDialog = page.getByRole("dialog", { name: "人工裁决" });
   await expect(threeDialog).toContainText("2 同意 · 2 未确认");
   await expect(threeDialog.getByRole("radio", { name: /^采纳/ })).toHaveCount(2);
   const readonlyCards = threeDialog.locator(".decision-option--readonly");
   // 只读卡：成员 2（引文不匹配）和成员 3 的未确认互评；提案人对自己提案的默认同意不单独成卡。
   await expect(readonlyCards).toHaveCount(2);
-  await expect(readonlyCards.filter({ hasText: "控制块无效" })).toHaveCount(1);
+  await expect(readonlyCards.filter({ hasText: "结论格式有误，未计入" })).toHaveCount(1);
   const unconfirmedCard = readonlyCards.filter({ hasText: "引文与正文不匹配" });
   await expect(unconfirmedCard).toHaveCount(1);
   await expect(unconfirmedCard).toContainText("未确认");
@@ -721,8 +725,8 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // 弹窗开着时数据变了：选过的方案不再可采纳（例如该成员重试后引文没了），这一条不能还显示「已处理」。
-  await page.getByRole("button", { name: "提前裁决", exact: true }).click();
-  const staleDialog = page.getByRole("dialog", { name: "逐条裁决" });
+  await page.getByRole("button", { name: "人工裁决", exact: true }).click();
+  const staleDialog = page.getByRole("dialog", { name: "人工裁决" });
   await staleDialog.getByRole("radio", { name: /^采纳/ }).first().click();
   await expect(staleDialog).toContainText("已处理 1");
   const adoptedQuote = threeMemberProposal.quote;
@@ -736,8 +740,8 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   threeMemberPositions[0].quote = "同意 30 秒上限，同时保留抖动因子";
   update();
   await staleDialog.getByRole("button", { name: "关闭裁决" }).click();
-  await page.getByRole("button", { name: "否决全部，按我方向", exact: true }).click();
-  const overrideDialog = page.getByRole("dialog", { name: "否决全部议题" });
+  await page.getByRole("button", { name: "我自己定方向", exact: true }).click();
+  const overrideDialog = page.getByRole("dialog", { name: "我自己定方向" });
   const overrideSubmit = overrideDialog.getByRole("button", { name: "按我的方向生成正式计划" });
   await expect(overrideSubmit).toBeDisabled();
   const direction = "全部否决，直接按方案 C 重写接口并保留兼容层";

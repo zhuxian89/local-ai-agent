@@ -13,7 +13,7 @@ func TestMeetingDecisionFlowEndToEnd(t *testing.T) {
 	runDecisionFlow(t, nil)
 }
 
-// 下一轮只讨论未对齐的议题：待确认的议题补上有效表态后变成共识，有人反对的议题仍然保留反对。
+// 下一轮只讨论未对齐的议题：待表态的议题补上有效表态后变成共识，有人反对的议题仍然保留反对。
 func TestMeetingNextRoundResolvesPendingItemsWithoutLosingObjections(t *testing.T) {
 	var followUpPrompts []StageTurnRequest
 	runDecisionFlow(t, func(ctx context.Context, service *Service, root, id string, runner *meetingTestRunner) {
@@ -67,9 +67,9 @@ func TestMeetingNextRoundResolvesPendingItemsWithoutLosingObjections(t *testing.
 			t.Fatalf("claude's corrected restatement must replace the flagged vote: %#v", two)
 		}
 		summary, err := ReadRunDoc(root, id, second.Meeting.Rounds[1].SummaryDoc)
-		// D1：没有任何成员改变立场 → 僵持（原有规则），反对没有被抹掉；没人回应的待确认提案仍是待确认。
+		// D1：没有任何成员改变立场 → 僵持（原有规则），反对没有被抹掉；没人回应的待表态提案仍是待表态。
 		if err != nil || !strings.Contains(summary, "## C2 补充限流（共识）") || !strings.Contains(summary, "## D1 统一入口（僵持）") ||
-			!strings.Contains(summary, "## D2 待确认的提案（待确认）") || !strings.Contains(summary, "## D3 待确认的提案（待确认）") || !d1.Stalled {
+			!strings.Contains(summary, "## D2 未命名的提案（待表态）") || !strings.Contains(summary, "## D3 未命名的提案（待表态）") || !d1.Stalled {
 			t.Fatalf("round 2 summary labels are wrong: %v\n%s", err, summary)
 		}
 	})
@@ -140,7 +140,7 @@ func runDecisionFlow(t *testing.T, followUp func(context.Context, *Service, stri
 		return d.Run.CurrentStep == meetingAligned && d.Run.Status == RunStatusWaitingUser
 	})
 	items := first.Meeting.Rounds[0].Items
-	// 没有给出有效提案的成员，正文会被收成「待确认的提案」（D2、D3），不丢他的内容；它们同样要作者表态。
+	// 没有给出有效提案的成员，正文会被收成「未命名的提案」（D2、D3），不丢他的内容；它们同样要作者表态。
 	if len(items) != 5 || items[3].ID != "D2" || items[4].ID != "D3" {
 		t.Fatalf("expected C1, D1, C2 plus the two unconfirmed proposals D2, D3: %#v", items)
 	}
@@ -160,19 +160,19 @@ func runDecisionFlow(t *testing.T, followUp func(context.Context, *Service, stri
 		vote(c1, "two").Quote != "`retry.go:20` 的上限可行，同意" {
 		t.Fatalf("C1 must be a consensus with claude's vote intact: %#v", c1)
 	}
-	// D1：引文真的对不上的同意仍然计入并提醒；有人反对，所以是分歧而不是待确认。
+	// D1：引文真的对不上的同意仍然计入并提醒；有人反对，所以是分歧而不是待表态。
 	two := vote(d1, "two")
 	if d1.Aligned || meetingItemPending(d1) || two.Stance != "agree" || two.Issue != "引文与正文不匹配" ||
 		two.Quote != "" || two.RejectedQuote != "这句话根本不在正文里" || vote(d1, "three").Stance != "disagree" {
 		t.Fatalf("D1 must stay a dispute with claude's agree kept and flagged: %#v", d1)
 	}
-	// C2：没有人反对，只有一位漏答 → 待确认，不是分歧，也不是共识。
+	// C2：没有人反对，只有一位漏答 → 待表态，不是分歧，也不是共识。
 	if c2.Aligned || !meetingItemPending(c2) || vote(c2, "three").Stance != "unconfirmed" || vote(c2, "two").Stance != "agree" {
 		t.Fatalf("C2 must be pending: %#v", c2)
 	}
 	summary, err := ReadRunDoc(root, id, first.Meeting.Rounds[0].SummaryDoc)
 	if err != nil || !strings.Contains(summary, "## C1 指数退避（共识）") || !strings.Contains(summary, "## D1 统一入口（分歧待讨论）") ||
-		!strings.Contains(summary, "## C2 补充限流（待确认）") || !strings.Contains(summary, "未采纳的引文（正文中找不到）：`这句话根本不在正文里`") {
+		!strings.Contains(summary, "## C2 补充限流（待表态）") || !strings.Contains(summary, "未采纳的引文（正文中找不到）：`这句话根本不在正文里`") {
 		t.Fatalf("summary document labels are wrong: %v\n%s", err, summary)
 	}
 
@@ -208,7 +208,7 @@ func runDecisionFlow(t *testing.T, followUp func(context.Context, *Service, stri
 			t.Fatalf("%s: a rejected decision changed the meeting state to %s", name, detail.Run.CurrentStep)
 		}
 	}
-	// 正确的裁决：D1 采纳成员 1 的方案，C2（待确认）和两个待确认的提案也要作者表态。
+	// 正确的裁决：D1 采纳成员 1 的方案，C2（待表态）和两个未命名的提案也要作者表态。
 	if err := act(with(adopt(d1, "one"), adopt(c2, "one"))); err != nil {
 		t.Fatalf("a complete valid decision set was rejected: %v", err)
 	}

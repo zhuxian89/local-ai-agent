@@ -208,9 +208,11 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
       await expect(pane.locator(".remote-phone-composer .remote-phone-activity")).toHaveCount(1);
     }
     await expect(pane.getByText(/检测到工作区文件变更/)).toHaveCount(0);
-    await pane.getByRole("button", { name: "确认需求", exact: true }).click();
+    await expect(pane.getByText("此时还不会开始执行")).toBeVisible();
+    await pane.getByRole("button", { name: "整理需求文档", exact: true }).click();
     const document = pane.getByRole("textbox", { name: "需求确认文档正文" });
     await expect(document).toHaveValue(doc);
+    await expect(pane.getByText("点击后开始执行，之后需求不再修改")).toBeVisible();
     await pane.getByRole("button", { name: "继续聊" }).click();
     const editor = pane.locator('[contenteditable="true"]');
     await editor.fill("从原消息继续");
@@ -231,7 +233,7 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
     await expect(row).toHaveAttribute("data-kind", mode);
     await expect(row.locator(".collab-run-title")).toHaveText("保留会话位置");
     await row.click();
-    await page.getByRole("button", { name: "已确认需求", exact: true }).click();
+    await page.getByRole("button", { name: "查看需求理解", exact: true }).click();
     await expect(document).toHaveValue(confirmed);
     await expect(document).toHaveAttribute("readonly", "");
     await pane.getByRole("button", { name: "对话", exact: true }).click();

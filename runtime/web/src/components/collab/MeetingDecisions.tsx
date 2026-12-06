@@ -76,7 +76,7 @@ export function MeetingDecisions({
     // 按具体立场判断是否已经作为选项显示，不能按成员去重：同一成员有可采纳的提案时，他的未确认互评也要显示。
     // 提案人对自己提案的默认同意（source=author）不是一次表态，不单独显示。
     : positions.filter((position) => !options.has(adoptValue(position)) && position.source !== "author");
-  const dialogTitle = overrideMode ? "否决全部议题" : singleTopic ? "选择方案" : "逐条裁决";
+  const dialogTitle = overrideMode ? "我自己定方向" : singleTopic ? "选择方案" : "人工裁决";
   const primary = overrideMode
     ? { label: "按我的方向生成正式计划", icon: "file" as const, run: () => onOverride(overrideText.trim()) }
     : complete || singleTopic
@@ -95,7 +95,7 @@ export function MeetingDecisions({
         <span>{dialogTitle}</span>
         <div className="decision-head-actions">
           {!overrideMode && <button type="button" className="decision-override-btn" disabled={busy}
-            onClick={() => setOverrideMode(true)}>一键否决所有议题</button>}
+            onClick={() => setOverrideMode(true)}>我自己定方向</button>}
           <CollabIconButton icon="close" label="关闭裁决" onClick={onClose} />
         </div>
       </header>
@@ -115,7 +115,7 @@ export function MeetingDecisions({
       <div className="collab-modal-body decision-body" ref={body}>
         {overrideMode ? <div className="decision-override-panel">
           <p className="decision-override-hint">
-            将一键否决本轮全部{totalItems > 0 ? ` ${totalItems} 项` : ""}共识与分歧议题，由主笔直接按你给出的方向生成正式计划与修改方案。
+            将不采用本轮全部{totalItems > 0 ? ` ${totalItems} 项` : ""}共识与分歧议题，不采用任何成员的结论，由主笔直接按你写下的方向生成正式计划与修改方案。
           </p>
           <textarea
             aria-label="作者修改方向"
@@ -217,7 +217,7 @@ export function MeetingDecisions({
       <footer className="decision-footer">
         {overrideMode
           ? (items.length > 0 && <button type="button" className="collab-btn-secondary" disabled={busy}
-            onClick={() => setOverrideMode(false)}>{singleTopic ? "返回选择方案" : "返回逐条裁决"}</button>)
+            onClick={() => setOverrideMode(false)}>{singleTopic ? "返回选择方案" : "返回人工裁决"}</button>)
           : (!singleTopic && <button type="button" className="collab-btn-secondary" disabled={busy || index === 0}
             onClick={() => setIndex(index - 1)}>上一条</button>)}
         <button type="button" className="collab-btn-primary" disabled={primaryDisabled} onClick={primary.run}>

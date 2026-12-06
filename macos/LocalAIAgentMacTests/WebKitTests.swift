@@ -381,6 +381,66 @@ final class WebKitTests: XCTestCase {
     }
 
     @MainActor
+    func testRelayTabBarReordersNodesAndBlocksWindowDrag() async throws {
+        let sampleFrames = [
+            NSRect(x: 0, y: 0, width: 120, height: 24),
+            NSRect(x: 123, y: 0, width: 70, height: 24),
+            NSRect(x: 196, y: 0, width: 110, height: 24),
+        ]
+        XCTAssertEqual(RelayTabBar.targetSlot(forCenterX: 165, startSlot: 0, frames: sampleFrames), 1)
+        XCTAssertEqual(RelayTabBar.targetSlot(forCenterX: 260, startSlot: 0, frames: sampleFrames), 2)
+        XCTAssertEqual(RelayTabBar.targetSlot(forCenterX: 50, startSlot: 2, frames: sampleFrames), 0)
+
+        try await withFixture { _, controller in
+            controller.showWindow(nil)
+            controller.selectModeSegment(1)
+            let names = ["Hostdzire-linux", "mac-idea", "Hostdzire-win10", "新加坡 18G"]
+            let tabs = names.enumerated().map { idx, name in
+                self.addTestNode("n-\(idx)", account: "work", to: controller, name: name)
+            }
+            controller.selectNode(tabs[0].node)
+            let window = try XCTUnwrap(controller.window)
+            window.setFrame(NSRect(x: 0, y: 50, width: 1200, height: 600), display: true)
+            controller.updateRelayBar()
+            window.contentView?.superview?.layoutSubtreeIfNeeded()
+
+            func titleButtonsInOrder() -> [NSButton] {
+                func all(_ v: NSView) -> [NSButton] { (v as? NSButton).map { [$0] } ?? v.subviews.flatMap(all) }
+                window.contentView?.superview?.layoutSubtreeIfNeeded()
+                return all(controller.relayBar)
+                    .filter { names.contains($0.title) }
+                    .sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+            }
+
+            XCTAssertFalse(controller.relayBar.mouseDownCanMoveWindow)
+            let initialButtons = titleButtonsInOrder()
+            XCTAssertEqual(initialButtons.map(\.title), names)
+            for button in initialButtons {
+                XCTAssertFalse(button.mouseDownCanMoveWindow)
+                XCTAssertFalse(button.superview?.mouseDownCanMoveWindow ?? true)
+            }
+
+            // Drag slot 0 ("Hostdzire-linux") to slot 2 ("Hostdzire-win10")
+            controller.relayBar.reorderVisibleTab(from: 0, to: 2)
+            XCTAssertEqual(controller.relayTabs.map(\.name), ["mac-idea", "Hostdzire-win10", "Hostdzire-linux", "新加坡 18G"])
+            XCTAssertEqual(titleButtonsInOrder().map(\.title), ["mac-idea", "Hostdzire-win10", "Hostdzire-linux", "新加坡 18G"])
+            XCTAssertTrue(controller.page === tabs[0].page)
+
+            // Drag slot 3 ("新加坡 18G") to slot 0
+            controller.relayBar.reorderVisibleTab(from: 3, to: 0)
+            XCTAssertEqual(controller.relayTabs.map(\.name), ["新加坡 18G", "mac-idea", "Hostdzire-win10", "Hostdzire-linux"])
+            XCTAssertEqual(titleButtonsInOrder().map(\.title), ["新加坡 18G", "mac-idea", "Hostdzire-win10", "Hostdzire-linux"])
+
+            // Verify appearance refresh in both Dark and Light appearances
+            for appearanceName: NSAppearance.Name in [.darkAqua, .aqua] {
+                window.appearance = NSAppearance(named: appearanceName)
+                controller.relayBar.refreshChrome()
+                controller.relayBar.displayIfNeeded()
+            }
+        }
+    }
+
+    @MainActor
     func testSameNodeIDInTwoAccountsHasSeparateWebStorageAndDrafts() async throws {
         try await withFixture { _, controller in
             controller.selectModeSegment(1)

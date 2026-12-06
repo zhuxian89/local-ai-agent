@@ -112,7 +112,7 @@ func TestMeetingVersionVotesAndExactDecision(t *testing.T) {
 	}
 	failed := alignMeetingItems(run, MeetingRound{Number: 3, Items: []MeetingItem{second}, Turns: []MeetingTurn{
 		vote("r5", "one", "D1-v3", "agree", "我同意"),
-		{Kind: meetingReview, SlotID: "two", Status: StepStatusDone, PositionIssue: "控制块无效"},
+		{Kind: meetingReview, SlotID: "two", Status: StepStatusDone, PositionIssue: "结论格式有误，未计入"},
 	}})[0]
 	if failed.Aligned || failed.Positions[1].Stance != "unconfirmed" {
 		t.Fatalf("无效控制块不能沿用上一轮表态形成共识: %#v", failed)
@@ -191,11 +191,11 @@ func TestMeetingProposalRecoveryAndPositionIssues(t *testing.T) {
 		return d.Run.CurrentStep == meetingAligned && d.Run.Status == RunStatusWaitingUser
 	})
 	current := done.Meeting.Rounds[0]
-	if len(done.Meeting.Rounds) != 1 || len(current.Items) != 1 || current.Items[0].Proposal.Issue != "控制块无效" {
+	if len(done.Meeting.Rounds) != 1 || len(current.Items) != 1 || current.Items[0].Proposal.Issue != "结论格式有误，未计入" {
 		t.Fatalf("部分交付的首轮互评: %#v", done.Meeting)
 	}
 	summary, err := ReadRunDoc(root, run.ID, current.SummaryDoc)
-	for _, want := range []string{"恢复的原文", "成员1 · codex · 提案未交付", "控制块缺失", "控制块无效", "出处待补"} {
+	for _, want := range []string{"恢复的原文", "成员1 · codex · 提案未交付", "没有给出结论", "结论格式有误，未计入", "出处待补"} {
 		if err != nil || !strings.Contains(summary, want) {
 			t.Fatalf("交接稿缺 %q: %v\n%s", want, err, summary)
 		}

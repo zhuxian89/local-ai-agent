@@ -142,6 +142,7 @@ func (s *AppContext) RunStageTurn(ctx context.Context, req collab.StageTurnReque
 		FastService:            req.FastService,
 		PlanMode:               &planMode,
 		ReadOnly:               req.ReadOnly,
+		DeveloperInstructions:  req.DeveloperInstructions,
 		ExplicitRuntimeOptions: true,
 		ReturnErrorOnCancel:    true,
 		StreamFilter:           req.StreamFilter,

@@ -121,8 +121,8 @@ func TestMeetingItemPendingIsNotADispute(t *testing.T) {
 	run := Run{Snapshot: TemplateSnapshot{Members: []MemberSlot{{SlotID: "one", Agent: "codex"}, {SlotID: "two", Agent: "claude"}}}}
 	round := MeetingRound{Items: []MeetingItem{{ID: "D1", Title: "统一入口", Positions: []MeetingPosition{agree, unconfirmed}}}}
 	doc := renderMeetingItems(run, round)
-	if !strings.Contains(doc, "## D1 统一入口（待确认）") || strings.Contains(doc, "分歧待讨论") {
-		t.Fatalf("the summary document must label a vote-less item 待确认, not 分歧: %s", doc)
+	if !strings.Contains(doc, "## D1 统一入口（待表态）") || strings.Contains(doc, "分歧待讨论") {
+		t.Fatalf("the summary document must label a vote-less item 待表态, not 分歧: %s", doc)
 	}
 	// 仍然没有「全员同意」：后台继续追问没有表态的成员，下一轮只问他们。
 	if round.Items[0].Aligned {
@@ -152,7 +152,7 @@ func TestLocateMeetingQuoteKeepsLiteralAsterisks(t *testing.T) {
 	}
 }
 
-// 单议题是在多个候选方案里选，不是补齐一张票：后台文档和页面都不能把它标成「待确认」。
+// 单议题是在多个候选方案里选，不是补齐一张票：后台文档和页面都不能把它标成「待表态」。
 func TestSingleTopicItemIsNeverPending(t *testing.T) {
 	item := MeetingItem{Candidates: []MeetingPosition{{Stance: "propose"}},
 		Positions: []MeetingPosition{{Stance: "agree"}, {Stance: "agree"}, {Stance: "unconfirmed"}}}

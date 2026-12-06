@@ -29,6 +29,7 @@ export interface MeetingTurn {
   body?: string;
   live_seq?: number;
   at: string;
+  finished_at?: string;
   reply_to?: string;
   mentions?: string[];
   positions?: MeetingPosition[];

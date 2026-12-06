@@ -148,7 +148,7 @@ export function RequirementPane({
       disabled={busy}
       onClick={() => void act("generate", modelSelection.current)}
     >
-      {state.version ? "重新整理" : "确认需求"}
+      {state.version ? "重新整理" : "整理需求文档"}
     </button>
   );
 
@@ -194,7 +194,9 @@ export function RequirementPane({
                   ? "模型处理中…"
                   : state.version && stale
                     ? "有新对话，文档还没更新"
-                    : "聊清楚后，确认并整理文档"}
+                    : state.version
+                      ? "文档已是最新，在文档页确认后才会开始执行"
+                      : "聊清楚后点「整理需求文档」，生成确认文档（此时还不会开始执行）"}
               </span>
               {generate}
             </div>
@@ -281,6 +283,7 @@ export function RequirementPane({
                 >
                   确认并开始{modeName(target)}
                 </button>
+                {!stale && <span>点击后开始执行，之后需求不再修改</span>}
                 <button
                   type="button"
                   className="collab-quiet-link"

@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
-const meetingPositionsIntro = "正文完整保留观点与依据。最后另起一行输出一个控制块，quote 必须逐字引用正文中的原话，出处用真实项目相对路径和行号。"
+const meetingPositionsIntro = "正文完整保留观点与依据。最后另起一行输出一个控制块，控制块里的 JSON 必须完整闭合，输出前检查每个 [ 和 { 都已写出对应的 ] 和 }。quote 必须逐字引用正文中的原话，出处用真实项目相对路径和行号。"
 const meetingProposalExample = `{"id":%q,"title":"条目标题","stance":"propose","quote":"正文中的方案","citations":[{"file_path":"src/app.go","line_start":12}]}`
 const meetingReviewExample = `{"id":%q,"version_id":"<清单版本号>","stance":"agree","quote":"正文中的原话","checked":"一句话说明依据（可省略）","citations":[{"file_path":"src/app.go","line_start":12}]}`
 
@@ -20,10 +21,13 @@ func meetingPositionsFormat(example string) string {
 
 func parseMeetingPositions(root string, round MeetingRound, turn MeetingTurn, blocks []ControlBlock) ([]MeetingPosition, *bool, string) {
 	if len(blocks) == 0 {
-		return nil, nil, "控制块缺失"
+		return nil, nil, "没有给出结论"
 	}
 	if len(blocks) != 1 || blocks[0].Err != nil || blocks[0].Unclosed {
-		return nil, nil, "控制块无效"
+		return nil, nil, "结论格式有误，未计入"
+	}
+	if blocks[0].Repaired {
+		log.Printf("[collab] meeting turn=%s control block repaired: missing closing brackets", turn.ID)
 	}
 	var data struct {
 		Kind      string            `json:"kind"`
@@ -31,16 +35,16 @@ func parseMeetingPositions(root string, round MeetingRound, turn MeetingTurn, bl
 		Confirmed *bool             `json:"confirmed"`
 	}
 	if err := json.Unmarshal(blocks[0].Payload, &data); err != nil {
-		return nil, nil, "控制块无效"
+		return nil, nil, "结论格式有误，未计入"
 	}
 	if turn.Kind == meetingConfirm {
 		if data.Kind == "meeting-confirmation" && data.Confirmed != nil {
 			return nil, data.Confirmed, ""
 		}
-		return nil, nil, "控制块无效"
+		return nil, nil, "结论格式有误，未计入"
 	}
 	if data.Kind != "meeting-positions" || data.Items == nil {
-		return nil, nil, "控制块无效"
+		return nil, nil, "结论格式有误，未计入"
 	}
 	var positions []MeetingPosition
 	var unknownIDs []string
@@ -203,7 +207,7 @@ func meetingCandidates(run Run, round MeetingRound) []MeetingItem {
 		}
 		if len(proposals) == before {
 			proposals = append(proposals, MeetingPosition{Stance: "unconfirmed", Quote: strings.TrimSpace(turn.Body),
-				TurnID: turn.ID, SlotID: turn.SlotID, Doc: turn.Doc, Agent: turn.Agent, Issue: firstNonEmpty(turn.PositionIssue, "控制块未提供提案")})
+				TurnID: turn.ID, SlotID: turn.SlotID, Doc: turn.Doc, Agent: turn.Agent, Issue: firstNonEmpty(turn.PositionIssue, "没有给出提案")})
 		}
 	}
 	if run.Snapshot.TopicMode == TopicSingle && len(proposals) > 0 {
@@ -224,7 +228,7 @@ func meetingCandidates(run Run, round MeetingRound) []MeetingItem {
 		proposal.ID = fmt.Sprintf("%c%d", prefix, next[prefix])
 		next[prefix]++
 		proposal.VersionID = proposal.ID + "-v1"
-		items = append(items, MeetingItem{ID: proposal.ID, Title: firstNonEmpty(proposal.Title, "待确认的提案"), Proposal: proposal, Revision: 1})
+		items = append(items, MeetingItem{ID: proposal.ID, Title: firstNonEmpty(proposal.Title, "未命名的提案"), Proposal: proposal, Revision: 1})
 	}
 	return items
 }
@@ -486,7 +490,7 @@ func renderMeetingItems(run Run, round MeetingRound) string {
 		} else if item.Stalled {
 			state = "僵持"
 		} else if meetingItemPending(item) {
-			state = "待确认"
+			state = "待表态"
 		}
 		fmt.Fprintf(&b, "\n## %s %s（%s）\n", item.ID, item.Title, state)
 		writeMeetingItemPositions(&b, run, item)

@@ -128,6 +128,21 @@ func (s *Service) ensureAgentSession(
 				}
 				log.Printf("[session/model] switch.done session=%s agent=%s model=%q pool_session=%s", current.Key, agentName, nextModel, poolSessionKey)
 			}
+			if current != nil && currentEffort != nextEffort {
+				log.Printf("[session/effort] switch.detected session=%s agent=%s from=%q to=%q action=set_runtime_effort", current.Key, agentName, currentEffort, nextEffort)
+				setter, ok := existing.(agenttypes.EffortSetter)
+				if !ok {
+					return nil, nil, fmt.Errorf("agent %s cannot change effort on a live session", agentName)
+				}
+				if err := setter.SetEffort(ctx, nextEffort); err != nil {
+					if prober := s.Registry.GetProber(); prober != nil {
+						prober.ReportRuntimeFailure(agentName, err)
+					}
+					log.Printf("[session/effort] switch.error session=%s agent=%s effort=%q pool_session=%s err=%v", current.Key, agentName, nextEffort, poolSessionKey, err)
+					return nil, nil, err
+				}
+				log.Printf("[session/effort] switch.done session=%s agent=%s effort=%q pool_session=%s", current.Key, agentName, nextEffort, poolSessionKey)
+			}
 			if !readOnly && current != nil && currentMode != nextMode {
 				log.Printf("[session/mode] switch.detected session=%s agent=%s from=%q to=%q action=set_runtime_mode", current.Key, agentName, currentMode, nextMode)
 				if err := existing.SetMode(ctx, nextMode); err != nil {

@@ -12,6 +12,7 @@ type ControlBlock struct {
 	Raw      string          `json:"raw"`
 	Payload  json.RawMessage `json:"payload,omitempty"`
 	Unclosed bool            `json:"unclosed,omitempty"`
+	Repaired bool            `json:"repaired,omitempty"`
 	Err      error           `json:"-"`
 }
 
@@ -314,13 +315,64 @@ func (f *ControlStreamFilter) finishControlBlock(unclosed bool) {
 		return
 	}
 	var js json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &js); err != nil {
+	err := json.Unmarshal([]byte(raw), &js)
+	if err != nil {
+		// 模型常在收尾时漏掉结尾的 ] 和 }，围栏已闭合、内容完整。只补这类缺失，且补完能解析时才采用。
+		if fixed, ok := repairMissingClosers(raw); ok && json.Unmarshal([]byte(fixed), &js) == nil {
+			block.Raw, block.Repaired, err = fixed, true, nil
+		}
+	}
+	if err != nil {
 		block.Err = err
 		f.blocks = append(f.blocks, block)
 		return
 	}
 	block.Payload = append(json.RawMessage(nil), js...)
 	f.blocks = append(f.blocks, block)
+}
+
+// repairMissingClosers 只处理“结尾缺少闭合括号”：扫描时忽略字符串内部；
+// 遇到错配的闭合、停在字符串中间或没有待闭合的括号时不修复。
+// 补上的结果仍由调用方用 json 解析确认，所以悬空逗号等情况会被拒绝。
+func repairMissingClosers(raw string) (string, bool) {
+	var stack []byte
+	inString, escaped := false, false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if inString {
+			switch {
+			case escaped:
+				escaped = false
+			case c == '\\':
+				escaped = true
+			case c == '"':
+				inString = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inString = true
+		case '{':
+			stack = append(stack, '}')
+		case '[':
+			stack = append(stack, ']')
+		case '}', ']':
+			if len(stack) == 0 || stack[len(stack)-1] != c {
+				return "", false
+			}
+			stack = stack[:len(stack)-1]
+		}
+	}
+	if inString || len(stack) == 0 {
+		return "", false
+	}
+	closers := make([]byte, 0, len(stack))
+	for i := len(stack) - 1; i >= 0; i-- {
+		closers = append(closers, stack[i])
+	}
+	candidate := raw + string(closers)
+	return candidate, json.Valid([]byte(candidate))
 }
 
 func mayStillOpenFence(linePrefix string) bool {

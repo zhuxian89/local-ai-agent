@@ -511,6 +511,7 @@ export function FileViewer({ file, previewContent, onSessionClick, onPathClick, 
                 onFileClick={onFileClick}
                 targetLine={file.targetLine}
                 contentRef={contentRootRef}
+                variant="document"
               />
             </div>
           ) : (

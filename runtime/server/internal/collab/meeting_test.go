@@ -188,7 +188,7 @@ func TestMeetingRoundsDecisionsAndQuickHandoff(t *testing.T) {
 	badQuote, missingTitle := firstRound.Items[2], firstRound.Items[3]
 	if badQuote.ID != "D2" || badQuote.Aligned || badQuote.Proposal.Stance != "unconfirmed" ||
 		badQuote.Proposal.Quote != "" || badQuote.Proposal.Doc != firstRound.Turns[1].Doc ||
-		missingTitle.ID != "D3" || missingTitle.Title != "待确认的提案" || missingTitle.Aligned ||
+		missingTitle.ID != "D3" || missingTitle.Title != "未命名的提案" || missingTitle.Aligned ||
 		missingTitle.Proposal.Stance != "unconfirmed" || missingTitle.Proposal.Quote != "统一说明文案。" ||
 		len(missingTitle.Proposal.Citations) != 1 || !missingTitle.Proposal.Citations[0].CitationVerified {
 		t.Fatalf("unconfirmed proposals lost original evidence: %#v %#v", badQuote, missingTitle)
@@ -200,7 +200,7 @@ func TestMeetingRoundsDecisionsAndQuickHandoff(t *testing.T) {
 	for _, doc := range []string{"第01轮/02-互评/00-条目.md", firstRound.SummaryDoc} {
 		body, err := ReadRunDoc(root, id, doc)
 		if err != nil || !strings.Contains(body, "## D2 旧入口") ||
-			!strings.Contains(body, "## D3 待确认的提案") || !strings.Contains(body, "> 统一说明文案。") ||
+			!strings.Contains(body, "## D3 未命名的提案") || !strings.Contains(body, "> 统一说明文案。") ||
 			!strings.Contains(body, DocRelPath(id, firstRound.Turns[1].Doc)) {
 			t.Fatalf("unconfirmed proposals missing from %s: %q %v", doc, body, err)
 		}
@@ -344,7 +344,7 @@ func TestMeetingRoundsDecisionsAndQuickHandoff(t *testing.T) {
 	decisionDoc, err := ReadRunDoc(root, id, "第03轮/作者裁决.md")
 	if err != nil || !strings.Contains(decisionDoc, "## D1 claude 提案\n\n暂不决定。") ||
 		!strings.Contains(decisionDoc, "## D2 旧入口\n\n保留旧入口，由作者确认。") ||
-		!strings.Contains(decisionDoc, "## D3 待确认的提案\n\n采纳 成员2 · claude。") ||
+		!strings.Contains(decisionDoc, "## D3 未命名的提案\n\n采纳 成员2 · claude。") ||
 		!strings.Contains(decisionDoc, "> 统一说明文案。") || !strings.Contains(decisionDoc, DocRelPath(id, firstRound.Turns[1].Doc)) {
 		t.Fatalf("decision file: %q %v", decisionDoc, err)
 	}

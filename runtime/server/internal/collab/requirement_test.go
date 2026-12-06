@@ -42,6 +42,9 @@ func TestRequirementConfirmedFileHandoff(t *testing.T) {
 					if !req.ReadOnly || req.PermissionMode != "" {
 						t.Error("理解对话未使用只读会话")
 					}
+					if req.DeveloperInstructions != requirementInstructions {
+						t.Errorf("需求理解阶段约束没有持续传给模型: %q", req.DeveloperInstructions)
+					}
 					if strings.HasPrefix(req.Prompt, requirementIntro) {
 						want := RequirementModel{Agent: "claude", Model: "reviewer-model", Effort: "medium"}
 						if test.selected != nil {

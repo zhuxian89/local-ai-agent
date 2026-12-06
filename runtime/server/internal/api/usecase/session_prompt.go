@@ -24,16 +24,18 @@ type Selection struct {
 }
 
 type BuildPromptInput struct {
-	Session                       *session.Session
-	Manager                       *session.Manager
-	Agent                         string
-	Message                       string
-	ClientContext                 ClientContext
-	AgentCtxSeq                   *int
-	RuntimeRootAbs                string
-	IsInitial                     bool
-	IncludeReplyTipsInUserMessage bool
-	SkipSwitchHint                bool
+	Session                                   *session.Session
+	Manager                                   *session.Manager
+	Agent                                     string
+	Message                                   string
+	DeveloperInstructions                     string
+	IncludeDeveloperInstructionsInUserMessage bool
+	ClientContext                             ClientContext
+	AgentCtxSeq                               *int
+	RuntimeRootAbs                            string
+	IsInitial                                 bool
+	IncludeReplyTipsInUserMessage             bool
+	SkipSwitchHint                            bool
 }
 
 func (s *Service) BuildPrompt(in BuildPromptInput) string {
@@ -47,6 +49,9 @@ func (s *Service) BuildPrompt(in BuildPromptInput) string {
 		prompt = buildPluginPrompt(clientCtx.PluginCatalog, in.Message, in.IsInitial, pluginDir)
 	} else if in.IsInitial && in.IncludeReplyTipsInUserMessage {
 		prompt = appendReplyTips(prompt)
+	}
+	if in.IncludeDeveloperInstructionsInUserMessage && strings.TrimSpace(in.DeveloperInstructions) != "" {
+		prompt = "[DEVELOPER_INSTRUCTIONS]\n" + strings.TrimSpace(in.DeveloperInstructions) + "\n[/DEVELOPER_INSTRUCTIONS]\n\n" + prompt
 	}
 	if in.SkipSwitchHint {
 		return prompt

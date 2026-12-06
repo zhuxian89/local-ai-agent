@@ -285,7 +285,7 @@ func TestMeetingOverrideAllAuthorDirection(t *testing.T) {
 		t.Fatalf("override doc mismatch: %v\n%s", err, overrideDoc)
 	}
 	planDoc, err := ReadRunDoc(root, run.ID, MeetingPlanDoc)
-	if err != nil || !strings.Contains(planDoc, "## 作者方向（已否决全部议题）") || !strings.Contains(planDoc, direction) ||
+	if err != nil || !strings.Contains(planDoc, "## 作者方向（我自己定方向）") || !strings.Contains(planDoc, direction) ||
 		!strings.Contains(planDoc, "按作者指定方向改为插件化开关") {
 		t.Fatalf("plan doc mismatch: %v\n%s", err, planDoc)
 	}

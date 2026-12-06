@@ -430,6 +430,7 @@ final class MacWindowController: NSWindowController, NSWindowDelegate, NSToolbar
         relayBar.selectNode = { [weak self] in self?.selectNode($0) }
         relayBar.closeNode = { [weak self] in self?.closeNode($0) }
         relayBar.addNode = { [weak self] in self?.showRelayNodes() }
+        relayBar.reorderNode = { [weak self] node, index in self?.reorderNode(node, to: index) }
         let toolbar = NSToolbar(identifier: MainToolbarItem.toolbarID)
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly

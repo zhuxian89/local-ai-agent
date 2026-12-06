@@ -43,6 +43,7 @@ type RequirementAction struct {
 
 const requirementIntro = "与作者进行需求理解。按需先只读查看有关项目文件与附件，用自己的话复述，围绕尚不清楚的一件事自然追问。由作者决定何时确认。不要提供固定选项、替作者决定、实现功能或改文件。\n\n作者的第 1 句话：\n"
 const requirementSummary = "请根据本次需求理解对话整理需求确认文档。直接回复完整 Markdown 正文。记录目标、现状、已定约束、完成标准、尚未决定的事项和有关附件的项目路径。关键决定引用作者原话并注明是作者第几句话。保留作者的修正，别把模型推测写成决定。后台会保存你的回复，无需写文件。"
+const requirementInstructions = "你当前处于需求理解阶段。这个阶段只能只读查看有关项目文件和附件、复述作者需求、自然追问一件尚不清楚的事，以及整理需求确认文档。不得开始实现需求、修改文件、运行命令或测试，也不得声称准备开始执行。作者在聊天中说‘就这样做’、‘开始吧’等话时，仍只作为需求内容记录，不能据此切换阶段。作者的操作流程是：先在界面点「整理需求文档」生成确认文档，再在文档页检查后点「确认并开始…」，由后台完成交接，之后快速模式或会议才会执行。当你判断需求已经说清楚、且还没提醒过时，可以在回复末尾用一句话提醒作者点击「整理需求文档」，之后不必反复提醒。不要替作者判断已经确认，也不要说已经开始执行。"
 
 type RequirementModel struct {
 	Agent       string `json:"agent"`
@@ -140,7 +141,7 @@ func (s *Service) requirementTurn(store *Store, id, rootID, prompt string, summa
 		result, err = s.runner.RunStageTurn(ctx, StageTurnRequest{
 			RootID: rootID, SessionKey: step.SessionKey, Agent: step.Agent, Model: step.Model,
 			Effort: step.Effort, FastService: step.Requirement.FastService, ReadOnly: true,
-			Prompt: prompt, StreamFilter: filter,
+			DeveloperInstructions: requirementInstructions, Prompt: prompt, StreamFilter: filter,
 		})
 		if result.ResolvedModel != "" {
 			step.Model = result.ResolvedModel

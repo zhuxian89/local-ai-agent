@@ -27,21 +27,22 @@ type StageSessionRequest struct {
 }
 
 type StageTurnRequest struct {
-	FastService    string
-	RootID         string
-	SessionKey     string
-	Agent          string
-	Model          string
-	Effort         string
-	PermissionMode string
-	ReadOnly       bool
-	Prompt         string
-	StreamFilter   *ControlStreamFilter
-	SkipSwitchHint bool
-	MemberSlotID   string
-	OnRegistered   func() error
-	OnToolCall     func(agenttypes.ToolCall)
-	OnText         func(string)
+	FastService           string
+	RootID                string
+	SessionKey            string
+	Agent                 string
+	Model                 string
+	Effort                string
+	PermissionMode        string
+	ReadOnly              bool
+	DeveloperInstructions string
+	Prompt                string
+	StreamFilter          *ControlStreamFilter
+	SkipSwitchHint        bool
+	MemberSlotID          string
+	OnRegistered          func() error
+	OnToolCall            func(agenttypes.ToolCall)
+	OnText                func(string)
 }
 
 type StageTurnResult struct {

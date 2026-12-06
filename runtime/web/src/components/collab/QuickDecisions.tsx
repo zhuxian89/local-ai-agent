@@ -80,7 +80,7 @@ export function QuickDecisions({
   const firstOpen = items.findIndex((candidate) => !done(candidate));
   const last = safeIndex >= items.length - 1;
   const current = effectiveFor(item);
-  const dialogTitle = readOnly ? "查看裁决" : "逐条裁决";
+  const dialogTitle = readOnly ? "查看裁决" : "人工裁决";
 
   const reviewKey = `${item.item_id}:review`;
   const primaryKey = `${item.item_id}:primary`;
@@ -93,7 +93,7 @@ export function QuickDecisions({
       : { label: "下一条", icon: "next" as const, run: () => setIndex(safeIndex + 1), disabled: false }
     : complete || items.length === 1 || (last && firstOpen === safeIndex)
       ? {
-          label: busy ? "正在提交..." : "提交裁决并继续",
+          label: busy ? "正在提交..." : "提交并继续",
           icon: "check" as const,
           run: onSubmit,
           disabled: busy || !complete,

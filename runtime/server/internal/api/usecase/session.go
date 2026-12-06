@@ -40,6 +40,7 @@ type SendMessageInput struct {
 	FastService            string
 	PlanMode               *bool
 	ReadOnly               bool
+	DeveloperInstructions  string
 	ExplicitRuntimeOptions bool
 	ReturnErrorOnCancel    bool
 	StreamFilter           StreamTextFilter
@@ -329,9 +330,10 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	}
 	planMode := current != nil && current.PlanMode && !readOnly
 
-	developerInstructions := ""
+	developerInstructions := strings.TrimSpace(in.DeveloperInstructions)
+	supportsDeveloperInstructions := agentPool.SupportsDeveloperInstructions(in.Agent)
 	includeReplyTipsInUserMessage := isInitial && !session.IsCollabSource(current.Source)
-	if isInitial && agentPool.SupportsDeveloperInstructions(in.Agent) {
+	if isInitial && supportsDeveloperInstructions {
 		// Native configuration owns the developer/system prompt. Rendering hints
 		// must not replace the user's configured developer instructions.
 		includeReplyTipsInUserMessage = false
@@ -348,16 +350,18 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		return err
 	}
 	prompt := s.BuildPrompt(BuildPromptInput{
-		Session:                       current,
-		Manager:                       manager,
-		Agent:                         in.Agent,
-		Message:                       in.Content,
-		ClientContext:                 in.ClientCtx,
-		AgentCtxSeq:                   agentCtxSeq,
-		RuntimeRootAbs:                rootAbs,
-		IsInitial:                     isInitial,
-		IncludeReplyTipsInUserMessage: includeReplyTipsInUserMessage,
-		SkipSwitchHint:                in.SkipSwitchHint,
+		Session:               current,
+		Manager:               manager,
+		Agent:                 in.Agent,
+		Message:               in.Content,
+		ClientContext:         in.ClientCtx,
+		AgentCtxSeq:           agentCtxSeq,
+		RuntimeRootAbs:        rootAbs,
+		IsInitial:             isInitial,
+		DeveloperInstructions: developerInstructions,
+		IncludeDeveloperInstructionsInUserMessage: developerInstructions != "" && !supportsDeveloperInstructions,
+		IncludeReplyTipsInUserMessage:             includeReplyTipsInUserMessage,
+		SkipSwitchHint:                            in.SkipSwitchHint,
 	})
 	var responseText string
 	sawAssistantChunk := false

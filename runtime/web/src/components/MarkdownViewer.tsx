@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -14,6 +14,7 @@ import { useI18n } from "../i18n";
 import { buildDiffCodeRows, type DiffCodeRow } from "./gitDiffModel";
 import "prismjs/themes/prism.css";
 import "katex/dist/katex.min.css";
+import "./MarkdownViewer.css";
 // Reuse the language imports from global Prism context (since they are imported in CodeViewer, they might be available if loaded, 
 // but strictly speaking we should import them here or centralize. For simplicity, we rely on the side-effects of CodeViewer imports 
 // if both are used, or we re-import essential ones here to be safe)
@@ -635,6 +636,7 @@ function MarkdownViewerInner({
   onFileClick,
   targetLine,
   contentRef,
+  variant = "inline",
 }: {
   content: string;
   currentPath?: string;
@@ -642,6 +644,8 @@ function MarkdownViewerInner({
   onFileClick?: (path: string) => void;
   targetLine?: number;
   contentRef?: React.RefObject<HTMLDivElement | null>;
+  /** inline：聊天、工具输出等小块内容；document：文件预览的完整文档排版 */
+  variant?: "inline" | "document";
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onFileClickRef = useRef(onFileClick);
@@ -686,11 +690,227 @@ function MarkdownViewerInner({
     return { "data-source-line": String(line) };
   };
 
+  // 聊天、工具输出等场景沿用原来的内联样式；文件预览（variant="document"）只保留行号标记，排版交给 prose 样式。
+  const sharedComponents: Components = {
+    img: ({ src, alt, title, width }) => (
+      <MarkdownImage
+        src={src}
+        alt={alt}
+        title={title}
+        width={width}
+        currentPath={currentPath}
+        root={root}
+      />
+    ),
+    a: ({ href = "", children, ...props }) => {
+      const symbolTarget = anchorSourceSymbol(href, children);
+      if ((!href || href.startsWith("#")) && !symbolTarget || isExternalHref(href) || (!onFileClick && !root)) {
+        const shouldOpenExternally = isExternalHref(href);
+        return (
+          <a
+            {...props}
+            href={shouldOpenExternally || href.startsWith("#") ? href : undefined}
+            style={{ color: "var(--accent-color)", cursor: shouldOpenExternally ? "pointer" : undefined }}
+            onClick={
+              shouldOpenExternally
+                ? (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openExternalURL(href);
+                  }
+                : undefined
+            }
+          >
+            {children}
+          </a>
+        );
+      }
+      const resolvedPath = symbolTarget || resolveMarkdownHref(currentPath, href);
+      return (
+        <a
+          {...props}
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (resolvedPath) {
+              if (onFileClickRef.current) onFileClickRef.current(resolvedPath);
+              else if (root) openIdeaFile(root, resolvedPath);
+            }
+          }}
+          style={{ color: "var(--accent-color)", cursor: "pointer" }}
+        >
+          {children}
+        </a>
+      );
+    },
+    pre: ({ node, children }: any) => {
+      const codeElement = React.Children.only(children) as React.ReactElement<any>;
+      const className = codeElement?.props?.className || "";
+      const rawContent = String(codeElement?.props?.children ?? "").replace(/\n$/, "");
+      const match = /language-(\w+)/.exec(className);
+      const language = match ? match[1] : "";
+
+      if (language === "mermaid") {
+        return (
+          <div {...getSourceLineProps(node)}>
+            <MermaidBlock chart={rawContent} />
+          </div>
+        );
+      }
+
+      return (
+        <MarkdownCodeBlock
+          className={className}
+          rawContent={rawContent}
+          language={language}
+          sourceLineProps={getSourceLineProps(node)}
+        />
+      );
+    },
+  };
+  const inlineComponents: Components = {
+    h1: ({ node, ...props }: any) => (
+      <h1 style={{ fontSize: "24px", marginTop: 0 }} {...getSourceLineProps(node)} {...props} />
+    ),
+    h2: ({ node, ...props }: any) => (
+      <h2 style={{ fontSize: "20px" }} {...getSourceLineProps(node)} {...props} />
+    ),
+    h3: ({ node, ...props }: any) => (
+      <h3 style={{ fontSize: "17px", marginTop: "1.25em" }} {...getSourceLineProps(node)} {...props} />
+    ),
+    p: ({ node, ...props }: any) => (
+      <p style={{ margin: "0 0 1em", whiteSpace: "pre-wrap" }} {...getSourceLineProps(node)} {...props} />
+    ),
+    ul: ({ node, ...props }: any) => (
+      <ul style={{ margin: "0 0 1em", paddingLeft: "1.4em" }} {...getSourceLineProps(node)} {...props} />
+    ),
+    ol: ({ node, ...props }: any) => (
+      <ol style={{ margin: "0 0 1em", paddingLeft: "1.4em" }} {...getSourceLineProps(node)} {...props} />
+    ),
+    li: (props) => (
+      <li style={{ margin: "0.2em 0" }} {...props} />
+    ),
+    table: ({ node, ...props }: any) => (
+      <div
+        {...getSourceLineProps(node)}
+        style={{
+          width: "100%",
+          overflowX: "auto",
+          margin: "1.25em 0",
+          border: "1px solid var(--border-color)",
+          borderRadius: "10px",
+          background: "rgba(0,0,0,0.02)",
+        }}
+      >
+        <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            fontSize: "14px",
+            lineHeight: 1.6,
+            minWidth: "520px",
+          }}
+          {...props}
+        />
+      </div>
+    ),
+    thead: (props) => (
+      <thead
+        style={{
+          background: "rgba(0,0,0,0.04)",
+        }}
+        {...props}
+      />
+    ),
+    tr: (props) => (
+      <tr
+        style={{
+          borderBottom: "1px solid var(--border-color)",
+        }}
+        {...props}
+      />
+    ),
+    th: (props) => (
+      <th
+        style={{
+          padding: "10px 12px",
+          textAlign: "left",
+          fontWeight: 600,
+          whiteSpace: "nowrap",
+          verticalAlign: "top",
+        }}
+        {...props}
+      />
+    ),
+    td: (props) => (
+      <td
+        style={{
+          padding: "10px 12px",
+          verticalAlign: "top",
+          borderTop: "1px solid rgba(0,0,0,0.03)",
+        }}
+        {...props}
+      />
+    ),
+    blockquote: ({ node, ...props }: any) => (
+      <blockquote style={{ 
+        borderLeft: "3px solid var(--accent-color)", 
+        margin: "1.5em 0", 
+        paddingLeft: "16px", 
+        color: "var(--text-secondary)",
+        fontStyle: "italic",
+        background: "rgba(0,0,0,0.02)",
+        padding: "12px 16px",
+        borderRadius: "0 8px 8px 0"
+      }} {...getSourceLineProps(node)} {...props} />
+    ),
+    code({ className, children, ...props }: any) {
+      return (
+        <code
+          className={className}
+          style={{
+            background: "rgba(0,0,0,0.05)",
+            padding: "2px 4px",
+            borderRadius: "4px",
+            color: "inherit",
+            fontFamily: monoFontFamily,
+            fontSize: "0.9em",
+          }}
+          {...props}
+        >
+          {children}
+        </code>
+      );
+    },
+    ...sharedComponents,
+  };
+  const documentComponents: Components = {
+    h1: ({ node, ...props }: any) => <h1 {...getSourceLineProps(node)} {...props} />,
+    h2: ({ node, ...props }: any) => <h2 {...getSourceLineProps(node)} {...props} />,
+    h3: ({ node, ...props }: any) => <h3 {...getSourceLineProps(node)} {...props} />,
+    h4: ({ node, ...props }: any) => <h4 {...getSourceLineProps(node)} {...props} />,
+    h5: ({ node, ...props }: any) => <h5 {...getSourceLineProps(node)} {...props} />,
+    h6: ({ node, ...props }: any) => <h6 {...getSourceLineProps(node)} {...props} />,
+    p: ({ node, ...props }: any) => <p {...getSourceLineProps(node)} {...props} />,
+    ul: ({ node, ...props }: any) => <ul {...getSourceLineProps(node)} {...props} />,
+    ol: ({ node, ...props }: any) => <ol {...getSourceLineProps(node)} {...props} />,
+    li: ({ node, ...props }: any) => <li {...getSourceLineProps(node)} {...props} />,
+    blockquote: ({ node, ...props }: any) => <blockquote {...getSourceLineProps(node)} {...props} />,
+    table: ({ node, ...props }: any) => (
+        <div className="markdown-table-wrap" {...getSourceLineProps(node)}>
+          <table {...props} />
+        </div>
+      ),
+    code: ({ className, children, ...props }: any) => <code className={className} {...props}>{children}</code>,
+        ...sharedComponents,
+  };
+
   return (
     <div
       ref={containerRef}
-      className="markdown-viewer"
-      style={{
+      className={variant === "document" ? "markdown-viewer markdown-document prose" : "markdown-viewer"}
+      style={variant === "document" ? undefined : {
         padding: "0", // 移除内层 padding，由 FileViewer 统一控制
         color: "var(--text-primary)",
         lineHeight: 1.75,
@@ -701,197 +921,7 @@ function MarkdownViewerInner({
         remarkPlugins={[remarkGfm, remarkMath]}
         remarkRehypeOptions={{ allowDangerousHtml: true }}
         rehypePlugins={[rehypeRaw, rehypeLocalFileLinks, [rehypeSanitize, markdownSanitizeSchema], rehypeKatex]}
-        components={{
-          h1: ({ node, ...props }: any) => (
-            <h1 style={{ fontSize: "24px", marginTop: 0 }} {...getSourceLineProps(node)} {...props} />
-          ),
-          h2: ({ node, ...props }: any) => (
-            <h2 style={{ fontSize: "20px" }} {...getSourceLineProps(node)} {...props} />
-          ),
-          h3: ({ node, ...props }: any) => (
-            <h3 style={{ fontSize: "17px", marginTop: "1.25em" }} {...getSourceLineProps(node)} {...props} />
-          ),
-          p: ({ node, ...props }: any) => (
-            <p style={{ margin: "0 0 1em", whiteSpace: "pre-wrap" }} {...getSourceLineProps(node)} {...props} />
-          ),
-          ul: ({ node, ...props }: any) => (
-            <ul style={{ margin: "0 0 1em", paddingLeft: "1.4em" }} {...getSourceLineProps(node)} {...props} />
-          ),
-          ol: ({ node, ...props }: any) => (
-            <ol style={{ margin: "0 0 1em", paddingLeft: "1.4em" }} {...getSourceLineProps(node)} {...props} />
-          ),
-          li: (props) => (
-            <li style={{ margin: "0.2em 0" }} {...props} />
-          ),
-          img: ({ src, alt, title, width }) => (
-            <MarkdownImage
-              src={src}
-              alt={alt}
-              title={title}
-              width={width}
-              currentPath={currentPath}
-              root={root}
-            />
-          ),
-          a: ({ href = "", children, ...props }) => {
-            const symbolTarget = anchorSourceSymbol(href, children);
-            if ((!href || href.startsWith("#")) && !symbolTarget || isExternalHref(href) || (!onFileClick && !root)) {
-              const shouldOpenExternally = isExternalHref(href);
-              return (
-                <a
-                  {...props}
-                  href={shouldOpenExternally || href.startsWith("#") ? href : undefined}
-                  style={{ color: "var(--accent-color)", cursor: shouldOpenExternally ? "pointer" : undefined }}
-                  onClick={
-                    shouldOpenExternally
-                      ? (event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          openExternalURL(href);
-                        }
-                      : undefined
-                  }
-                >
-                  {children}
-                </a>
-              );
-            }
-            const resolvedPath = symbolTarget || resolveMarkdownHref(currentPath, href);
-            return (
-              <a
-                {...props}
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (resolvedPath) {
-                    if (onFileClickRef.current) onFileClickRef.current(resolvedPath);
-                    else if (root) openIdeaFile(root, resolvedPath);
-                  }
-                }}
-                style={{ color: "var(--accent-color)", cursor: "pointer" }}
-              >
-                {children}
-              </a>
-            );
-          },
-          table: ({ node, ...props }: any) => (
-            <div
-              {...getSourceLineProps(node)}
-              style={{
-                width: "100%",
-                overflowX: "auto",
-                margin: "1.25em 0",
-                border: "1px solid var(--border-color)",
-                borderRadius: "10px",
-                background: "rgba(0,0,0,0.02)",
-              }}
-            >
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "14px",
-                  lineHeight: 1.6,
-                  minWidth: "520px",
-                }}
-                {...props}
-              />
-            </div>
-          ),
-          thead: (props) => (
-            <thead
-              style={{
-                background: "rgba(0,0,0,0.04)",
-              }}
-              {...props}
-            />
-          ),
-          tr: (props) => (
-            <tr
-              style={{
-                borderBottom: "1px solid var(--border-color)",
-              }}
-              {...props}
-            />
-          ),
-          th: (props) => (
-            <th
-              style={{
-                padding: "10px 12px",
-                textAlign: "left",
-                fontWeight: 600,
-                whiteSpace: "nowrap",
-                verticalAlign: "top",
-              }}
-              {...props}
-            />
-          ),
-          td: (props) => (
-            <td
-              style={{
-                padding: "10px 12px",
-                verticalAlign: "top",
-                borderTop: "1px solid rgba(0,0,0,0.03)",
-              }}
-              {...props}
-            />
-          ),
-          blockquote: ({ node, ...props }: any) => (
-            <blockquote style={{ 
-              borderLeft: "3px solid var(--accent-color)", 
-              margin: "1.5em 0", 
-              paddingLeft: "16px", 
-              color: "var(--text-secondary)",
-              fontStyle: "italic",
-              background: "rgba(0,0,0,0.02)",
-              padding: "12px 16px",
-              borderRadius: "0 8px 8px 0"
-            }} {...getSourceLineProps(node)} {...props} />
-          ),
-          code({ className, children, ...props }: any) {
-            return (
-              <code
-                className={className}
-                style={{
-                  background: "rgba(0,0,0,0.05)",
-                  padding: "2px 4px",
-                  borderRadius: "4px",
-                  color: "inherit",
-                  fontFamily: monoFontFamily,
-                  fontSize: "0.9em",
-                }}
-                {...props}
-              >
-                {children}
-              </code>
-            );
-          },
-          pre: ({ node, children }: any) => {
-            const codeElement = React.Children.only(children) as React.ReactElement<any>;
-            const className = codeElement?.props?.className || "";
-            const rawContent = String(codeElement?.props?.children ?? "").replace(/\n$/, "");
-            const match = /language-(\w+)/.exec(className);
-            const language = match ? match[1] : "";
-
-            if (language === "mermaid") {
-              return (
-                <div {...getSourceLineProps(node)}>
-                  <MermaidBlock chart={rawContent} />
-                </div>
-              );
-            }
-
-            return (
-              <MarkdownCodeBlock
-                className={className}
-                rawContent={rawContent}
-                language={language}
-                sourceLineProps={getSourceLineProps(node)}
-              />
-            );
-          },
-        }}
+        components={variant === "document" ? documentComponents : inlineComponents}
       >
         {normalizedContent}
       </ReactMarkdown>
@@ -903,5 +933,6 @@ export const MarkdownViewer = memo(MarkdownViewerInner, (prev, next) => (
   prev.content === next.content &&
   prev.currentPath === next.currentPath &&
   prev.root === next.root &&
-  prev.targetLine === next.targetLine
+  prev.targetLine === next.targetLine &&
+  prev.variant === next.variant
 ));

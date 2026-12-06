@@ -186,6 +186,16 @@ extension MacWindowController {
         else { startPicker(account: tab.account) }
     }
 
+    func reorderNode(_ node: RelayNode, to destinationIndex: Int) {
+        guard let sourceIndex = relayTabs.firstIndex(where: { $0.node == node }),
+              relayTabs.count > 1 else { return }
+        let clamped = min(max(0, destinationIndex), relayTabs.count - 1)
+        guard sourceIndex != clamped else { return }
+        let tab = relayTabs.remove(at: sourceIndex)
+        relayTabs.insert(tab, at: clamped)
+        updateRelayBar()
+    }
+
     private func relayFailure(_ error: Error, on picker: MacModePage) {
         guard !Task.isCancelled, page === picker else { return }
         picker.pendingRelayTarget = nil

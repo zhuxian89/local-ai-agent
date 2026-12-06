@@ -2015,8 +2015,8 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   }
 
   // Open decision modal from compact card button
-  await disputeCard.getByRole("button", { name: "去裁决" }).click();
-  const decisionDialog = page.getByRole("dialog", { name: "逐条裁决" });
+  await disputeCard.getByRole("button", { name: "去人工裁决" }).click();
+  const decisionDialog = page.getByRole("dialog", { name: "人工裁决" });
   await expect(decisionDialog).toBeVisible();
   await expect(decisionDialog).toContainText("第 1 / 2 条");
   await expect(decisionDialog).toContainText("✓ 已核实");
@@ -2025,7 +2025,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   // Quick batch fill works immediately and enables submit
   await decisionDialog.getByRole("button", { name: "全部保留现状" }).click();
   await expect(decisionDialog).toContainText("已处理 2");
-  await expect(decisionDialog.getByRole("button", { name: "提交裁决并继续" })).toBeEnabled();
+  await expect(decisionDialog.getByRole("button", { name: "提交并继续" })).toBeEnabled();
 
   // Customize item 1 to "按审核改" and move to item 2
   await decisionDialog.getByRole("radio", { name: /按审核改/ }).click();
@@ -2036,10 +2036,10 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
 
   // Decide item 2 as "其他指示" with empty note -> submit disabled until note typed
   await decisionDialog.getByRole("radio", { name: /其他指示/ }).click();
-  await expect(decisionDialog.getByRole("button", { name: "提交裁决并继续" })).toBeDisabled();
+  await expect(decisionDialog.getByRole("button", { name: "提交并继续" })).toBeDisabled();
   await decisionDialog.getByLabel("R3 处理指示").fill("暂不引入 sync.Pool，保持简单切片");
   await expect(decisionDialog).toContainText("已处理 2");
-  await expect(decisionDialog.getByRole("button", { name: "提交裁决并继续" })).toBeEnabled();
+  await expect(decisionDialog.getByRole("button", { name: "提交并继续" })).toBeEnabled();
   if (screenshotDir) {
     await page.screenshot({ path: path.join(screenshotDir, "01b-desktop-dispute-modal.png") });
   }
@@ -2057,7 +2057,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   await expect(completedReview.locator(".collab-tc-warning")).toHaveText("只读审核期间工作区有改动");
   await expect(disputeCardB).toContainText("2 条分歧待裁决");
   await expect(disputeCardB).not.toContainText("已选");
-  await disputeCardB.getByRole("button", { name: "去裁决" }).click();
+  await disputeCardB.getByRole("button", { name: "去人工裁决" }).click();
   await expect(decisionDialog).toContainText("已处理 0");
   await expect(decisionDialog.getByRole("button", { name: "下一条" })).toBeDisabled();
   await decisionDialog.getByRole("button", { name: "关闭裁决" }).click();
@@ -2065,8 +2065,8 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   // Switch back to Run A -> Run A still preserves its 2/2 draft and submits to Run A!
   await page.locator(".collab-run-item", { hasText: "重构流式控制块过滤器并补齐边界单测" }).click();
   await expect(disputeCard).toContainText("已选 2 / 2");
-  await disputeCard.getByRole("button", { name: "继续裁决" }).click();
-  await decisionDialog.getByRole("button", { name: "提交裁决并继续" }).click();
+  await disputeCard.getByRole("button", { name: "继续人工裁决" }).click();
+  await decisionDialog.getByRole("button", { name: "提交并继续" }).click();
   await expect(decisionDialog).toHaveCount(0);
   assert.equal(submittedPayloads.length, 1);
   assert.deepEqual(submittedPayloads[0].decisions, [

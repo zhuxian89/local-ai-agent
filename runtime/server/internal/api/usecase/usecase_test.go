@@ -1730,6 +1730,28 @@ func TestBuildPromptAddsReplyTipsOnlyWhenUserMessageFallbackIsRequested(t *testi
 	}
 }
 
+func TestBuildPromptKeepsDeveloperInstructionsOutOfNativeUserMessage(t *testing.T) {
+	service := &Service{}
+	const instructions = "只做需求理解，不执行任务"
+
+	fallback := service.BuildPrompt(BuildPromptInput{
+		Message:               "就按这个做",
+		DeveloperInstructions: instructions,
+		IncludeDeveloperInstructionsInUserMessage: true,
+	})
+	if !strings.HasPrefix(fallback, "[DEVELOPER_INSTRUCTIONS]\n"+instructions+"\n[/DEVELOPER_INSTRUCTIONS]\n\n") || !strings.HasSuffix(fallback, "就按这个做") {
+		t.Fatalf("fallback prompt did not carry persistent instructions: %q", fallback)
+	}
+
+	native := service.BuildPrompt(BuildPromptInput{
+		Message:               "就按这个做",
+		DeveloperInstructions: instructions,
+	})
+	if native != "就按这个做" {
+		t.Fatalf("native prompt leaked developer instructions into user content: %q", native)
+	}
+}
+
 func TestSessionNameScore(t *testing.T) {
 	testCases := []struct {
 		name    string

@@ -332,6 +332,9 @@ func recoverMeetingTurnDoc(root string, run Run, round MeetingRound, turn *Meeti
 			return err
 		}
 		turn.Status = StepStatusDone
+		if turn.FinishedAt == "" {
+			turn.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
+		}
 		return nil
 	}
 	body, err := ReadRunDoc(root, run.ID, turn.Doc)
@@ -352,6 +355,9 @@ func recoverMeetingTurnDoc(root string, run Run, round MeetingRound, turn *Meeti
 		turn.Status = StepStatusDone
 		if turn.At.IsZero() {
 			turn.At = time.Now().UTC()
+		}
+		if turn.FinishedAt == "" {
+			turn.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
 		}
 	}
 	return nil
@@ -483,6 +489,9 @@ func (s *Service) runMeetingTurn(worker *meetingWorker, activeTurn *activeMeetin
 		return err
 	}
 	persisted.Status = StepStatusDone
+	if persisted.FinishedAt == "" {
+		persisted.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	}
 	return s.saveMeeting(context.Background(), store, current, currentRound)
 }
 
@@ -513,12 +522,12 @@ func renderMeetingPlan(run Run, round MeetingRound, plan MeetingTurn, includeCon
 	var b strings.Builder
 	b.WriteString(meetingPlanBody(plan.Body))
 	if round.AuthorOverride != "" {
-		b.WriteString("\n\n## 作者方向（已否决全部议题）\n\n")
+		b.WriteString("\n\n## 作者方向（我自己定方向）\n\n")
 		b.WriteString("裁决原文：`" + DocRelPath(run.ID, round.doc(meetingDecisionDoc)) + "`\n\n")
 		b.WriteString(strings.TrimSpace(round.AuthorOverride) + "\n")
 	} else {
 		if len(round.Decisions) > 0 {
-			b.WriteString("\n\n## 作者逐条裁决\n\n")
+			b.WriteString("\n\n## 作者人工裁决\n\n")
 			b.WriteString("裁决原文：`" + DocRelPath(run.ID, round.doc(meetingDecisionDoc)) + "`\n")
 			for _, decision := range round.Decisions {
 				switch decision.Choice {
@@ -592,7 +601,7 @@ func meetingPlanBody(body string) string {
 					skipHeading = 0
 				}
 				switch strings.Trim(title, " #：:") {
-				case "未解决的分歧", "成员表述核对", "作者逐条裁决", "作者方向（已否决全部议题）":
+				case "未解决的分歧", "成员表述核对", "作者人工裁决", "作者逐条裁决", "作者方向（我自己定方向）", "作者方向（已否决全部议题）":
 					skipHeading = len(heading)
 				}
 			}

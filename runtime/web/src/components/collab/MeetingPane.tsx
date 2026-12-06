@@ -10,7 +10,7 @@ import { MeetingComposer } from "./MeetingComposer";
 import { MeetingDecisions } from "./MeetingDecisions";
 import { MeetingPositionDetails } from "./MeetingPositionDetails";
 import { collabPermissionLabel } from "./collabModelDisplay";
-import { describeMeetingMember, meetingCandidateLabel, meetingItemState, meetingItemStateLabels } from "./meetingDisplay";
+import { DECIDE_HINT, DISCUSS_HINT, describeMeetingMember, meetingCandidateLabel, meetingItemState, meetingItemStateLabels, OVERRIDE_HINT } from "./meetingDisplay";
 import "./MeetingPane.css";
 
 const topicDoc = "00-会议议题.md";
@@ -64,9 +64,9 @@ export function MeetingPane({
   const current = meeting.rounds.at(-1);
   const unfixed = current?.items?.filter((item) => !item.aligned) || [];
   const unfixedPending = unfixed.filter((item) => meetingItemState(item) === "pending").length;
-  // 「待确认」不是分歧：没有人反对，只是还有成员没有有效表态
+  // 「待表态」不是分歧：没有人反对，只是还有成员没有有效表态
   const unfixedText = [unfixed.length - unfixedPending > 0 ? `${unfixed.length - unfixedPending} 项分歧` : "",
-    unfixedPending > 0 ? `${unfixedPending} 项待确认` : ""].filter(Boolean).join("、");
+    unfixedPending > 0 ? `${unfixedPending} 项待表态` : ""].filter(Boolean).join("、");
   const singleTopic = run.snapshot.topic_mode === "single";
   const awaiting = run.status === "waiting_user";
   const alignedPhase = run.current_step === "alignment";
@@ -224,7 +224,7 @@ export function MeetingPane({
         onClick={() => { following.current = false; setOpenRounds((old) => ({ ...old, [round.number]: !open })); }}>
         <strong>第 {round.number} 轮</strong>
         <span>{open ? round.number === 1 ? hasReviews ? "互评" : "独立提案" : "轮流讨论" :
-          [proposals ? `${proposals} 份提案` : "", `${reviews} 份互评`, round.summary_doc && `${consensus} 共识 · ${disputeCount} 分歧${pendingCount > 0 ? ` · ${pendingCount} 待确认` : ""}`].filter(Boolean).join(" · ")}</span>
+          [proposals ? `${proposals} 份提案` : "", `${reviews} 份互评`, round.summary_doc && `${consensus} 共识 · ${disputeCount} 分歧${pendingCount > 0 ? ` · ${pendingCount} 待表态` : ""}`].filter(Boolean).join(" · ")}</span>
         <CollabIcon name="chevron" />
       </button>
       {open && <>
@@ -252,7 +252,7 @@ export function MeetingPane({
                       data-state={round.items!.some((item) => !item.aligned && item.stalled) ? "stalled" : "disputed"}>
                       {disputeCount} 分歧
                     </span>}
-                    {pendingCount > 0 && <span className="meeting-summary-pill" data-state="pending">{pendingCount} 待确认</span>}
+                    {pendingCount > 0 && <span className="meeting-summary-pill" data-state="pending">{pendingCount} 待表态</span>}
                   </span>}
                 </span>
                 <span className="meeting-summary-chevron" aria-hidden="true"><CollabIcon name="chevron" /></span>
@@ -323,16 +323,16 @@ export function MeetingPane({
         {alignmentReady && <div className="meeting-next-actions">
           {unfixed.length === 0 ? <>
             <button type="button" className="collab-btn-primary" disabled={busy} onClick={() => void act({ action: "plan", round: current.number })}><CollabIcon name="file" />生成正式计划</button>
-            <button type="button" className="collab-btn-secondary" disabled={busy} onClick={() => setDeciding("override")}>否决全部，按我方向</button>
+            <button type="button" className="collab-quiet-link meeting-override-link" disabled={busy} title={OVERRIDE_HINT} onClick={() => setDeciding("override")}>我自己定方向</button>
           </> : <>
             <span className={arbitration ? "meeting-warning" : "meeting-muted"}>
-              {singleTopic ? "尚未就方案达成一致" : arbitration ? `还有 ${unfixedText}未对齐，请你裁决` : `还有 ${unfixedText}`}
+              {singleTopic ? "尚未就方案达成一致" : arbitration ? `还有 ${unfixedText}，请你人工裁决` : `还有 ${unfixedText}：继续讨论未决议题，或人工裁决`}
             </span>
-            <button type="button" className="collab-btn-secondary" disabled={busy}
-              onClick={() => void act({ action: "next", round: current.number })}><CollabIcon name="next" />{singleTopic ? "继续讨论方案" : "只讨论剩余分歧"}</button>
-            <button type="button" className="collab-btn-secondary" disabled={busy} onClick={() => setDeciding("override")}>否决全部，按我方向</button>
-            <button type="button" className="collab-btn-primary" disabled={busy} onClick={() => setDeciding("decisions")}>
-              <CollabIcon name="check" />{singleTopic ? "选择方案" : arbitration ? "裁决" : "提前裁决"}</button>
+            <button type="button" className="collab-btn-secondary" disabled={busy} title={singleTopic ? undefined : DISCUSS_HINT}
+              onClick={() => void act({ action: "next", round: current.number })}><CollabIcon name="next" />{singleTopic ? "继续讨论方案" : "继续讨论未决议题"}</button>
+            <button type="button" className="collab-btn-primary" disabled={busy} title={singleTopic ? undefined : DECIDE_HINT} onClick={() => setDeciding("decisions")}>
+              <CollabIcon name="check" />{singleTopic ? "选择方案" : "人工裁决"}</button>
+            <button type="button" className="collab-quiet-link meeting-override-link" disabled={busy} title={OVERRIDE_HINT} onClick={() => setDeciding("override")}>我自己定方向</button>
           </>}
         </div>}
         {canStartFromPartial && <div className="meeting-next-actions">
@@ -347,7 +347,8 @@ export function MeetingPane({
           <button type="button" className="collab-btn-secondary" onClick={() => onDoc(planDoc)}><CollabIcon name="file" />查看正式计划</button>
         </div>}
         {run.current_step === "ready" && !finishedOnly && <div className="meeting-next-actions">
-          <CollabIconButton icon="file" label="查看正式计划" onClick={() => onDoc(planDoc)} />
+          <span className="meeting-muted">正式计划已生成，开始实现前请先查看</span>
+          <button type="button" className="collab-btn-secondary" onClick={() => onDoc(planDoc)}><CollabIcon name="file" />查看正式计划</button>
           {quickTemplates.length > 0 && <select aria-label="实现模板" value={quickTemplateID} onChange={(event) => setSelectedQuickTemplate(event.target.value)}>
             <option value="">会内主笔实现，其余成员首位审核</option>
             {quickTemplates.map((template) => <option key={template.id} value={template.id} disabled={!template.all_available}>{template.name}</option>)}

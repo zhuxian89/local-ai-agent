@@ -1420,6 +1420,7 @@ button.collab-tc-select:focus-visible {
   color: var(--cb-text-ter);
   white-space: nowrap;
 }
+.collab-tc-duration { opacity: 0.6; font-variant-numeric: tabular-nums; white-space: pre; }
 
 .collab-tc-top .collab-progress-check {
   flex-shrink: 0;

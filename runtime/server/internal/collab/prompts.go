@@ -203,7 +203,7 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 			}
 			out[i].PrimaryStatus = PrimaryStatusDisputed
 			out[i].ParseFallback = true
-			out[i].PrimaryNote = "主模型回应控制块缺失或格式无法解析，按规则自动转为“有疑问”交由作者裁决（请查看 03-response.md 正文）"
+			out[i].PrimaryNote = "主模型没有给出可读取的结论，已按“有疑问”处理，交由作者裁决（请查看 03-response.md 正文）"
 		}
 		return out, fmt.Sprintf("回应结构解析失败，未确认条目已转交作者裁决"), nil
 	}

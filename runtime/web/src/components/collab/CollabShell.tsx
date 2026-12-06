@@ -1,4 +1,5 @@
 import { CollabActivityLine } from "./CollabActivityLine";
+import { TurnDuration } from "./TurnElapsed";
 import { CollabIcon, CollabIconButton } from "./CollabIcon";
 import { CollabFileChanges } from "./CollabFileChanges";
 import { RequirementPane } from "./RequirementPane";
@@ -1774,8 +1775,9 @@ export function CollabShell({
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
               {sourceRequirement && (
                 <button type="button" className="collab-btn-secondary"
+                  title="打开来源的需求理解对话和确认文档"
                   onClick={() => openRunFromList(sourceRequirement.root_id, sourceRequirement.id)}>
-                  已确认需求
+                  查看需求理解
                 </button>
               )}
               {selectedRun?.mode === "group" && !linkedRunId ? <div className="collab-head-actions" ref={setMeetingActionsHost} /> : null}
@@ -2336,7 +2338,7 @@ export function CollabShell({
                           {step.status === "done" ? "✓" : idx + 1}
                         </span>
                         <span className="collab-tc-title">{step.title}</span>
-                        <span className="collab-tc-status">{stepStatusLabel(step.status)}</span>
+                        <span className="collab-tc-status">{stepStatusLabel(step.status)}{step.status === "done" && step.started_at && step.finished_at && <span className="collab-tc-duration"><TurnDuration from={step.started_at} to={step.finished_at} prefix=" · " /></span>}</span>
                       </StepHeader>
                       {canCheckProgress ? (
                         <CollabIconButton icon="refresh" label="检查进度并继续"
@@ -2380,7 +2382,7 @@ export function CollabShell({
                             onClick={() => setQuickDecisionsModal("edit")}
                           >
                             <CollabIcon name="check" />
-                            {decidedCount > 0 ? "继续裁决" : "去裁决"}
+                            {decidedCount > 0 ? "继续人工裁决" : "去人工裁决"}
                           </button>
                         ) : (
                           <button

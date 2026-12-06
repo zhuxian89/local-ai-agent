@@ -52,6 +52,12 @@ type Session interface {
 	Close() error
 }
 
+// EffortSetter is implemented by sessions that can change thinking effort on a live runtime
+// session. Sessions that cannot must be reopened to apply a new effort.
+type EffortSetter interface {
+	SetEffort(ctx context.Context, effort string) error
+}
+
 type ForkPointKind string
 
 const (

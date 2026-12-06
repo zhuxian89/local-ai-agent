@@ -10,7 +10,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var chrome = ThemeColor.initial
     private var errorOverlay: ErrorOverlay?
     private var failedURL: URL?
-    private var recoveredContentProcess = false
+    private enum ProcessRecovery { case idle, waitingForForeground, reloading }
+    private var processRecovery = ProcessRecovery.idle
     private var cancelDialog: (() -> Void)?
     private var pendingShares: [URL] = []
     private var pendingErrors: [Error] = []
@@ -32,6 +33,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         Diagnostics.record("languages system=\(Locale.preferredLanguages.prefix(3)) app=\(Bundle.main.preferredLocalizations)")
         view = UIView()
         observeKeyboard()
+        NotificationCenter.default.addObserver(self, selector: #selector(resumePendingReload),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
         view.backgroundColor = chrome.uiColor
         let configuration = suppliedConfiguration ?? WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
@@ -107,7 +110,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func navigate(to url: URL) {
         loadViewIfNeeded()
-        recoveredContentProcess = false
+        processRecovery = .idle
         cancelDialogs()
         let load = { [weak self] in
             guard let self else { return }
@@ -226,7 +229,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let overlay = ErrorOverlay(error: nsError, url: target)
         overlay.retry = { [weak self] in
             guard let self else { return }
-            self.recoveredContentProcess = false
+            self.processRecovery = .idle
             self.removeError()
             self.webView.load(URLRequest(url: self.failedURL ?? Config.startURL))
         }
@@ -252,6 +255,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         applySafeArea(extendsUnderSafeArea: SafeAreaPolicy.extendsUnderSafeArea(url: webView.url))
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        processRecovery = .idle
         Diagnostics.record("\(isPopup ? "popup" : "page") finished \(webView.url?.absoluteString ?? "nil")")
         // The page's own viewport declaration is authoritative once it has loaded.
         webView.evaluateJavaScript(SafeAreaPolicy.declaresCoverScript) { [weak self] result, _ in
@@ -264,12 +268,18 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         #endif
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        if !recoveredContentProcess {
-            recoveredContentProcess = true
-            webView.reload()
-        } else {
+        guard processRecovery != .reloading else {
             loadFailed(NSError(domain: "WebKit", code: 2, userInfo: [NSLocalizedDescriptionKey: "网页进程再次退出，请重试。"]), url: webView.url)
+            return
         }
+        processRecovery = .waitingForForeground
+        if UIApplication.shared.applicationState == .active { resumePendingReload() }
+    }
+
+    @objc private func resumePendingReload() {
+        guard processRecovery == .waitingForForeground else { return }
+        processRecovery = .reloading
+        webView.reload()
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,

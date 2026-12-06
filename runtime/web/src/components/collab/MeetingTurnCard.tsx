@@ -1,4 +1,4 @@
-import { TurnElapsed } from "./TurnElapsed";
+import { TurnDuration, TurnElapsed } from "./TurnElapsed";
 import { CollabActivityLine } from "./CollabActivityLine";
 import type { AgentStatus } from "../../services/agents";
 import type { CollabRun } from "../../services/collab";
@@ -31,7 +31,7 @@ interface TurnCardProps {
 }
 
 export function MeetingTurnCard({
-  turn, round, run, agents, isCurrentRound, selected = false, body, memberName, busy, onOpenProcess, onRetry,
+  turn, round, run, agents, isCurrentRound, selected = false, body, memberName, busy, onOpenDoc, onOpenProcess, onRetry,
 }: TurnCardProps) {
   const isAuthor = turn.kind === "author";
   const clickable = !isAuthor && !!onOpenProcess;
@@ -53,7 +53,7 @@ export function MeetingTurnCard({
       <SelectTag className="collab-tc-select meeting-turn-select" type={clickable ? "button" : undefined}>
         {speaker ? <AgentIcon agentName={speaker.agent} aria-label={speaker.agentLabel} width={18} height={18} /> : <span className="meeting-author-avatar">作</span>}
         <strong className="meeting-turn-title" title={speaker?.title}>{speaker?.label ?? memberName(turn.slot_id)}</strong>
-        {!isAuthor && <span className="meeting-turn-status">{meetingTurnStatus[turn.status]}{active && <span className="meeting-turn-elapsed"><TurnElapsed since={turn.at} prefix=" · " /></span>}</span>}
+        {!isAuthor && <span className="meeting-turn-status">{meetingTurnStatus[turn.status]}{active && <span className="meeting-turn-elapsed"><TurnElapsed since={turn.at} prefix=" · " /></span>}{turn.status === "done" && turn.finished_at && <span className="meeting-turn-duration"><TurnDuration from={turn.at} to={turn.finished_at} prefix=" · " /></span>}</span>}
       </SelectTag>
       {onRetry ? <div className="meeting-icon-actions" onClick={(event) => event.stopPropagation()}>
         <CollabIconButton icon="refresh" label={turn.status === "running" ? "检查并重试" : "重试此成员"}
@@ -70,5 +70,8 @@ export function MeetingTurnCard({
         {turn.readonly_state && turn.readonly_state !== "clean" && <span className="meeting-warning" title={turn.readonly_note}>
           {turn.readonly_state === "modified" ? "检测到工作区变更" : "工作区对比不完整"}</span>}
       </div>}
+    {turn.kind === "plan" && turn.status === "done" && onOpenDoc ? <div className="meeting-footnote">
+      <button type="button" className="collab-quiet-link" onClick={(event) => { event.stopPropagation(); onOpenDoc(); }}>打开计划文档</button>
+    </div> : null}
   </article>;
 }
