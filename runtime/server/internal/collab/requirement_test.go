@@ -167,6 +167,9 @@ func TestRequirementConfirmedFileHandoff(t *testing.T) {
 			if err != nil || !strings.Contains(doc, final) || !strings.Contains(doc, requirementDocPath(id, 2)) {
 				t.Fatalf("入口文件缺失: %v %s", err, doc)
 			}
+			if !strings.Contains(doc, "不要等待“开始”指令") || strings.Index(doc, "需求理解已完成") > strings.Index(doc, final) {
+				t.Fatalf("交接文件开头没有说明需求已确认、可以直接执行: %s", doc)
+			}
 			source, err := readRequirementDoc(root, id, 2)
 			if err != nil || source != final {
 				t.Fatal("交出的版本和作者看到的不同", err)

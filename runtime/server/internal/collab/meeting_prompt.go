@@ -20,7 +20,7 @@ func meetingPrompt(run Run, round MeetingRound, turn MeetingTurn, standards stri
 	inputs := append([]string(nil), round.Inputs...)
 	switch turn.Kind {
 	case meetingProposal:
-		task = "独立阅读议题和相关代码，提出方案，说明理由、取舍和出处。只把影响实施或需要作者决定的问题列成条目，同一决策的细节合并说明。本轮不要寻找、读取或推断其他成员的草案和会话记录。控制块每条用 propose，id 用 C 或 D 表示共识候选或有待讨论的提案，后台分配编号。用 rg 或 grep 搜项目代码时排除 .mindfs/runs/，议题请按下方路径直接打开。"
+		task = "独立阅读议题和相关代码，提出方案，说明理由、取舍和出处。只把影响实施或需要作者决定的问题列成条目，同一决策的细节合并说明。如果议题是代码审查、缺陷排查或风险审计，请直接阅读相关代码并核实，把具体发现逐条列成条目（问题位置、触发条件、影响、修复建议），不要把审查范围、流程或口径当作条目讨论；议题已经是作者确认的需求，不需要再等待开始指令。本轮不要寻找、读取或推断其他成员的草案和会话记录。控制块每条用 propose，id 用 C 或 D 表示共识候选或有待讨论的提案，后台分配编号。用 rg 或 grep 搜项目代码时排除 .mindfs/runs/，议题请按下方路径直接打开。"
 		proposalID := "D"
 		if run.Snapshot.TopicMode == TopicSingle {
 			task = "围绕会议议题独立提出一份候选方案，说明你的判断、证据、取舍和验证方法。有多个假设时放在同一份方案里。证据不足请写明还需验证什么。控制块写一项，id 用 D1，stance 用 propose。不要寻找、读取或推断其他成员的草案和会话记录。用 rg 或 grep 搜项目代码时排除 .mindfs/runs/。"
@@ -77,7 +77,7 @@ func meetingPrompt(run Run, round MeetingRound, turn MeetingTurn, standards stri
 			task = "作者已一键否决本轮所有共识与分歧议题。作为主笔，请忽略之前成员提出的共识与分歧结论，直接按作者裁决文件中的方向撰写正式计划与修改方案，写明具体做法、实施步骤、验证方法及真实出处。"
 			inputs = append(inputs, round.doc(meetingDecisionDoc))
 		} else {
-			task = "作为主笔，按会议共识和作者裁决撰写正式计划正文。写明结论方案、实施和验证步骤、共识、采纳依据及真实出处。作者裁决与未解决分歧由后台按原文追加。"
+			task = "作为主笔，按会议共识和作者裁决撰写正式计划正文。写明结论方案、实施和验证步骤、共识、采纳依据及真实出处。如果共识里包含具体的缺陷、问题或风险发现，必须在正文开头单列“已确认问题”，逐条写明文件与行号、原因、影响和建议方案，保留成员已核实的结论，不要降级为“待核查线索”或只写成审查流程；只有成员尚未核实的内容才放进待验证事项。作者裁决与未解决分歧由后台按原文追加。"
 			if run.Snapshot.TopicMode == TopicSingle {
 				task += " 围绕原问题交付一份解决方案，写清支持所选方案的证据、具体做法和验证步骤；尚未查明的原因写成待验证的假设。"
 			}

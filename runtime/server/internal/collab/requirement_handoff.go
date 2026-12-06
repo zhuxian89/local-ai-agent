@@ -41,7 +41,7 @@ func (s *Service) handoffRequirement(ctx context.Context, store *Store, root str
 	}
 	input := StartQuickRunInput{
 		requirement: run, RootID: run.RootID, Title: run.Title,
-		TaskPrompt: "## 已确认需求\n\n" + body + "\n\n需求确认文档来源：`" + step.DocPath + "`",
+		TaskPrompt: requirementHandoffNotice + "## 已确认需求\n\n" + body + "\n\n需求确认文档来源：`" + step.DocPath + "`",
 		TemplateID: tpl.TemplateID, TemplateName: tpl.TemplateName, Members: tpl.Members, SkillPaths: tpl.SkillPaths,
 	}
 	var detail RunDetail
