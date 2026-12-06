@@ -37,3 +37,9 @@ test("requests that must not release anything are refused", () => {
     3,
   );
 });
+
+test("re-releasing the published default needs the explicit overwrite opt-in", () => {
+  const replace = { ...ok, version: "0.1.64", refName: "standalone-0.1.64" };
+  assert.match(plan(replace).problems[0], /never reused/);
+  assert.deepEqual(plan({ ...replace, allowOverwrite: true }).problems, []);
+});

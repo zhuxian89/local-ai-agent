@@ -13,12 +13,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 const MODES = new Set(['draft', 'prerelease', 'formal']);
 
-export function plan({ version, targets, mode = 'draft', changes, refName, defaultVersion, notesFileExists }) {
+export function plan({ version, targets, mode = 'draft', changes, refName, defaultVersion, notesFileExists, allowOverwrite = false }) {
   const problems = [];
   if (!/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$/.test(version || '')) {
     problems.push(`"${version}" is not a version like 0.1.65 or 0.1.65-standalone.1`);
   }
-  if (version && version === defaultVersion) {
+  // Replacing the published default is only allowed when the workflow explicitly opts in (overwrite_published);
+  // the existing-release and existing-tag guards in the workflow still apply, so the old release must be deleted first.
+  if (version && version === defaultVersion && !allowOverwrite) {
     problems.push(`${version} is the published default version (scripts/standalone/version.txt); a version that was published is never reused`);
   }
   const normalizedMode = (mode || 'draft').trim();
@@ -52,6 +54,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     MODE: mode = 'draft',
     CHANGES: changes = '',
     REF_NAME: refName = '',
+    OVERWRITE_PUBLISHED: overwritePublished = '',
   } = process.env;
   const notesFile = `.github/release-notes/standalone-${version}.md`;
   const defaultVersion = readFileSync(path.join(repoRoot, 'scripts/standalone/version.txt'), 'utf8').trim();
@@ -63,6 +66,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     refName,
     defaultVersion,
     notesFileExists: existsSync(path.join(repoRoot, notesFile)),
+    allowOverwrite: overwritePublished.trim() === 'true',
   });
   if (result.problems.length) {
     for (const p of result.problems) console.error(`::error::${p}`);

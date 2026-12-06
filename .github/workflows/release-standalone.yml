@@ -30,6 +30,10 @@ on:
         description: What this version changes (Markdown). Leave empty to use .github/release-notes/standalone-<version>.md
         required: false
         default: ''
+      overwrite_published:
+        description: Replace a version that is already published, including the current default. Delete the old release and its tag first; the workflow still refuses while either exists.
+        type: boolean
+        default: false
       skip_full_tests:
         description: Skip the full Go and web test suites (the migration tests of AGENTS.md always run).
         type: boolean
@@ -63,6 +67,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           CHANGES: ${{ inputs.changes }}
           REF_NAME: ${{ github.ref_name }}
+          OVERWRITE_PUBLISHED: ${{ inputs.overwrite_published }}
         run: node scripts/standalone/release-plan.mjs
       - name: Refuse a version that already exists
         env:
