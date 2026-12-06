@@ -1793,6 +1793,11 @@ button.collab-tc-select:focus-visible {
   border-color: var(--cb-card-border-hover);
 }
 
+.collab-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .collab-follow-chip {
   position: absolute;
   left: 50%;

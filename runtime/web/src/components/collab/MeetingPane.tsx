@@ -281,7 +281,7 @@ export function MeetingPane({
   const stage = stepIndex(run, compact);
   const finishedOnly = run.current_step === "ready" && (run.status === "completed" || !!run.completed_at);
   const canCompose = !compact && !run.docs_cleaned && run.status !== "canceled";
-  const readyBusy = busy || run.status === "running" || !!outstandingAnswer;
+  const readyBusy = busy || run.status === "running";
   const headerActions = !compact && actionsHost ? createPortal(<>
     {canOpen(topicDoc) && <CollabIconButton icon="file" label="会议议题" onClick={() => onDoc(topicDoc)} />}
     {run.status === "running" && <CollabIconButton icon="pause" label="暂停" disabled={busy} onClick={() => void onPause()} />}

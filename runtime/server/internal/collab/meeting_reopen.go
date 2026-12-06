@@ -14,7 +14,7 @@ func reopenMeetingDiscussion(root string, run *Run, round *MeetingRound, prior [
 	if run.Status == RunStatusCompleted || run.CompletedAt != "" {
 		return MeetingRound{}, errors.New("会议已经结束，不能再回到讨论")
 	}
-	if active || run.CurrentStep != meetingReady || run.Status != RunStatusWaitingUser || hasPendingMeetingAnswer(*round) {
+	if active || run.CurrentStep != meetingReady || run.Status != RunStatusWaitingUser {
 		return MeetingRound{}, errors.New("请等当前操作完成后再回到讨论")
 	}
 	plan := currentMeetingPlan(*round)

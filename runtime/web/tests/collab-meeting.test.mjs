@@ -762,7 +762,15 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await expect(page.getByRole("button", { name: "确认并开始实现" })).toBeVisible();
   assert.deepEqual(submitted, [{ action: "plan", round: 1, override_all: true, text: direction }]);
   await page.setViewportSize({ width: 390, height: 844 });
+  // 模拟就绪态追问答复中途失败停在 waiting_user：不应锁死“回到讨论”。
+  overrideRound.turns.push({
+    id: "m-01-006", kind: "answer", slot_id: "member-1", status: "waiting_user",
+    doc: "第01轮/04-补充答复/成员1.md", reply_to: "m-01-005", at: "2026-12-06T12:29:18Z",
+  });
+  detail.run.error_message = "成员1 · claude：context canceled";
+  update();
   const reopen = page.getByRole("button", { name: "回到讨论", exact: true });
+  await expect(reopen).toBeEnabled();
   await reopen.click();
   const submitCorrection = page.getByRole("button", { name: "按这个方向重新讨论" });
   await expect(submitCorrection).toBeDisabled();

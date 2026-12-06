@@ -229,3 +229,40 @@ func TestMeetingReopenHandsTheNewPlanToImplementation(t *testing.T) {
 		t.Fatalf("交接带走的不是新计划:\n%s", task.Run.TaskPrompt)
 	}
 }
+
+// 正式计划生成后若追问答复中途被取消/失败而停在 waiting_user，不应锁死“回到讨论”，
+// 作者可以直接开启新一轮，且未完成的旧答复不会被带入新一轮材料。
+func TestMeetingReopenAllowsInterruptedReadyAnswer(t *testing.T) {
+	svc, runner, run, _ := readyMeetingFixture(t, false)
+	ctx := context.Background()
+
+	origRespond := runner.respond
+	runner.respond = func(ctx context.Context, req StageTurnRequest) (string, error) {
+		if strings.Contains(req.Prompt, "回答作者点名的补充问题") {
+			return "", context.Canceled
+		}
+		return origRespond(ctx, req)
+	}
+	if _, err := svc.MeetingAction(ctx, run.RootID, run.ID, MeetingActionInput{Round: 1, Action: "message", Text: "追问一下缓存细节"}); err != nil {
+		t.Fatal(err)
+	}
+	interrupted := waitForRunCondition(t, svc, run.RootID, run.ID, func(d RunDetail) bool {
+		return d.Run.Status == RunStatusWaitingUser && strings.Contains(d.Run.ErrorMessage, "context canceled")
+	})
+	if !hasPendingMeetingAnswer(interrupted.Meeting.Rounds[0]) {
+		t.Fatalf("预期存在未完成的追问答复: %+v", interrupted.Meeting.Rounds[0].Turns)
+	}
+
+	if _, err := svc.MeetingAction(ctx, run.RootID, run.ID, MeetingActionInput{Round: 1, Action: "reopen", PlanID: "m-01-001", Text: reopenDirection}); err != nil {
+		t.Fatalf("中断的追问答复阻塞了回到讨论: %v", err)
+	}
+	detail := waitForRunCondition(t, svc, run.RootID, run.ID, func(d RunDetail) bool {
+		return d.Run.Round == 2 && d.Run.CurrentStep == meetingAligned && d.Run.Status == RunStatusWaitingUser
+	})
+	next := detail.Meeting.Rounds[1]
+	for _, doc := range next.Inputs {
+		if strings.Contains(doc, "04-补充答复") {
+			t.Fatalf("未完成的旧追问答复不应进入新一轮输入: %v", next.Inputs)
+		}
+	}
+}

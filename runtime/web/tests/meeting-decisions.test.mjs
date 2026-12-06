@@ -23,3 +23,11 @@ test('the decision modal is only "done" for choices that are still valid, shows 
   assert.match(read('../src/components/collab/MeetingPane.tsx'), /busy=\{busy\} error=\{error\}/, 'the pane passes the failure reason to the modal');
   assert.match(read('../src/components/collab/QuickDecisions.tsx'), /readOnly=\{busy\}/, 'quick mode freezes its custom instruction too');
 });
+
+test('ready actions are not locked by interrupted follow-up answers and secondary disabled buttons look disabled', () => {
+  const pane = read('../src/components/collab/MeetingPane.tsx');
+  assert.match(pane, /const readyBusy = busy \|\| run\.status === "running";/);
+  assert.ok(!/readyBusy\s*=\s*.*outstandingAnswer/.test(pane), 'interrupted follow-up answers must not lock ready actions');
+  const css = read('../src/components/collab/CollabShell.css');
+  assert.match(css, /\.collab-btn-secondary:disabled\s*\{[^}]*cursor:\s*not-allowed/);
+});
