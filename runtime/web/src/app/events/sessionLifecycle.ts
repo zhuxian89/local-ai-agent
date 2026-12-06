@@ -556,7 +556,7 @@ export function createSessionLifecycleHandler({
                   ...prevExchanges,
                   {
                     role: "user",
-                    agent: exchange?.agent || "",
+                    agent: exchange?.agent || sessionMeta?.agent || "",
                     model: exchange?.model || "",
                     mode: exchange?.mode || "",
                     effort: exchange?.effort || "",

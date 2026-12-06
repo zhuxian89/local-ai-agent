@@ -9,7 +9,7 @@ import {
   type TurnDiffUpdate,
 } from "../services/session";
 import { translateNow } from "../i18n";
-import { readActivityFacts, type ActivityAgent } from "../services/activityFacts";
+import { readActivityFacts } from "../services/activityFacts";
 
 type ExchangeLike = {
   seq?: number;
@@ -55,7 +55,7 @@ export type TimelineItem =
       };
     }
   | { id: string; type: "thought"; content: string }
-  | { id: string; type: "tool"; toolCall: ToolCall; agent?: ActivityAgent; sourceTurnKey?: string }
+  | { id: string; type: "tool"; toolCall: ToolCall; agent?: string; sourceTurnKey?: string }
   | { id: string; type: "todo"; todoUpdate: TodoUpdate; timestamp?: string }
   | { id: string; type: "plan"; planUpdate: PlanUpdate; timestamp?: string }
   | { id: string; type: "compact"; compactNotice: CompactNotice; timestamp?: string }
@@ -346,9 +346,14 @@ function buildAssistantTimeline(
   return out;
 }
 
-function toolContext(call: ToolCall, exchangeAgent?: string, userTurnKey?: string): { agent?: ActivityAgent; sourceTurnKey?: string } {
+function normalizeAgentName(agent?: string): string | undefined {
+  const value = (agent || "").trim().toLowerCase();
+  return value || undefined;
+}
+
+function toolContext(call: ToolCall, exchangeAgent?: string, userTurnKey?: string): { agent?: string; sourceTurnKey?: string } {
   const facts = readActivityFacts(call.activity);
-  const agent = facts?.agent || (exchangeAgent === "codex" || exchangeAgent === "claude" ? exchangeAgent : undefined);
+  const agent = facts?.agent || normalizeAgentName(exchangeAgent);
   return {
     agent,
     sourceTurnKey: facts?.nativeTurnId ? JSON.stringify(["native", facts.agent, facts.nativeTurnId]) : userTurnKey,
@@ -365,15 +370,28 @@ export function buildBaseTimeline(
 ): TimelineItem[] {
   const out: TimelineItem[] = [];
   let inferredSeq = 0;
+  let nextLiveSeq = 0;
   let sourceTurnKey: string | undefined;
+  let turnAgent: string | undefined;
   for (let index = 0; index < exchanges.length; index += 1) {
     const ex = exchanges[index];
     const role = normalizeRole(ex.role);
     const content = ex.content || "";
     if (role === "user") {
-      sourceTurnKey = Number(ex.seq) > 0 ? `user:${ex.seq}` : undefined;
+      const persistedSeq = Number(ex.seq || 0);
+      if (persistedSeq > nextLiveSeq) nextLiveSeq = persistedSeq;
+      const userAgent = normalizeAgentName(ex.agent);
+      turnAgent = userAgent;
+      if (persistedSeq > 0) {
+        sourceTurnKey = `user:${persistedSeq}`;
+      } else if (ex.timestamp || userAgent) {
+        nextLiveSeq += 1;
+        sourceTurnKey = `user:${nextLiveSeq}`;
+      } else {
+        sourceTurnKey = undefined;
+      }
       inferredSeq += 1;
-      const seq = Number(ex.seq || 0) > 0 ? Number(ex.seq || 0) : inferredSeq;
+      const seq = persistedSeq > 0 ? persistedSeq : inferredSeq;
       if (!content) continue;
       out.push({
         id: stableTimelineID("user", index, content, ex.timestamp, ex.agent),
@@ -390,19 +408,23 @@ export function buildBaseTimeline(
       });
       // Older imports can have a tools-only response attached after a known
       // user anchor; there is no fabricated assistant text or sequence.
-      if (Number(ex.seq) > 0) {
+      if (persistedSeq > 0) {
         out.push(...buildAssistantTimeline({ ...ex, content: "", seq }, index, exchangeAux[String(seq)] || [])
-          .map(item => withActivityContext(item, ex.agent, sourceTurnKey)));
+          .map(item => withActivityContext(item, userAgent, sourceTurnKey)));
       }
       continue;
     }
     if (role === "agent" || role === "assistant") {
+      const persistedSeq = Number(ex.seq || 0);
+      if (persistedSeq > nextLiveSeq) nextLiveSeq = persistedSeq;
+      const resolvedAgent = normalizeAgentName(ex.agent) || turnAgent;
+      if (resolvedAgent) turnAgent = resolvedAgent;
       inferredSeq += 1;
-      const seq = Number(ex.seq || 0) > 0 ? Number(ex.seq || 0) : inferredSeq;
+      const seq = persistedSeq > 0 ? persistedSeq : inferredSeq;
       // Streaming text has no persisted seq. Its display position can match
       // an older exchange when history has gaps, so it cannot identify aux.
-      const auxList = Number(ex.seq) > 0 ? exchangeAux[String(ex.seq)] || [] : [];
-      out.push(...buildAssistantTimeline({ ...ex, seq }, index, auxList).map(item => withActivityContext(item, ex.agent, sourceTurnKey)));
+      const auxList = persistedSeq > 0 ? exchangeAux[String(ex.seq)] || [] : [];
+      out.push(...buildAssistantTimeline({ ...ex, seq }, index, auxList).map(item => withActivityContext(item, resolvedAgent, sourceTurnKey)));
       continue;
     }
     if (role === "thought") {

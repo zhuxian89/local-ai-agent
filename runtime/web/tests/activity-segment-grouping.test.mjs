@@ -222,6 +222,57 @@ test('completed activity groups in the real SessionViewer', async t => {
     await expect(header(page, 'call-3')).toContainText('状态未知');
   });
 
+  await t.test('all agents (e.g. antigravity, gemini) fold consecutive operations during live streaming without seq and keep group identity after reload', async t => {
+    for (const agent of ['antigravity', 'gemini']) {
+      const page = await open(t);
+      await page.evaluate(agent => {
+        const calls = [
+          window.call('cmd-1'),
+          window.call('cmd-2'),
+          window.call('read-1', { kind: 'read', title: 'src/components/stream/ActivityTimeline.tsx' }),
+          window.call('cmd-3'),
+          window.call('read-2', { kind: 'read', title: 'src/services/activityGrouping.ts' }),
+          window.call('read-3', { kind: 'read', title: 'src/services/activityFacts.ts' }),
+          window.call('read-4', { kind: 'read', title: 'src/services/toolActivity.ts' }),
+        ];
+        window.testAllAgentCalls = calls;
+        window.setSession({
+          agent,
+          pending: true,
+          exchanges: [
+            { role: 'user', agent, timestamp: '2026-12-06T11:19:00Z', content: '检查分组逻辑。' },
+            ...calls.map(toolCall => ({ role: 'tool', agent, toolCall })),
+          ],
+          exchange_aux: {},
+        });
+      }, agent);
+      await expect(groups(page)).toHaveCount(1);
+      await expect(groupButton(page)).toHaveText('完成了 7 项操作');
+      await expect(groupButton(page)).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('[data-tool-activity]')).toHaveCount(0);
+      const liveGroupKey = await groups(page).getAttribute('data-activity-group');
+
+      // Reloading persisted history with seq: 1 / seq: 2 keeps the same group key and folded state.
+      await page.evaluate(agent => {
+        window.setSession({
+          agent,
+          pending: false,
+          exchanges: [
+            { seq: 1, role: 'user', agent, timestamp: '2026-12-06T11:19:00Z', content: '检查分组逻辑。' },
+            { seq: 2, role: 'agent', agent, timestamp: '2026-12-06T11:19:30Z', content: '已查明原因。' },
+          ],
+          exchange_aux: {
+            '2': window.testAllAgentCalls.map(toolcall => ({ seq: 2, line: 0, toolcall })),
+          },
+        });
+      }, agent);
+      await expect(groups(page)).toHaveCount(1);
+      await expect(groupButton(page)).toHaveText('完成了 7 项操作');
+      await expect(groups(page)).toHaveAttribute('data-activity-group', liveGroupKey);
+      await expect(groupButton(page)).toHaveAttribute('aria-expanded', 'false');
+    }
+  });
+
   await t.test('1000 collapsed activities mount no log DOM and request no full details', async t => {
     const page = await open(t, 720);
     await page.evaluate(() => window.setSession({ pending: false, exchanges: window.exchanges(Array.from({ length: 1000 }, (_, i) => window.call('many-' + i))) }));

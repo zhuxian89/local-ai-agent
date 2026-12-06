@@ -2,7 +2,7 @@ import React, { memo, useLayoutEffect, useMemo } from "react";
 import { type ToolCall, type ToolCallContentItem, type ToolCallLocation } from "../../services/session";
 import { MarkdownViewer } from "../MarkdownViewer";
 import { useI18n } from "../../i18n";
-import { buildToolActivityView, type ActivityAgent } from "../../services/toolActivity";
+import { buildToolActivityView } from "../../services/toolActivity";
 import { ToolActivityHeader } from "./ToolActivityHeader";
 import { mergeActivityFacts, mergeToolStatus, toolActivityState } from "../../services/activityFacts";
 
@@ -21,7 +21,7 @@ type ToolCallCardProps = {
   locations?: ToolCallLocation[];
   meta?: Record<string, unknown>;
   activity?: ToolCall["activity"];
-  agent?: ActivityAgent;
+  agent?: string;
   sourceTurnKey?: string;
   rootPath?: string;
   rootId?: string | null;

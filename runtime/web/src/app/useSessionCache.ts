@@ -1125,8 +1125,21 @@ export function useSessionCache({
         merged.status = mergeToolStatus(existing?.status, incoming?.status);
         return merged;
       };
-      const updateList = (prevList: Exchange[]) => {
+      const resolveStreamAgent = (prevList: Exchange[], fallbackAgent: string) => {
+        for (let i = prevList.length - 1; i >= 0; i--) {
+          const item = prevList[i];
+          const role = (item?.role || "").toLowerCase();
+          if (role === "user" || role === "agent" || role === "assistant") {
+            const candidate = (item?.agent || "").trim();
+            if (candidate) return candidate;
+            if (role === "user") break;
+          }
+        }
+        return (fallbackAgent || "").trim();
+      };
+      const updateList = (prevList: Exchange[], fallbackAgent: string) => {
         const list = [...(prevList || [])];
+        const streamAgent = resolveStreamAgent(list, fallbackAgent);
         const callId =
           toolCall.callId || toolCall.toolCallId || toolCall.tool_call_id || "";
         if (callId) {
@@ -1139,6 +1152,7 @@ export function useSessionCache({
             ) {
               list[i] = {
                 ...list[i],
+                ...(list[i]?.agent || !streamAgent ? {} : { agent: streamAgent }),
                 timestamp: now,
                 toolCall: mergeToolCall(list[i].toolCall, toolCall),
               };
@@ -1146,7 +1160,13 @@ export function useSessionCache({
             }
           }
         }
-        list.push({ role: "tool", content: "", timestamp: now, toolCall });
+        list.push({
+          role: "tool",
+          ...(streamAgent ? { agent: streamAgent } : {}),
+          content: "",
+          timestamp: now,
+          toolCall,
+        });
         return list;
       };
       const cached = sessionCacheRef.current[cacheKey];
@@ -1163,6 +1183,7 @@ export function useSessionCache({
         } as any);
       const nextList = updateList(
         ((base as any).exchanges || []) as Exchange[],
+        typeof (base as any).agent === "string" ? (base as any).agent : "",
       );
       sessionCacheRef.current[cacheKey] = {
         ...(base as any),

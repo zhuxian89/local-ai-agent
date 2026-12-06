@@ -1,5 +1,5 @@
 import type { TimelineItem } from "../hooks/useSessionStream";
-import { buildToolActivityView, type ActivityContext, type ActivityAgent, type ToolActivityView } from "./toolActivity";
+import { buildToolActivityView, type ActivityContext, type ToolActivityView } from "./toolActivity";
 
 export type ActivitySegmentEntry =
   | { type: "activity"; view: ToolActivityView }
@@ -8,7 +8,7 @@ export type ActivityGroup = {
   type: "activity_group";
   key: string;
   sourceTurnKey: string;
-  agent: ActivityAgent;
+  agent: string;
   items: ToolActivityView[];
 };
 type ActivityEntry = Extract<ActivitySegmentEntry, { type: "activity" }>;

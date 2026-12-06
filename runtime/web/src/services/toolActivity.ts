@@ -8,7 +8,7 @@ export type ActivityRef = { rootId: string; sessionKey: string; callId: string }
 export type ActivityContext = {
   rootId: string;
   sessionKey: string;
-  agent?: ActivityAgent;
+  agent?: string;
   sourceTurnKey?: string;
   rootPath?: string;
   locale: Locale;
@@ -17,7 +17,7 @@ export type ActivityContext = {
 export type ToolActivityView = {
   key: string;
   ref?: ActivityRef;
-  agent?: ActivityAgent;
+  agent?: string;
   operation: ActivityOperation;
   state: ActivityState;
   summary: string;
