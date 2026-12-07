@@ -1456,13 +1456,13 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   advanced.steps[1].status = "done";
   Object.assign(advanced.steps[2], { status: "running", session_key: "collab-run-wait-impl" });
   runSocket.send(JSON.stringify({ type: "collab.run.updated", payload: { root_id: "proj-2", run: advanced } }));
-  await expect(runningCard).toContainText("子模型逐条回应");
+  await expect(runningCard).toContainText("子模型回复审核意见");
   await expect(page.locator(".collab-detail-title")).toContainText("子模型逐条回应");
   current.run = advanced;
   releaseProgressDetail();
   holdProgressDetail = null;
   await inFlight;
-  await expect(runningCard).toContainText("子模型逐条回应");
+  await expect(runningCard).toContainText("子模型回复审核意见");
   await runningCard.getByRole("button", { name: "检查进度并继续" }).click();
   await expect.poll(() => progressRequests).toEqual([["proj-2", "run-new-1"]]);
   await expect(runningCard.getByRole("button", { name: "检查进度并继续" })).toBeEnabled();
@@ -1602,10 +1602,10 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
 
   // Setup slot cards MUST echo the selected agent, model, and effort clearly!
   const setupSlots = page.locator(".collab-setup-wrap .collab-slot-card");
-  await expect(setupSlots.nth(0)).toContainText("Codex · gpt-5.3-codex");
-  await expect(setupSlots.nth(0)).toContainText("思考：high");
-  await expect(setupSlots.nth(1)).toContainText("Claude Code · claude-opus-4-6");
-  await expect(setupSlots.nth(1)).toContainText("思考：high");
+  await expect(setupSlots.filter({ hasText: "子模型" })).toContainText("Codex · gpt-5.3-codex");
+  await expect(setupSlots.filter({ hasText: "子模型" })).toContainText("思考：high");
+  await expect(setupSlots.filter({ hasText: "主模型" })).toContainText("Claude Code · claude-opus-4-6");
+  await expect(setupSlots.filter({ hasText: "主模型" })).toContainText("思考：high");
 
   // Template modal must also echo selected models in both template list and editor form!
   await page.getByRole("button", { name: "管理全局模板" }).click();
@@ -1613,12 +1613,12 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   await expect(page.locator(".collab-modal")).toContainText("主模型 · Claude Code · claude-opus-4-6 · high");
   await page.locator(".collab-modal").getByRole("button", { name: "编辑" }).first().click();
   const modalSlots = page.locator(".collab-modal .collab-slot-card");
-  await expect(modalSlots.nth(0)).toContainText("Codex · gpt-5.3-codex");
-  await expect(modalSlots.nth(1)).toContainText("Claude Code · claude-opus-4-6");
+  await expect(modalSlots.filter({ hasText: "子模型" })).toContainText("Codex · gpt-5.3-codex");
+  await expect(modalSlots.filter({ hasText: "主模型" })).toContainText("Claude Code · claude-opus-4-6");
   // Selecting default model inside modal echoes resolved default model name
-  await modalSlots.nth(0).locator(".collab-slot-selector button").first().click();
+  await modalSlots.filter({ hasText: "子模型" }).locator(".collab-slot-selector button").first().click();
   await page.locator('[data-agent-menu="true"]').getByRole("button", { name: /默认模型/ }).click();
-  await expect(modalSlots.nth(0)).toContainText("Codex · 默认模型 (gpt-5.3-codex)");
+  await expect(modalSlots.filter({ hasText: "子模型" })).toContainText("Codex · 默认模型 (gpt-5.3-codex)");
 
   // Categorized Skill Picker inside Global Template Modal: grouped by source + scrollable layout + per-category & one-click select all
   const totalSkillCount = 24;
@@ -1755,7 +1755,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   await page
     .locator(".collab-modal input[type='text']")
     .fill("全量 Skill 审核模板");
-  const templatePrimary = page.locator(".collab-modal .collab-slot-card").first();
+  const templatePrimary = page.locator(".collab-modal .collab-slot-card").filter({ hasText: "子模型" });
   await expect(templatePrimary.getByText("沿用 Agent 配置")).toBeVisible();
   await templatePrimary.locator(".collab-slot-selector button").first().click();
   const permissionsMenu = page.locator('[data-agent-menu="true"]');
@@ -1799,7 +1799,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
 
   // Switch to template with offline model -> red warning & Start button blocked & broken model echoed
   await templateSelect.selectOption("tpl-broken");
-  await expect(setupSlots.nth(1)).toContainText("Claude Code · claude-removed-99");
+  await expect(setupSlots.filter({ hasText: "主模型" })).toContainText("Claude Code · claude-removed-99");
   await expect(
     page.getByText("模型 claude-removed-99 不在 claude 当前可用列表中，请手动选择替代模型"),
   ).toBeVisible();
@@ -1811,11 +1811,11 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   // Switch back to default valid template -> test attachment/image upload + paste + Start Quick Run
   await templateSelect.selectOption("tpl-default");
   await expect(startBtn).toBeEnabled();
-  await setupSlots.nth(0).locator(".collab-slot-selector button").first().click();
+  await setupSlots.filter({ hasText: "子模型" }).locator(".collab-slot-selector button").first().click();
   await permissionsMenu.getByRole("button", { name: /模式/ }).click();
   await permissionsMenu.getByRole("button", { name: "full-access", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(setupSlots.nth(0).getByText("全权限", { exact: true })).toBeVisible();
+  await expect(setupSlots.filter({ hasText: "子模型" }).getByText("全权限", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(permissionsMenu).toHaveCount(0);
 
@@ -1927,7 +1927,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   // R5 (round 2): Saving or overwriting a template that had stale skill paths must sync draftSkills
   // and clear the "已相对模板「…」临时修改" banner immediately
   await templateSelect.selectOption("tpl-default");
-  await setupSlots.nth(0).locator(".collab-slot-selector button").first().click();
+  await setupSlots.filter({ hasText: "子模型" }).locator(".collab-slot-selector button").first().click();
   await page.locator('[data-agent-menu="true"]').getByRole("button", { name: /默认模型/ }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-agent-menu="true"]')).toHaveCount(0);
@@ -1941,7 +1941,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   assert.deepEqual(savedTemplatePayloads[1].skill_paths, ["/skills/code-simplifier/SKILL.md"]);
 
   await templateSelect.selectOption("tpl-default");
-  await setupSlots.nth(0).locator(".collab-slot-selector button").first().click();
+  await setupSlots.filter({ hasText: "子模型" }).locator(".collab-slot-selector button").first().click();
   await page.locator('[data-agent-menu="true"]').getByRole("button", { name: /默认模型/ }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-agent-menu="true"]')).toHaveCount(0);
@@ -1952,8 +1952,8 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   assert.deepEqual(savedTemplatePayloads[2].skill_paths, ["/skills/code-simplifier/SKILL.md"]);
 
   await templateSelect.selectOption("tpl-default-empty-effort");
-  await expect(setupSlots.nth(0)).toContainText("思考：high");
-  await expect(setupSlots.nth(1)).toContainText("思考：high");
+  await expect(setupSlots.filter({ hasText: "子模型" })).toContainText("思考：high");
+  await expect(setupSlots.filter({ hasText: "主模型" })).toContainText("思考：high");
   await page.locator('.collab-task-box input[type="file"]').setInputFiles([
     { name: "截图[1].png", mimeType: "image/png", buffer: pngBytes },
   ]);
@@ -2114,7 +2114,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   await page.locator("summary", { hasText: "本次改动文件" }).click();
   await page.getByRole("button", { name: "src/main.go", exact: true }).click();
   await expect(page.locator("[data-turn-diff-detail]")).toContainText("newValue");
-  await page.getByRole("button", { name: "再审一轮" }).click();
+  await page.getByRole("button", { name: "再审一轮", exact: true }).click();
   const reReviewInput = page.getByRole("textbox", { name: "补充审核意见" });
   await expect(reReviewInput).toBeVisible();
   await reReviewInput.fill("请额外核查空数组边界与并发锁");

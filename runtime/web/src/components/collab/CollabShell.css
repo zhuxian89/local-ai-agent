@@ -1339,10 +1339,33 @@ button.collab-tc-select:focus-visible {
 .collab-slot-heading {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px 8px;
+  min-width: 0;
   font-size: 12px;
   color: var(--cb-text-sec);
+}
+/* 角色标题：名字和说明在同一行，说明过长时省略，卡片不换行 */
+.collab-role-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.collab-role-title strong {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cb-text);
+}
+.collab-role-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--cb-text-ter);
 }
 
 .collab-template-members {
@@ -3128,3 +3151,13 @@ html[data-remote-ui="1"][data-device="phone"] .collab-modal-body.collab-modal-bo
 .collab-activity[data-state="recent"], .collab-activity[data-state="recent"] strong,
 .collab-activity-elapsed { color: var(--cb-text-ter); }
 .collab-activity-elapsed { flex: none; margin-left: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* 再审一轮 / 先确认需求：两列等宽，手机上也不换行 */
+.collab-review-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.collab-review-actions > button { min-height: 40px; min-width: 0; white-space: nowrap; }
+
+/* 讨论后再审一轮：点击后先看说明，再开始对话；手机上按钮与卡片同宽 */
+.collab-review-requirement-box { display: grid; gap: 8px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--cb-border); border-radius: 10px; background: var(--cb-subtle); }
+.collab-review-requirement-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--cb-text-sec); }
+.collab-review-requirement-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.collab-review-requirement-actions > button { min-height: 40px; min-width: 0; white-space: nowrap; }

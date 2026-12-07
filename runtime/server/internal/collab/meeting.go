@@ -14,6 +14,8 @@ type StartMeetingInput struct {
 	TopicMode         string `json:"topic_mode,omitempty"`
 	FinalAuthorSlotID string `json:"final_author_slot_id,omitempty"`
 	MaxRounds         int    `json:"max_rounds,omitempty"`
+	ReviewRunID       string `json:"review_run_id,omitempty"`
+	ReviewRound       int    `json:"review_round,omitempty"`
 }
 
 type MeetingActionInput struct {

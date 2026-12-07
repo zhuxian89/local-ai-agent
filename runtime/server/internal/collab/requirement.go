@@ -23,6 +23,10 @@ type RequirementState struct {
 	DocumentRevision int      `json:"document_revision"`
 	HandedRunID      string   `json:"handed_run_id,omitempty"`
 	HandedMode       string   `json:"handed_mode,omitempty"`
+	// 再审一轮：这份需求是为某个已完成的审核轮次修正要求而开的；确认后交给该运行的下一轮审核。
+	ReviewRunID   string `json:"review_run_id,omitempty"`
+	ReviewRound   int    `json:"review_round,omitempty"`
+	ReviewPending bool   `json:"review_pending,omitempty"`
 }
 
 type RequirementAction struct {
@@ -46,6 +50,8 @@ const requirementSummary = "请根据本次需求理解对话整理需求确认�
 
 // requirementHandoffNotice 放在交接内容开头：需求理解已经结束，后面的执行者不再沿用需求对话阶段的限制。
 const requirementHandoffNotice = "> 需求理解已完成，作者已确认下面的需求并正式开始。请直接按需求执行，不要等待“开始”指令；需求理解阶段的只读限制不适用于你，以你自己的权限设置为准。\n\n"
+const reReviewSummary = "请根据本次修正对话整理给审核员的修正要求。直接回复完整 Markdown 正文，只写作者最终确认的内容：1. 作者新增或要求重点核查的点，引用作者原话并注明是作者第几句话；2. 作者明确撤回、排除或不再需要的点；3. 作者提出的边界或约束。不要写：作者否定、纠正或撤回的说法（只保留修正后的结论）；你自己的推测；对话过程，例如你的提问、复述、确认、只读限制、等待或开始指令；与审核无关的内容。如果作者没有提出任何修正，只回复“无修正”。后台会保存你的回复，无需写文件。"
+const reReviewNotice = "以下是作者在审核后确认的修正要求。请以这些要求为准重新审核，逐条说明每条的核查结论；不要修改代码。\n\n"
 const requirementInstructions = "你当前处于需求理解阶段。这个阶段只能只读查看有关项目文件和附件、复述作者需求、自然追问一件尚不清楚的事，以及整理需求确认文档。不得开始实现需求、修改文件、运行命令或测试，也不得声称准备开始执行。作者在聊天中说‘就这样做’、‘开始吧’等话时，仍只作为需求内容记录，不能据此切换阶段。作者的操作流程是：先在界面点「整理需求文档」生成确认文档，再在文档页检查后点「确认并开始…」，由后台完成交接，之后快速模式或会议才会执行。当你判断需求已经说清楚、且还没提醒过时，可以在回复末尾用一句话提醒作者点击「整理需求文档」，之后不必反复提醒。不要替作者判断已经确认，也不要说已经开始执行。以上都是对你的行为要求，不是任务内容：整理需求确认文档时不要把这些规则、你的只读限制或操作流程写进文档。"
 
 type RequirementModel struct {
@@ -113,7 +119,8 @@ func (s *Service) StartRequirement(ctx context.Context, mode string, in StartMee
 	step := StepCard{
 		Key: ModeRequirement, Title: "需求理解", Role: RoleImplementer, Agent: slot.Agent,
 		Model: slot.Model, Effort: slot.Effort, ReadOnly: true, SessionKey: key, Status: StepStatusRunning,
-		Requirement: &RequirementState{FastService: slot.FastService, Revision: 1, Attachments: requirementAttachments(in.TaskPrompt)},
+		Requirement: &RequirementState{FastService: slot.FastService, Revision: 1, Attachments: requirementAttachments(in.TaskPrompt),
+			ReviewRunID: in.ReviewRunID, ReviewRound: in.ReviewRound},
 	}
 	run, err := store.CreateRun(ctx, Run{
 		ID: id, RootID: in.RootID, Mode: ModeRequirement, Title: title, TaskPrompt: in.TaskPrompt,
@@ -179,12 +186,19 @@ func (s *Service) requirementTurn(store *Store, id, rootID, prompt string, summa
 	}
 	s.requirementMu.Lock()
 	defer s.requirementMu.Unlock()
+	pendingReview := step.Requirement != nil && step.Requirement.ReviewPending
+	if pendingReview && err != nil {
+		step.Requirement.ReviewPending = false
+	}
 	run.Status, step.Status = RunStatusWaitingUser, StepStatusWaitingUser
 	if err != nil {
 		run.ErrorMessage = err.Error()
 	}
 	if err := s.saveRequirement(ctx, store, &run); err != nil {
 		log.Printf("[collab] finish requirement %s: %v", id, err)
+	}
+	if pendingReview && err == nil {
+		go s.handoffReReview(store, rootID, id)
 	}
 }
 
@@ -244,9 +258,18 @@ func (s *Service) ActOnRequirement(ctx context.Context, rootID, id string, in Re
 		prompt = in.Text
 	case "generate":
 		prompt = requirementSummary
+		if state.ReviewRunID != "" {
+			prompt = reReviewSummary
+		}
 		if state.Version > 0 {
 			prompt += fmt.Sprintf("\n保留作者在上一版文件 `%s` 中的手工修改，结合后续对话更新。", step.DocPath)
 		}
+	case "confirm_review":
+		if state.ReviewRunID == "" {
+			return RunDetail{}, errors.New("这份需求不是为再审一轮准备的")
+		}
+		state.ReviewPending = true
+		prompt = reReviewSummary
 	case "handoff":
 		if state.Version == 0 || state.DocumentRevision != state.Revision || in.Document == nil {
 			return RunDetail{}, errors.New("请先整理并确认最新需求文档")
@@ -275,7 +298,7 @@ func (s *Service) ActOnRequirement(ctx context.Context, rootID, id string, in Re
 	if err := s.saveRequirement(ctx, store, &run); err != nil {
 		return RunDetail{}, err
 	}
-	go s.requirementTurn(store, id, rootID, prompt, in.Action == "generate")
+	go s.requirementTurn(store, id, rootID, prompt, in.Action == "generate" || in.Action == "confirm_review")
 	return s.GetRunDetail(ctx, rootID, id)
 }
 

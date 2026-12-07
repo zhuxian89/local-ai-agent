@@ -1,3 +1,4 @@
+import { CollabRoleTitle } from "./CollabRoleTitle";
 import { useEffect, useMemo, useState } from "react";
 import type { AgentStatus } from "../../services/agents";
 import type { CollabMemberSlot, CollabRun } from "../../services/collab";
@@ -181,7 +182,7 @@ export function CollabRunModelsModal({
           </div>
 
           <div className={`collab-slot-row ${isGroup ? "meeting-slot-row" : ""}`}>
-            {slotChecks.map(({ slot, available, reason }, index) => {
+            {(isGroup ? slotChecks : [...slotChecks].sort((a, b) => Number(b.slot.role === "reviewer") - Number(a.slot.role === "reviewer"))).map(({ slot, available, reason }, index) => {
               const id = slotKey(slot);
               const isImplementer = !isGroup && slot.role === "primary";
               const isAuthor = isGroup && run.snapshot.final_author_slot_id === slot.slot_id;
@@ -193,13 +194,7 @@ export function CollabRunModelsModal({
                   className={`collab-slot-card ${!available ? "invalid" : ""}`}
                 >
                   <div className="collab-slot-heading">
-                    <span>
-                      {isGroup
-                        ? alias
-                        : isImplementer
-                          ? "1. 子模型（实现与回应）"
-                          : "2. 主模型"}
-                    </span>
+                    {isGroup ? <span>{alias}</span> : <CollabRoleTitle role={isImplementer ? "primary" : "reviewer"} />}
                     {isAuthor ? <span className="collab-permission-tag">主笔</span> : null}
                     {activity && <span className="collab-permission-tag">{activity}</span>}
                     {!isGroup ? (

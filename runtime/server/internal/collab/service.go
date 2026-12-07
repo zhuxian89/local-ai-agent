@@ -354,7 +354,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 	steps := []StepCard{
 		{
 			Key:         StepImpl,
-			Title:       "子模型实现",
+			Title:       "子模型写代码",
 			Role:        RoleImplementer,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
@@ -366,7 +366,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 		},
 		{
 			Key:         StepReview,
-			Title:       "只读审核",
+			Title:       "主模型检查结果",
 			Role:        RoleReviewer,
 			SlotID:      reviewer.SlotID,
 			Agent:       reviewer.Agent,
@@ -379,7 +379,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 		},
 		{
 			Key:         StepResponse,
-			Title:       "子模型逐条回应",
+			Title:       "子模型回复审核意见",
 			Role:        RoleImplementer,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
@@ -872,7 +872,7 @@ func (s *Service) executeQuickRun(ctx context.Context, rootID, runID string, wor
 				run.ReadOnlyCheckState = string(ReadOnlyUnobserved)
 				run.ReadOnlyCheckNote = "审核回合尚未完成工作区对比"
 			}
-			_, err = s.beginStep(ctx, store, rootID, &run, step, true, "正在按任务和改动清单进行只读审核")
+			_, err = s.beginStep(ctx, store, rootID, &run, step, true, "主模型正在对照任务检查改动")
 			if err != nil {
 				if s.canMutateWorkerState(runKey, workerSeq) {
 					s.failCurrentStep(context.Background(), store, rootID, &run, step, err)
@@ -1017,7 +1017,7 @@ func (s *Service) executeQuickRun(ctx context.Context, rootID, runID string, wor
 			if hasPartialResponses {
 				missingIDs = unresponded
 			}
-			_, err = s.beginStep(ctx, store, rootID, &run, step, false, fmt.Sprintf("逐条回应 %d 条审核意见", len(items)))
+			_, err = s.beginStep(ctx, store, rootID, &run, step, false, fmt.Sprintf("子模型正在回复 %d 条审核意见", len(items)))
 			if err != nil {
 				if s.canMutateWorkerState(runKey, workerSeq) {
 					s.failCurrentStep(context.Background(), store, rootID, &run, step, err)

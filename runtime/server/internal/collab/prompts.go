@@ -418,7 +418,7 @@ func buildResponseDocContent(beforeDisk, afterDisk, turnVisibleText string, isCo
 	case turnClean != "":
 		base = turnClean
 	default:
-		base = "# 子模型逐条回应"
+		base = "# 子模型回复审核意见"
 	}
 
 	if !complete || len(reconciled) == 0 {

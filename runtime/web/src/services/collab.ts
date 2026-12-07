@@ -72,10 +72,14 @@ export interface RequirementState {
   document_revision: number;
   handed_run_id?: string;
   handed_mode?: CollabMode;
+  /** 再审一轮的修正对话：关联的审核运行和轮次；确认后交给该运行的下一轮审核 */
+  review_run_id?: string;
+  review_round?: number;
+  review_pending?: boolean;
 }
 
 export interface RequirementAction {
-  action: "message" | "generate" | "save" | "handoff";
+  action: "message" | "generate" | "save" | "handoff" | "confirm_review";
   version: number;
   revision: number;
   text?: string;
@@ -364,6 +368,14 @@ export const collabService = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ root_id: rootId, author_note: authorNote }),
       },
+    );
+  },
+
+  async startReReviewRequirement(rootId: string, runId: string, round: number): Promise<CollabRunDetail> {
+    const query = new URLSearchParams({ root: rootId, round: String(round) });
+    return protectedJSON<CollabRunDetail>(
+      appURL(`/api/collab/runs/${encodeURIComponent(runId)}/review-requirement?${query}`),
+      { method: "POST" },
     );
   },
 

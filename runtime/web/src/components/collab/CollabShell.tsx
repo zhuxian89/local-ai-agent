@@ -1,3 +1,4 @@
+import { CollabRoleTitle } from "./CollabRoleTitle";
 import { CollabActivityLine } from "./CollabActivityLine";
 import { TurnDuration } from "./TurnElapsed";
 import { CollabIcon, CollabIconButton } from "./CollabIcon";
@@ -129,6 +130,17 @@ function stepStatusLabel(status: CollabStepCard["status"]): string {
     default:
       return "待开始";
   }
+}
+
+// 旧运行里保存的步骤标题仍是“主模型实现”等旧说法；只在显示时转换，不改动已保存的数据。
+// 步骤标题显示成通俗说法；旧运行里保存的旧标题只在显示时转换，已保存的数据不动。
+const stepTitleForDisplay: Record<string, string> = {
+  "子模型实现": "子模型写代码", "主模型实现": "子模型写代码",
+  "子模型逐条回应": "子模型回复审核意见", "主模型逐条回应": "子模型回复审核意见",
+  "只读审核": "主模型检查结果",
+};
+function displayStepTitle(title: string) {
+  return stepTitleForDisplay[title] ?? title;
 }
 
 export function CollabShell({
@@ -307,6 +319,7 @@ export function CollabShell({
   const [meetingActionsHost, setMeetingActionsHost] = useState<HTMLElement | null>(null);
   const [checkingProgress, setCheckingProgress] = useState(false);
   const [reviewAgainOpenKey, setReviewAgainOpenKey] = useState<string | null>(null);
+  const [reviewRequirementOpenKey, setReviewRequirementOpenKey] = useState<string | null>(null);
   const [reviewAgainDrafts, setReviewAgainDrafts] = useState<Record<string, { note?: string; files?: File[] }>>({});
   const [reviewUploadProgress, setReviewUploadProgress] = useState<UploadProgress | null>(null);
   const reviewUploadAbortRef = useRef<AbortController | null>(null);
@@ -1256,6 +1269,20 @@ export function CollabShell({
     }
   };
 
+  const handleReviewRequirement = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!rootId || !currentRun || actionBusy) return;
+    setActionBusy(true);
+    try {
+      const res = await collabService.startReReviewRequirement(rootId, currentRun.id, currentRun.round || 0);
+      openRunFromList(rootId, res.run.id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "无法开始确认需求", "error");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const handleReviewAgain = async (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     const targetRootId = rootId;
@@ -1941,7 +1968,7 @@ export function CollabShell({
                     unavailable={Object.fromEntries(slotChecks.map(({ slot, reason }) => [slot.slot_id, reason]))}
                   />
                 ) : <div className="collab-slot-row">
-                  {(["primary", "reviewer"] as const).map((role) => {
+                  {(["reviewer", "primary"] as const).map((role) => {
                     const check = slotChecks.find((c) => c.slot.role === role);
                     const slot = check?.slot;
                     if (!slot) return null;
@@ -1951,7 +1978,7 @@ export function CollabShell({
                         className={`collab-slot-card ${!check.available ? "invalid" : ""}`}
                       >
                         <div className="collab-slot-heading">
-                          <span>{role === "primary" ? "1. 子模型（实现与回应）" : "2. 主模型"}</span>
+                          <CollabRoleTitle role={role} />
                           <span className="collab-permission-tag">{collabPermissionLabel(slot)}</span>
                         </div>
                         <div className="collab-slot-selector">
@@ -2291,7 +2318,7 @@ export function CollabShell({
               {linked && groupView}
               {currentRun?.snapshot?.members?.length ? (
                 <CollabRunModelBar agents={agents} busy={actionBusy}
-                  items={currentRun.snapshot.members.map((member) => ({
+                  items={[...currentRun.snapshot.members].sort((a, b) => Number(b.role === "reviewer") - Number(a.role === "reviewer")).map((member) => ({
                     member,
                     label: member.role === "reviewer" ? "主模型" : "子模型",
                     badge: member.role === "reviewer" ? "主" : "子",
@@ -2337,7 +2364,7 @@ export function CollabShell({
                         <span className={`collab-step-dot ${step.status}`} aria-hidden="true">
                           {step.status === "done" ? "✓" : idx + 1}
                         </span>
-                        <span className="collab-tc-title">{step.title}</span>
+                        <span className="collab-tc-title">{displayStepTitle(step.title)}</span>
                         <span className="collab-tc-status">{stepStatusLabel(step.status)}{step.status === "done" && step.started_at && step.finished_at && <span className="collab-tc-duration"><TurnDuration from={step.started_at} to={step.finished_at} prefix=" · " /></span>}</span>
                       </StepHeader>
                       {canCheckProgress ? (
@@ -2422,17 +2449,24 @@ export function CollabShell({
                               onSubmit={(event) => void handleReviewAgain(event)}
                             />
                           ) : (
-                            <button
-                              type="button"
-                              className="collab-btn-secondary"
-                              disabled={actionBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setReviewAgainOpenKey(reviewDraftKey);
-                              }}
-                            >
-                              再审一轮
-                            </button>
+                            reviewRequirementOpenKey === reviewDraftKey ? (
+  <div className="collab-review-requirement-box" onClick={(e) => e.stopPropagation()}>
+    <p className="collab-review-requirement-text">会新开一段对话，和模型聊清楚要改什么。不会改代码，也不会马上重新审核。</p>
+    <div className="collab-review-requirement-actions">
+      <button type="button" className="collab-btn-secondary" disabled={actionBusy}
+        onClick={(e) => { e.stopPropagation(); setReviewRequirementOpenKey(null); }}>取消</button>
+      <button type="button" className="collab-btn-primary" disabled={actionBusy}
+        onClick={(e) => { setReviewRequirementOpenKey(null); void handleReviewRequirement(e); }}>开始对话</button>
+    </div>
+  </div>
+) : (
+  <div className="collab-review-actions">
+    <button type="button" className="collab-btn-secondary" disabled={actionBusy}
+      onClick={(e) => { e.stopPropagation(); setReviewAgainOpenKey(reviewDraftKey); }}>再审一轮</button>
+    <button type="button" className="collab-btn-secondary" disabled={actionBusy}
+      onClick={(e) => { e.stopPropagation(); setReviewRequirementOpenKey(reviewDraftKey); }}>讨论后再审一轮</button>
+  </div>
+)
                           )
                         ) : null}
 

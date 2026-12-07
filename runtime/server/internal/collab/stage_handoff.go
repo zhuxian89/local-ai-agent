@@ -68,7 +68,7 @@ func implementationInstructions(run Run) string {
 
 func reviewInstructions(run Run, standards string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 只读审核\n\n所有路径相对于项目根目录。读取 %s 和 %s。按本轮清单 %s 检查实际代码，结合任务检查漏做的部分。需要比较时只查相关文件的局部差异。\n\n",
+	fmt.Fprintf(&b, "# 主模型检查结果\n\n所有路径相对于项目根目录。读取 %s 和 %s。按本轮清单 %s 检查实际代码，结合任务检查漏做的部分。需要比较时只查相关文件的局部差异。\n\n",
 		DocRelPath(run.ID, taskFile), DocRelPath(run.ID, run.doc(DocImpl)), DocRelPath(run.ID, run.doc(changeListFile)))
 	reviewStep := findStep(&run, StepReview)
 	nextItemStart := 1

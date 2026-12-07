@@ -85,6 +85,25 @@ export function RequirementPane({
   const handed = !!state.handed_run_id;
   const alternate = target !== run.snapshot.mode;
 
+  // 返回原来的审核运行。还没有开始聊的空对话会先删掉，不留下没用的记录。
+  async function backToReview() {
+    if (!state.review_run_id) return;
+    const untouched = state.revision <= 1 && !state.version && !state.review_pending;
+    setError("");
+    if (untouched) {
+      setSending(true);
+      try {
+        await collabService.deleteRun(run.root_id, run.id);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "模型还在回复，稍后再返回");
+        return;
+      } finally {
+        setSending(false);
+      }
+    }
+    onOpenRun(state.review_run_id);
+  }
+
   async function act(action: RequirementAction["action"], fields: Partial<RequirementAction> = {}) {
     setError("");
     setSending(true);
@@ -141,6 +160,12 @@ export function RequirementPane({
         await act("message", { text: message, agent, model, effort, fast_service: fastService });
       },
     });
+  const reviewing = !!state.review_run_id;
+  const confirmReview = (
+    <button type="button" className="collab-btn-primary" disabled={busy} onClick={() => void act("confirm_review")}>
+      确认并再审一轮
+    </button>
+  );
   const generate = (
     <button
       type="button"
@@ -157,6 +182,11 @@ export function RequirementPane({
       <header className="requirement-head">
         <strong>需求理解</strong>
         <span>只读 · {modeName(run.snapshot.mode)}</span>
+        {reviewing && (
+          <button type="button" className="collab-btn-secondary" disabled={sending} onClick={() => void backToReview()}>
+            返回审核结果
+          </button>
+        )}
         {state.version > 0 && (
           <nav aria-label="需求理解视图">
             <button
@@ -192,13 +222,14 @@ export function RequirementPane({
               <span>
                 {busy
                   ? "模型处理中…"
+                  : reviewing ? "聊清楚后点「确认并再审一轮」"
                   : state.version && stale
                     ? "有新对话，文档还没更新"
                     : state.version
                       ? "文档已是最新，在文档页确认后才会开始执行"
                       : "聊清楚后点「整理需求文档」，生成确认文档（此时还不会开始执行）"}
               </span>
-              {generate}
+              {reviewing ? confirmReview : generate}
             </div>
             {phone && <div className={`remote-phone-activity${isRemoteWebUi ? " remote-glow-frame" : ""}`} ref={setActivityHost} />}
             {editor}
@@ -234,7 +265,7 @@ export function RequirementPane({
               setDraft({ version: state.version, base: edit?.base ?? saved, text: e.target.value })
             }
           />
-          {!handed && (
+          {!handed && !reviewing && (
             <>
               <div className="requirement-actions">
                 {edit && text !== saved && (
@@ -299,7 +330,7 @@ export function RequirementPane({
       )}
       {state.handed_run_id && (
         <div className="requirement-actions">
-          <span>已交给{modeName(state.handed_mode!)}</span>
+          <span>已交给{reviewing ? "再审一轮" : modeName(state.handed_mode!)}</span>
           <button
             type="button"
             className="collab-btn-secondary"

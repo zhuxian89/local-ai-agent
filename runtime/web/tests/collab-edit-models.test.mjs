@@ -315,7 +315,7 @@ test("快速模式与开大会运行中修改模型（含不可用模型提示�
   await expect(quickDialog.getByRole("button", { name: "保存并继续" })).toBeDisabled();
 
   // Fast mode must be a real choice on a run member: shown, switchable and saved with the members.
-  await quickDialog.locator(".collab-slot-card").nth(0).locator(".collab-slot-selector button").first().click();
+  await quickDialog.locator(".collab-slot-card", { hasText: "子模型" }).locator(".collab-slot-selector button").first().click();
   const fastMenu = page.locator('[data-agent-menu="true"]');
   await fastMenu.getByRole("button", { name: /Fast 模式/ }).click();
   await fastMenu.getByRole("button", { name: "开启", exact: true }).click();
@@ -323,7 +323,7 @@ test("快速模式与开大会运行中修改模型（含不可用模型提示�
   await expect(quickDialog.getByRole("button", { name: "保存并继续" })).toBeEnabled();
 
   // Open reviewer AgentSelector (second slot card) and switch to claude-sonnet-4-6
-  await quickDialog.locator(".collab-slot-card").nth(1).locator(".collab-slot-selector button").first().click();
+  await quickDialog.locator(".collab-slot-card", { hasText: "主模型" }).locator(".collab-slot-selector button").first().click();
   await page.locator('[data-agent-menu="true"]').getByRole("button", { name: /claude-sonnet-4-6/ }).first().click();
   await page.keyboard.press("Escape");
   await expect(quickDialog.getByRole("button", { name: "保存并继续" })).toBeEnabled();

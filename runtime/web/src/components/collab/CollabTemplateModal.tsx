@@ -1,3 +1,4 @@
+import { CollabRoleTitle } from "./CollabRoleTitle";
 import React, { useCallback, useEffect, useState } from "react";
 import type { AgentStatus } from "../../services/agents";
 import type {
@@ -185,7 +186,7 @@ export function CollabTemplateModal({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={group ? "会议模板名称" : "模板名称，如：Codex 主写 + Claude 严审"}
+                placeholder={group ? "会议模板名称" : "模板名称，如：Codex 实现 + Claude 审核"}
                 style={{
                   padding: "7px 10px",
                   borderRadius: 8,
@@ -198,13 +199,13 @@ export function CollabTemplateModal({
                 <MeetingMemberSettings members={members} agents={agents} author={author} compact={compact}
                   onMembers={setMembers} onAuthor={setAuthor} />
               ) : <div className="collab-slot-row">
-                {(["primary", "reviewer"] as const).map((role) => {
+                {(["reviewer", "primary"] as const).map((role) => {
                   const slot = members.find((m) => m.role === role);
                   if (!slot) return null;
                   return (
                     <div key={role} className="collab-slot-card">
                       <div className="collab-slot-heading">
-                        {role === "primary" ? "子模型（实现与回应）" : "主模型（审核，严格只读）"}
+                        <CollabRoleTitle role={role} />
                         <span className="collab-permission-tag">{collabPermissionLabel(slot)}</span>
                       </div>
                       <div className="collab-slot-selector">
@@ -380,7 +381,7 @@ export function CollabTemplateModal({
                   </div>
                 </div>
                 <div className="collab-template-members">
-                  {tpl.members.map((member, index) => (
+                  {(group ? tpl.members : [...tpl.members].sort((a, b) => Number(b.role === "reviewer") - Number(a.role === "reviewer"))).map((member, index) => (
                     <div key={member.slot_id} className="collab-slot-heading">
                       <span className="collab-mono">
                         {group ? `成员${index + 1}${member.slot_id === tpl.final_author_slot_id ? "（主笔）" : ""}`

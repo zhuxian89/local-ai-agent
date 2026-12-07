@@ -391,6 +391,30 @@ func collabActionRootID(r *http.Request) string {
 	return strings.TrimSpace(body.RootID)
 }
 
+// handleCollabReviewRequirement 从已完成的审核轮次开始修正要求：返回新的需求对话记录。
+func (h *HTTPHandler) handleCollabReviewRequirement(w http.ResponseWriter, r *http.Request) {
+	svc, ok := h.collabService(w)
+	if !ok {
+		return
+	}
+	round, err := strconv.Atoi(r.URL.Query().Get("round"))
+	if err != nil || round < 1 {
+		respondError(w, http.StatusBadRequest, errInvalidRequest("expected round required"))
+		return
+	}
+	rootID := strings.TrimSpace(r.URL.Query().Get("root"))
+	if rootID == "" {
+		respondError(w, http.StatusBadRequest, errInvalidRequest("root required"))
+		return
+	}
+	detail, err := svc.StartReReviewRequirement(r.Context(), rootID, chi.URLParam(r, "id"), round)
+	if err != nil {
+		respondError(w, http.StatusConflict, err)
+		return
+	}
+	respondJSON(w, http.StatusOK, detail)
+}
+
 func (h *HTTPHandler) handleCollabNextReview(w http.ResponseWriter, r *http.Request) {
 	svc, ok := h.collabService(w)
 	if !ok {
