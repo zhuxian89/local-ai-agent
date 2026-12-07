@@ -890,7 +890,7 @@ func TestDBWriteFailureStopsStageWithoutReexecutingModel(t *testing.T) {
 
 	if _, err := origSvc.StartQuickRun(ctx, StartQuickRunInput{
 		RootID:     "r1",
-		TaskPrompt: "验证写库失败不重复调主模型",
+		TaskPrompt: "验证写库失败不重复调子模型",
 		Members: []MemberSlot{
 			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},

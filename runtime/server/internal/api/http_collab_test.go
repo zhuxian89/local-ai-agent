@@ -186,7 +186,7 @@ func TestHTTPCollabRunMembersUpdate(t *testing.T) {
 			},
 		},
 		Steps: []collab.StepCard{
-			{Key: collab.StepImpl, Title: "主模型实现", Role: collab.RolePrimary, SlotID: "primary", Agent: "codex", Model: "gpt-5.3-codex", Status: collab.StepStatusDone},
+			{Key: collab.StepImpl, Title: "子模型实现", Role: collab.RolePrimary, SlotID: "primary", Agent: "codex", Model: "gpt-5.3-codex", Status: collab.StepStatusDone},
 			{Key: collab.StepReview, Title: "只读审核", Role: collab.RoleReviewer, SlotID: "reviewer", Agent: "claude", Model: "claude-broken", ReadOnly: true, Status: collab.StepStatusWaitingUser},
 		},
 	})

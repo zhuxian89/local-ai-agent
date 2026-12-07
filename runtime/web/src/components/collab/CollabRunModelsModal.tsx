@@ -197,8 +197,8 @@ export function CollabRunModelsModal({
                       {isGroup
                         ? alias
                         : isPrimary
-                          ? "1. 主模型（实现与回应）"
-                          : "2. 审核模型"}
+                          ? "1. 子模型（实现与回应）"
+                          : "2. 主模型"}
                     </span>
                     {isAuthor ? <span className="collab-permission-tag">主笔</span> : null}
                     {activity && <span className="collab-permission-tag">{activity}</span>}

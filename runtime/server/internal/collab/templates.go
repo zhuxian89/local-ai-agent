@@ -395,7 +395,7 @@ func normalizeAndValidateTemplate(input Template, now time.Time) (Template, erro
 	switch out.Mode {
 	case ModeQuick:
 		if len(out.Members) != 2 {
-			return Template{}, errors.New("快速模式模板必须包含主模型与审核模型两个槽位")
+			return Template{}, errors.New("快速模式模板必须包含子模型与主模型两个槽位")
 		}
 		hasPrimary := false
 		hasReviewer := false

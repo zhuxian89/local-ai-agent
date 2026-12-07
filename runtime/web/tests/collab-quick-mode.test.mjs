@@ -197,7 +197,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
           steps: [
             {
               key: "impl",
-              title: "主模型实现",
+              title: "子模型实现",
               role: "primary",
               agent: "codex",
               model: "gpt-5.3-codex",
@@ -222,7 +222,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
             },
             {
               key: "response",
-              title: "主模型逐条回应",
+              title: "子模型逐条回应",
               role: "primary",
               agent: "codex",
               model: "gpt-5.3-codex",
@@ -296,7 +296,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
             description: "可引入全局 sync.Pool 复用切片。",
             primary_status: "disputed",
             parse_fallback: true,
-            primary_note: "主模型对 accepted 未提供修改说明，系统按分歧转交作者拍板。",
+            primary_note: "子模型对 accepted 未提供修改说明，系统按分歧转交作者拍板。",
           },
         ],
         docs: ["01-impl.md", "02-review.md", "03-response.md"],
@@ -327,7 +327,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
           steps: [
             {
               key: "impl",
-              title: "主模型实现",
+              title: "子模型实现",
               role: "primary",
               agent: "codex",
               model: "gpt-5.3-codex",
@@ -348,7 +348,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
             },
             {
               key: "response",
-              title: "主模型逐条回应",
+              title: "子模型逐条回应",
               role: "primary",
               agent: "codex",
               model: "gpt-5.3-codex",
@@ -431,7 +431,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
           steps: [
             {
               key: "impl",
-              title: "主模型实现",
+              title: "子模型实现",
               role: "primary",
               agent: "codex",
               model: "",
@@ -453,7 +453,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
               status: "done",
               summary: "无问题",
             },
-            { key: "response", title: "主模型逐条回应", role: "primary", status: "skipped" },
+            { key: "response", title: "子模型逐条回应", role: "primary", status: "skipped" },
             { key: "decisions", title: "分歧拍板", role: "author", status: "skipped" },
             {
               key: "fix_test",
@@ -498,7 +498,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
           steps: [
             {
               key: "impl",
-              title: "主模型实现",
+              title: "子模型实现",
               role: "primary",
               agent: "codex",
               model: "gpt-5.3-codex",
@@ -554,7 +554,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
       key: "collab-run-wait-impl",
       session_key: "collab-run-wait-impl",
       root_id: "proj-1",
-      name: "主模型实现 · 重构流式控制块过滤器",
+      name: "子模型实现 · 重构流式控制块过滤器",
       type: "chat",
       source: "collab_stage",
       agent: "codex",
@@ -610,7 +610,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
       key: "collab-run-default-impl",
       session_key: "collab-run-default-impl",
       root_id: "proj-1",
-      name: "主模型实现 · 附件：截图[1].png",
+      name: "子模型实现 · 附件：截图[1].png",
       type: "chat",
       source: "collab_stage",
       agent: "codex",
@@ -670,7 +670,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
       key: "collab-run-proj2-impl",
       session_key: "collab-run-proj2-impl",
       root_id: "proj-2",
-      name: "主模型实现 · 补齐账单对账幂等校验",
+      name: "子模型实现 · 补齐账单对账幂等校验",
       type: "chat",
       source: "collab_stage",
       agent: "codex",
@@ -1059,7 +1059,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
             steps: [
               {
                 key: "impl",
-                title: "主模型实现",
+                title: "子模型实现",
                 role: "primary",
                 agent: "codex",
                 model: "gpt-5.3-codex",
@@ -1067,7 +1067,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
                 session_key: "collab-run-wait-impl",
                 doc_path: `.mindfs/runs/${newId}/01-impl.md`,
                 status: "done",
-                summary: "主模型已生成实现说明与代码变更",
+                summary: "子模型已生成实现说明与代码变更",
               },
               {
                 key: "review",
@@ -1082,7 +1082,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
                 status: "running",
                 summary: "正在对照全局编码准则与代码行号进行只读审核...",
               },
-              { key: "response", title: "主模型逐条回应", role: "primary", status: "pending" },
+              { key: "response", title: "子模型逐条回应", role: "primary", status: "pending" },
               { key: "decisions", title: "分歧拍板", role: "author", status: "pending" },
               { key: "fix_test", title: "修改与测试报告", role: "primary", status: "pending" },
             ],
@@ -1098,7 +1098,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
       if (pathname === "/api/collab/runs/review-again-test/changes") {
         if (!url.searchParams.has("path")) return json({ paths: ["src/main.go"], partial: false });
         assert.equal(url.searchParams.get("path"), "src/main.go");
-        return json([{ session_key: "impl", seq: 2, title: "主模型实现", update: {
+        return json([{ session_key: "impl", seq: 2, title: "子模型实现", update: {
           diff: "diff --git a/src/main.go b/src/main.go\n--- a/src/main.go\n+++ b/src/main.go\n@@ -1 +1 @@\n-oldValue\n+newValue",
         } }]);
       }
@@ -1456,13 +1456,13 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   advanced.steps[1].status = "done";
   Object.assign(advanced.steps[2], { status: "running", session_key: "collab-run-wait-impl" });
   runSocket.send(JSON.stringify({ type: "collab.run.updated", payload: { root_id: "proj-2", run: advanced } }));
-  await expect(runningCard).toContainText("主模型逐条回应");
-  await expect(page.locator(".collab-detail-title")).toContainText("主模型逐条回应");
+  await expect(runningCard).toContainText("子模型逐条回应");
+  await expect(page.locator(".collab-detail-title")).toContainText("子模型逐条回应");
   current.run = advanced;
   releaseProgressDetail();
   holdProgressDetail = null;
   await inFlight;
-  await expect(runningCard).toContainText("主模型逐条回应");
+  await expect(runningCard).toContainText("子模型逐条回应");
   await runningCard.getByRole("button", { name: "检查进度并继续" }).click();
   await expect.poll(() => progressRequests).toEqual([["proj-2", "run-new-1"]]);
   await expect(runningCard.getByRole("button", { name: "检查进度并继续" })).toBeEnabled();
@@ -1577,7 +1577,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   // Now select an existing single-chat session, enter Collab, and verify returning restores it
   await page.locator("text=日常单聊会话 >> visible=true").first().click();
   await expect(page.getByText("收到，单聊会话保持完全独立。")).toBeVisible();
-  await expect(page.getByText("主模型实现 · 重构流式控制块过滤器")).toHaveCount(0);
+  await expect(page.getByText("子模型实现 · 重构流式控制块过滤器")).toHaveCount(0);
   await releaseNotes.click();
   await expect(page.getByRole("main").getByRole("heading", { name: "本版更新" })).toBeVisible();
   assert.equal(new URL(page.url()).searchParams.get("file"), ".github/release-notes/standalone-0.1.70.md");
@@ -1609,8 +1609,8 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
 
   // Template modal must also echo selected models in both template list and editor form!
   await page.getByRole("button", { name: "管理全局模板" }).click();
-  await expect(page.locator(".collab-modal")).toContainText("主模型 · Codex · gpt-5.3-codex · high");
-  await expect(page.locator(".collab-modal")).toContainText("审核模型 · Claude Code · claude-opus-4-6 · high");
+  await expect(page.locator(".collab-modal")).toContainText("子模型 · Codex · gpt-5.3-codex · high");
+  await expect(page.locator(".collab-modal")).toContainText("主模型 · Claude Code · claude-opus-4-6 · high");
   await page.locator(".collab-modal").getByRole("button", { name: "编辑" }).first().click();
   const modalSlots = page.locator(".collab-modal .collab-slot-card");
   await expect(modalSlots.nth(0)).toContainText("Codex · gpt-5.3-codex");
@@ -1892,9 +1892,9 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
     `expected file token in task_prompt: ${startedPayloads[0].task_prompt}`,
   );
   const quickModels = page.getByRole("group", { name: "本次协作模型配置" });
-  await expect(quickModels.getByRole("group", { name: /主模型 · Codex · gpt-5.3-codex/ })).toContainText("5.3-codex · high");
+  await expect(quickModels.getByRole("group", { name: /子模型 · Codex · gpt-5.3-codex/ })).toContainText("5.3-codex · high");
   await expect(quickModels.getByText("全权限", { exact: true })).toBeVisible();
-  const reviewerModel = quickModels.getByRole("group", { name: /审核 · Claude Code · claude-opus-4-6.*严格只读/ });
+  const reviewerModel = quickModels.getByRole("group", { name: /主模型 · Claude Code · claude-opus-4-6.*严格只读/ });
   await expect(reviewerModel).toContainText("Opus 4.6 · high");
   await expect(reviewerModel).not.toContainText("只读");
   await expect(runningCard.locator(".collab-tc-status")).toHaveText("进行中");
@@ -1913,7 +1913,7 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   await expect(defaultModelRunItem).not.toHaveAttribute("title", /gpt-5\.3-codex/);
   await defaultModelRunItem.click();
   await expect(page.locator(".collab-card.st-skipped .collab-tc-status")).toHaveText(["已跳过", "已跳过"]);
-  await expect(quickModels.getByRole("group", { name: /主模型 · Codex · 默认模型/ })).toContainText("默认模型 · high");
+  await expect(quickModels.getByRole("group", { name: /子模型 · Codex · 默认模型/ })).toContainText("默认模型 · high");
   await expect(quickModels).not.toContainText("5.3-codex");
   await expect(page.locator(".collab-detail-title .m")).toContainText("默认模型 · high");
   await expect(page.locator(".collab-detail-title .m")).not.toContainText("5.3-codex");

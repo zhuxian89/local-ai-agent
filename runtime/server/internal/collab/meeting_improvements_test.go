@@ -231,7 +231,7 @@ func TestMeetingPlanDisputeRevisionAndHandoff(t *testing.T) {
 			return fmt.Sprintf("# 正式计划\n\n第 %d 稿正文。", drafted), nil
 		case strings.Contains(req.Prompt, "核对你的观点"):
 			checked++
-			return "", errors.New("正式计划只应由主模型参与，不应触发其他成员核对")
+			return "", errors.New("正式计划只应由子模型参与，不应触发其他成员核对")
 		default:
 			return "", errors.New("测试只检查快速模式的任务文件")
 		}
@@ -279,7 +279,7 @@ func TestMeetingPlanDisputeRevisionAndHandoff(t *testing.T) {
 	}
 	first := currentMeetingPlan(waitPlan())
 	if drafted != 1 || checked != 0 {
-		t.Fatalf("生成正式计划应仅主模型参与: drafted=%d checked=%d", drafted, checked)
+		t.Fatalf("生成正式计划应仅子模型参与: drafted=%d checked=%d", drafted, checked)
 	}
 	seedLegacyDispute(first)
 	if _, err := act("implement", first.ID, ""); err == nil {

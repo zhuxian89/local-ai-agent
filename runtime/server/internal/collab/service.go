@@ -354,7 +354,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 	steps := []StepCard{
 		{
 			Key:         StepImpl,
-			Title:       "主模型实现",
+			Title:       "子模型实现",
 			Role:        RolePrimary,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
@@ -379,7 +379,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 		},
 		{
 			Key:         StepResponse,
-			Title:       "主模型逐条回应",
+			Title:       "子模型逐条回应",
 			Role:        RolePrimary,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
@@ -1040,7 +1040,7 @@ func (s *Service) executeQuickRun(ctx context.Context, rootID, runID string, wor
 			if parseResponseControl(res.Blocks) == nil {
 				// No structured reply at all: do not invent a dispute for every item.
 				s.failCurrentStep(context.Background(), store, rootID, &run, step,
-					fmt.Errorf("主模型的回应没有可解析的结构化内容，未生成回应文档。它的回复：%s", replyExcerpt(res.VisibleText)))
+					fmt.Errorf("子模型的回应没有可解析的结构化内容，未生成回应文档。它的回复：%s", replyExcerpt(res.VisibleText)))
 				return
 			}
 			reconciled, respSummary, stillMissing := ReconcilePrimaryResponses(items, res.Blocks)

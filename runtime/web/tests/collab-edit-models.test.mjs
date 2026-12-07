@@ -86,7 +86,7 @@ test("快速模式与开大会运行中修改模型（含不可用模型提示�
           steps: [
             {
               key: "impl",
-              title: "主模型实现",
+              title: "子模型实现",
               role: "primary",
               slot_id: "primary",
               agent: "codex",
@@ -111,7 +111,7 @@ test("快速模式与开大会运行中修改模型（含不可用模型提示�
             },
             {
               key: "response",
-              title: "主模型逐条回应",
+              title: "子模型逐条回应",
               role: "primary",
               slot_id: "primary",
               agent: "codex",
@@ -330,7 +330,7 @@ test("快速模式与开大会运行中修改模型（含不可用模型提示�
   await quickDialog.getByRole("button", { name: "保存并继续" }).click();
   await expect(quickDialog).toHaveCount(0);
   await expect(page.locator(".collab-run-model-chip.invalid")).toHaveCount(0);
-  await expect(quickBar.getByRole("group", { name: /审核 · Claude Code · claude-sonnet-4-6/ })).toContainText("Sonnet 4.6");
+  await expect(quickBar.getByRole("group", { name: /主模型 · Claude Code · claude-sonnet-4-6/ })).toContainText("Sonnet 4.6");
   assert.equal(updateRequests.length, 1);
   assert.equal(updateRequests[0].id, "run-quick-failed");
   assert.equal(updateRequests[0].resume, true);

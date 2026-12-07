@@ -203,7 +203,7 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 			}
 			out[i].PrimaryStatus = PrimaryStatusDisputed
 			out[i].ParseFallback = true
-			out[i].PrimaryNote = "主模型没有给出可读取的结论，已按“有疑问”处理，交由作者裁决（请查看 03-response.md 正文）"
+			out[i].PrimaryNote = "子模型没有给出可读取的结论，已按“有疑问”处理，交由作者裁决（请查看 03-response.md 正文）"
 		}
 		return out, fmt.Sprintf("回应结构解析失败，未确认条目已转交作者裁决"), nil
 	}
@@ -240,7 +240,7 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 			if note == "" {
 				out[i].PrimaryStatus = PrimaryStatusDisputed
 				out[i].ParseFallback = true
-				out[i].PrimaryNote = "主模型标记为认同但未写明具体修改内容，按规则转为“有疑问”交由作者确认"
+				out[i].PrimaryNote = "子模型标记为认同但未写明具体修改内容，按规则转为“有疑问”交由作者确认"
 				disputedCount++
 			} else {
 				out[i].PrimaryStatus = PrimaryStatusAccepted
@@ -252,7 +252,7 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 			out[i].PrimaryStatus = PrimaryStatusDisputed
 			out[i].ParseFallback = false
 			if note == "" {
-				note = "主模型标记为有分歧（详见 03-response.md）"
+				note = "子模型标记为有分歧（详见 03-response.md）"
 			}
 			out[i].PrimaryNote = note
 			disputedCount++
@@ -260,9 +260,9 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 			out[i].PrimaryStatus = PrimaryStatusDisputed
 			out[i].ParseFallback = true
 			if note == "" {
-				out[i].PrimaryNote = fmt.Sprintf("主模型返回了未知状态 %q，按规则自动转为“有疑问”交由作者裁决", resp.Status)
+				out[i].PrimaryNote = fmt.Sprintf("子模型返回了未知状态 %q，按规则自动转为“有疑问”交由作者裁决", resp.Status)
 			} else {
-				out[i].PrimaryNote = fmt.Sprintf("主模型返回状态 %q（说明：%s），按规则自动转交作者裁决", resp.Status, note)
+				out[i].PrimaryNote = fmt.Sprintf("子模型返回状态 %q（说明：%s），按规则自动转交作者裁决", resp.Status, note)
 			}
 			disputedCount++
 		}
@@ -418,7 +418,7 @@ func buildResponseDocContent(beforeDisk, afterDisk, turnVisibleText string, isCo
 	case turnClean != "":
 		base = turnClean
 	default:
-		base = "# 主模型逐条回应"
+		base = "# 子模型逐条回应"
 	}
 
 	if !complete || len(reconciled) == 0 {
@@ -468,8 +468,8 @@ func renderDecisionsDoc(run Run, items []ReviewItem) string {
 		if item.RuleRef != "" {
 			b.WriteString(fmt.Sprintf("- 规范出处：%s\n", item.RuleRef))
 		}
-		b.WriteString(fmt.Sprintf("- 审核模型意见：%s\n", strings.TrimSpace(item.Description)))
-		b.WriteString(fmt.Sprintf("- 主模型疑问/理由：%s\n", strings.TrimSpace(item.PrimaryNote)))
+		b.WriteString(fmt.Sprintf("- 主模型意见：%s\n", strings.TrimSpace(item.Description)))
+		b.WriteString(fmt.Sprintf("- 子模型疑问/理由：%s\n", strings.TrimSpace(item.PrimaryNote)))
 		label := item.AuthorDecision
 		switch item.AuthorDecision {
 		case DecisionAcceptReview:

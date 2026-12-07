@@ -30,7 +30,7 @@ func TestCollabSessionIsolationFromSingleChat(t *testing.T) {
 		Key:    "collab-run1-impl",
 		Type:   TypeChat,
 		Source: SourceCollabStage,
-		Name:   "阶段 1 主模型实现",
+		Name:   "阶段 1 子模型实现",
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -258,7 +258,7 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
               round: 1, status: "running", current_step: "impl", snapshot: { mode: "quick", members: [
                 { ...members[0], role: "primary" }, { ...members[1], role: "reviewer" },
               ] }, steps: [
-                ["impl", "主模型实现"], ["review", "只读审核"], ["response", "逐条回应"],
+                ["impl", "子模型实现"], ["review", "只读审核"], ["response", "逐条回应"],
                 ["decisions", "分歧裁决"], ["fix_test", "最终修改与测试"],
               ].map(([key, title], i) => ({ key, title, role: i === 0 ? "primary" : "reviewer", status: i === 0 ? "running" : "pending" })),
             }, docs: [], review_items: [],

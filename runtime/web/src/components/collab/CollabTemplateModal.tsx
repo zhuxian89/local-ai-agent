@@ -204,7 +204,7 @@ export function CollabTemplateModal({
                   return (
                     <div key={role} className="collab-slot-card">
                       <div className="collab-slot-heading">
-                        {role === "primary" ? "主模型（实现与回应）" : "审核模型（严格只读）"}
+                        {role === "primary" ? "子模型（实现与回应）" : "主模型（审核，严格只读）"}
                         <span className="collab-permission-tag">{collabPermissionLabel(slot)}</span>
                       </div>
                       <div className="collab-slot-selector">
@@ -384,7 +384,7 @@ export function CollabTemplateModal({
                     <div key={member.slot_id} className="collab-slot-heading">
                       <span className="collab-mono">
                         {group ? `成员${index + 1}${member.slot_id === tpl.final_author_slot_id ? "（主笔）" : ""}`
-                          : member.role === "primary" ? "主模型" : "审核模型"} · {formatCollabMemberBadge(member, agents)}
+                          : member.role === "primary" ? "子模型" : "主模型"} · {formatCollabMemberBadge(member, agents)}
                       </span>
                       <span className="collab-permission-tag">{collabPermissionLabel(member, group, agents)}</span>
                     </div>

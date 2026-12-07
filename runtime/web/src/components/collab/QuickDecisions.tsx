@@ -268,7 +268,7 @@ export function QuickDecisions({
                 <span className="decision-option-text">
                   <span className="decision-option-who">
                     <strong>保留现状</strong>
-                    <span className="quick-decision-option-tag">主模型说明</span>
+                    <span className="quick-decision-option-tag">子模型说明</span>
                     {item.parse_fallback ? (
                       <span className="quick-decision-fallback-tag">解析兜底转交作者</span>
                     ) : null}

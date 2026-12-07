@@ -1951,7 +1951,7 @@ export function CollabShell({
                         className={`collab-slot-card ${!check.available ? "invalid" : ""}`}
                       >
                         <div className="collab-slot-heading">
-                          <span>{role === "primary" ? "1. 主模型（实现与回应）" : "2. 审核模型"}</span>
+                          <span>{role === "primary" ? "1. 子模型（实现与回应）" : "2. 主模型"}</span>
                           <span className="collab-permission-tag">{collabPermissionLabel(slot)}</span>
                         </div>
                         <div className="collab-slot-selector">
@@ -2293,8 +2293,8 @@ export function CollabShell({
                 <CollabRunModelBar agents={agents} busy={actionBusy}
                   items={currentRun.snapshot.members.map((member) => ({
                     member,
-                    label: member.role === "reviewer" ? "审核" : "主模型",
-                    badge: member.role === "reviewer" ? "审" : "主",
+                    label: member.role === "reviewer" ? "主模型" : "子模型",
+                    badge: member.role === "reviewer" ? "主" : "子",
                   }))}
                   onEdit={currentRun.status !== "canceled" && !(currentRun.status === "completed" && currentRun.docs_cleaned)
                     ? () => setModelsModalMode("quick") : undefined} />
