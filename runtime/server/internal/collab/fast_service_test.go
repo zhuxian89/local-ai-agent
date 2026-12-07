@@ -15,7 +15,7 @@ func TestMemberFastServiceIsNormalizedAndKeptInTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := store.Save(Template{Name: "Fast", Mode: ModeQuick, Members: []MemberSlot{
-		{Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", FastService: " ON "},
+		{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", FastService: " ON "},
 		{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6", FastService: "turbo"},
 	}})
 	if err != nil {
@@ -28,7 +28,7 @@ func TestMemberFastServiceIsNormalizedAndKeptInTemplates(t *testing.T) {
 	if err != nil || len(loaded) != 1 || loaded[0].Members[0].FastService != "on" {
 		t.Fatalf("saved choice must survive a reload: %#v, %v", loaded, err)
 	}
-	legacy := MemberSlot{Role: RolePrimary, Agent: "codex"}
+	legacy := MemberSlot{Role: RoleImplementer, Agent: "codex"}
 	if legacy.FastService != "" {
 		t.Fatalf("members saved before this field existed mean agent default: %#v", legacy)
 	}
@@ -47,7 +47,7 @@ func TestQuickRunSendsMemberFastServiceOnEveryStage(t *testing.T) {
 	run, err := svc.StartQuickRun(context.Background(), StartQuickRunInput{
 		RootID: "r1", TaskPrompt: "验证 Fast 带到阶段请求",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", PermissionMode: "full-access", FastService: "on"},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", PermissionMode: "full-access", FastService: "on"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 		},
 	})
@@ -118,11 +118,11 @@ func TestMeetingMembersSendTheirOwnFastService(t *testing.T) {
 
 func TestChangingMemberFastServiceCountsAsAModelChange(t *testing.T) {
 	existing := []MemberSlot{
-		{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.4"},
+		{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4"},
 		{SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 	}
 	next, changedSlots, changed, err := applyMemberSlotUpdates(existing, []MemberSlot{
-		{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", FastService: "on"},
+		{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", FastService: "on"},
 	}, ModeQuick)
 	if err != nil {
 		t.Fatal(err)

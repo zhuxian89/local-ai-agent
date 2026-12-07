@@ -372,7 +372,7 @@ func (s *Service) handoffMeeting(ctx context.Context, root string, run Run, roun
 	} else {
 		for _, member := range run.Snapshot.Members {
 			if member.SlotID == run.Snapshot.FinalAuthorSlotID {
-				member.Role = RolePrimary
+				member.Role = RoleImplementer
 				if member.PermissionMode == meetingAgentDefaultMode {
 					member.PermissionMode = ""
 				}

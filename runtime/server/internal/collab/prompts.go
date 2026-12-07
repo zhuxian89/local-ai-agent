@@ -167,7 +167,7 @@ func parseReviewControl(blocks []ControlBlock) (reviewControlPayload, error) {
 	return reviewControlPayload{}, errors.New("未找到包含显式 items 数组的 review 控制块")
 }
 
-// ReconcilePrimaryResponses enforces the Quick Mode invariants:
+// ReconcileImplementerResponses enforces the Quick Mode invariants:
 // 1. If the control block is missing or unparseable, ALL items become disputed (ParseFallback=true), never accepted.
 // 2. If any review item is missing from a parsed response list, returns missingIDs so the step stays incomplete.
 // 3. Any status other than "accepted"/"disputed", or an "accepted" with empty fix explanation, becomes "disputed" (ParseFallback=true).
@@ -190,7 +190,7 @@ func parseResponseControl(blocks []ControlBlock) *responseControlPayload {
 	return nil
 }
 
-func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updated []ReviewItem, summary string, missingIDs []string) {
+func ReconcileImplementerResponses(items []ReviewItem, blocks []ControlBlock) (updated []ReviewItem, summary string, missingIDs []string) {
 	out := make([]ReviewItem, len(items))
 	copy(out, items)
 
@@ -198,12 +198,12 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 
 	if parsed == nil {
 		for i := range out {
-			if strings.TrimSpace(out[i].PrimaryStatus) != "" {
+			if strings.TrimSpace(out[i].ImplementerStatus) != "" {
 				continue
 			}
-			out[i].PrimaryStatus = PrimaryStatusDisputed
+			out[i].ImplementerStatus = ImplementerStatusDisputed
 			out[i].ParseFallback = true
-			out[i].PrimaryNote = "子模型没有给出可读取的结论，已按“有疑问”处理，交由作者裁决（请查看 03-response.md 正文）"
+			out[i].ImplementerNote = "子模型没有给出可读取的结论，已按“有疑问”处理，交由作者裁决（请查看 03-response.md 正文）"
 		}
 		return out, fmt.Sprintf("回应结构解析失败，未确认条目已转交作者裁决"), nil
 	}
@@ -223,10 +223,10 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 		id := strings.ToUpper(strings.TrimSpace(out[i].ItemID))
 		resp, hasNew := byID[id]
 		if !hasNew {
-			switch strings.TrimSpace(out[i].PrimaryStatus) {
-			case PrimaryStatusAccepted:
+			switch strings.TrimSpace(out[i].ImplementerStatus) {
+			case ImplementerStatusAccepted:
 				acceptedCount++
-			case PrimaryStatusDisputed:
+			case ImplementerStatusDisputed:
 				disputedCount++
 			default:
 				missing = append(missing, out[i].ItemID)
@@ -236,33 +236,33 @@ func ReconcilePrimaryResponses(items []ReviewItem, blocks []ControlBlock) (updat
 		status := strings.ToLower(strings.TrimSpace(resp.Status))
 		note := strings.TrimSpace(resp.Note)
 		switch status {
-		case PrimaryStatusAccepted:
+		case ImplementerStatusAccepted:
 			if note == "" {
-				out[i].PrimaryStatus = PrimaryStatusDisputed
+				out[i].ImplementerStatus = ImplementerStatusDisputed
 				out[i].ParseFallback = true
-				out[i].PrimaryNote = "子模型标记为认同但未写明具体修改内容，按规则转为“有疑问”交由作者确认"
+				out[i].ImplementerNote = "子模型标记为认同但未写明具体修改内容，按规则转为“有疑问”交由作者确认"
 				disputedCount++
 			} else {
-				out[i].PrimaryStatus = PrimaryStatusAccepted
+				out[i].ImplementerStatus = ImplementerStatusAccepted
 				out[i].ParseFallback = false
-				out[i].PrimaryNote = note
+				out[i].ImplementerNote = note
 				acceptedCount++
 			}
-		case PrimaryStatusDisputed:
-			out[i].PrimaryStatus = PrimaryStatusDisputed
+		case ImplementerStatusDisputed:
+			out[i].ImplementerStatus = ImplementerStatusDisputed
 			out[i].ParseFallback = false
 			if note == "" {
 				note = "子模型标记为有分歧（详见 03-response.md）"
 			}
-			out[i].PrimaryNote = note
+			out[i].ImplementerNote = note
 			disputedCount++
 		default:
-			out[i].PrimaryStatus = PrimaryStatusDisputed
+			out[i].ImplementerStatus = ImplementerStatusDisputed
 			out[i].ParseFallback = true
 			if note == "" {
-				out[i].PrimaryNote = fmt.Sprintf("子模型返回了未知状态 %q，按规则自动转为“有疑问”交由作者裁决", resp.Status)
+				out[i].ImplementerNote = fmt.Sprintf("子模型返回了未知状态 %q，按规则自动转为“有疑问”交由作者裁决", resp.Status)
 			} else {
-				out[i].PrimaryNote = fmt.Sprintf("子模型返回状态 %q（说明：%s），按规则自动转交作者裁决", resp.Status, note)
+				out[i].ImplementerNote = fmt.Sprintf("子模型返回状态 %q（说明：%s），按规则自动转交作者裁决", resp.Status, note)
 			}
 			disputedCount++
 		}
@@ -444,10 +444,10 @@ func buildResponseDocContent(beforeDisk, afterDisk, turnVisibleText string, isCo
 	b.WriteString("\n")
 	for _, item := range reconciled {
 		statusLabel := "有分歧待作者裁决 (disputed)"
-		if item.PrimaryStatus == PrimaryStatusAccepted {
+		if item.ImplementerStatus == ImplementerStatusAccepted {
 			statusLabel = "认同并已修改 (accepted)"
 		}
-		b.WriteString(fmt.Sprintf("- **%s** [%s]：%s\n", item.ItemID, statusLabel, strings.TrimSpace(item.PrimaryNote)))
+		b.WriteString(fmt.Sprintf("- **%s** [%s]：%s\n", item.ItemID, statusLabel, strings.TrimSpace(item.ImplementerNote)))
 	}
 	return b.String()
 }
@@ -458,7 +458,7 @@ func renderDecisionsDoc(run Run, items []ReviewItem) string {
 	b.WriteString(fmt.Sprintf("- 运行 ID：`%s`\n", run.ID))
 	b.WriteString(fmt.Sprintf("- 任务：%s\n\n", strings.TrimSpace(run.TaskPrompt)))
 	for _, item := range items {
-		if item.PrimaryStatus != PrimaryStatusDisputed {
+		if item.ImplementerStatus != ImplementerStatusDisputed {
 			continue
 		}
 		b.WriteString(fmt.Sprintf("## %s · %s\n\n", item.ItemID, item.Title))
@@ -469,12 +469,12 @@ func renderDecisionsDoc(run Run, items []ReviewItem) string {
 			b.WriteString(fmt.Sprintf("- 规范出处：%s\n", item.RuleRef))
 		}
 		b.WriteString(fmt.Sprintf("- 主模型意见：%s\n", strings.TrimSpace(item.Description)))
-		b.WriteString(fmt.Sprintf("- 子模型疑问/理由：%s\n", strings.TrimSpace(item.PrimaryNote)))
+		b.WriteString(fmt.Sprintf("- 子模型疑问/理由：%s\n", strings.TrimSpace(item.ImplementerNote)))
 		label := item.AuthorDecision
 		switch item.AuthorDecision {
 		case DecisionAcceptReview:
 			label = "按审核意见修改（accept_review）"
-		case DecisionKeepPrimary:
+		case DecisionKeepImplementer:
 			label = "保留现状，不修改（keep_primary）"
 		case DecisionCustom:
 			label = "按作者自定义指示处理（custom）"

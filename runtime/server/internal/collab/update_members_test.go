@@ -67,7 +67,7 @@ func TestQuickRunUpdateInactiveSlotWhileRunning(t *testing.T) {
 		RootID:     "root-1",
 		TaskPrompt: "实现功能",
 		Members: []MemberSlot{
-			{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
 			{SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
 		},
 	})
@@ -198,7 +198,7 @@ func TestQuickRunUpdateInactiveSlotToDefaultModelSameAgent(t *testing.T) {
 		RootID:     "root-1",
 		TaskPrompt: "同一 Agent 切回默认模型",
 		Members: []MemberSlot{
-			{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: ""},
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: ""},
 			{SlotID: "reviewer", Role: RoleReviewer, Agent: "codex", Model: "gpt-5.3-codex"},
 		},
 	})
@@ -359,7 +359,7 @@ func TestQuickRunUpdateActiveSlotWhileRunningRestartsStep(t *testing.T) {
 		RootID:     "root-1",
 		TaskPrompt: "实现功能",
 		Members: []MemberSlot{
-			{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
 			{SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
 		},
 	})
@@ -378,7 +378,7 @@ func TestQuickRunUpdateActiveSlotWhileRunningRestartsStep(t *testing.T) {
 		RootID: "root-1",
 		RunID:  created.Run.ID,
 		Members: []MemberSlot{
-			{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", Effort: "xhigh"},
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", Effort: "xhigh"},
 		},
 	}); err != nil {
 		t.Fatalf("UpdateRunMembers active slot: %v", err)
@@ -470,7 +470,7 @@ func TestQuickRunUpdateActiveSlotCanceledRequestKeepsUpdateAndPauses(t *testing.
 		RootID:     "root-1",
 		TaskPrompt: "等待旧回合退出期间请求取消",
 		Members: []MemberSlot{
-			{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
 			{SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
 		},
 	})
@@ -491,7 +491,7 @@ func TestQuickRunUpdateActiveSlotCanceledRequestKeepsUpdateAndPauses(t *testing.
 			RootID: "root-1",
 			RunID:  created.Run.ID,
 			Members: []MemberSlot{
-				{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", Effort: "xhigh"},
+				{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", Effort: "xhigh"},
 			},
 		})
 		errCh <- updateErr
@@ -573,7 +573,7 @@ func TestQuickRunUpdateFailedResumeAndNextReview(t *testing.T) {
 		RootID:     "root-1",
 		TaskPrompt: "实现功能",
 		Members: []MemberSlot{
-			{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex"},
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex"},
 			{SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "claude-broken"},
 		},
 	})

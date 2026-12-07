@@ -31,12 +31,12 @@ const (
 	StepStatusSkipped     = "skipped"
 	StepStatusFailed      = "failed"
 
-	PrimaryStatusAccepted = "accepted"
-	PrimaryStatusDisputed = "disputed"
+	ImplementerStatusAccepted = "accepted"
+	ImplementerStatusDisputed = "disputed"
 
-	DecisionAcceptReview = "accept_review"
-	DecisionKeepPrimary  = "keep_primary"
-	DecisionCustom       = "custom"
+	DecisionAcceptReview    = "accept_review"
+	DecisionKeepImplementer = "keep_primary"
+	DecisionCustom          = "custom"
 
 	TestStatusPassed  = "passed"
 	TestStatusFailed  = "failed"
@@ -560,8 +560,8 @@ INSERT INTO collab_review_items (
 			strings.TrimSpace(item.RuleRef),
 			strings.TrimSpace(item.Title),
 			item.Description,
-			strings.TrimSpace(item.PrimaryStatus),
-			item.PrimaryNote,
+			strings.TrimSpace(item.ImplementerStatus),
+			item.ImplementerNote,
 			boolToInt(item.ParseFallback),
 			strings.TrimSpace(item.AuthorDecision),
 			item.AuthorNote,
@@ -605,8 +605,8 @@ ORDER BY ordinal ASC, item_id ASC`, strings.TrimSpace(runID))
 			&item.RuleRef,
 			&item.Title,
 			&item.Description,
-			&item.PrimaryStatus,
-			&item.PrimaryNote,
+			&item.ImplementerStatus,
+			&item.ImplementerNote,
 			&fallbackInt,
 			&item.AuthorDecision,
 			&item.AuthorNote,

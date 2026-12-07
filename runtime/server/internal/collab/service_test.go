@@ -296,7 +296,7 @@ func TestQuickModeEndToEndCompletenessDisputesAndNoAutoLoopOnTestFail(t *testing
 		RootID:     "r1",
 		TaskPrompt: "修改返回值",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "claude", Model: "claude-opus-4-6"},
+			{Role: RoleImplementer, Agent: "claude", Model: "claude-opus-4-6"},
 			{Role: RoleReviewer, Agent: "codex", Model: "non-existent-model"},
 		},
 	})
@@ -308,7 +308,7 @@ func TestQuickModeEndToEndCompletenessDisputesAndNoAutoLoopOnTestFail(t *testing
 		RootID:     "r1",
 		TaskPrompt: "修改 Run() 返回值为 42",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", Effort: "high", PermissionMode: "full-access"},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", Effort: "high", PermissionMode: "full-access"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6", Effort: "xhigh", PermissionMode: "bypassPermissions"},
 		},
 	})
@@ -343,13 +343,13 @@ func TestQuickModeEndToEndCompletenessDisputesAndNoAutoLoopOnTestFail(t *testing
 	if err != nil || checked.ProgressAction != "waiting_for_decisions" || checked.Run.CurrentStep != StepDecisions {
 		t.Fatalf("progress check bypassed author decisions: %s %s %v", checked.ProgressAction, checked.Run.CurrentStep, err)
 	}
-	if waitingDecisions.ReviewItems[0].PrimaryStatus != PrimaryStatusAccepted {
+	if waitingDecisions.ReviewItems[0].ImplementerStatus != ImplementerStatusAccepted {
 		t.Fatalf("R1 expected accepted: %#v", waitingDecisions.ReviewItems[0])
 	}
-	if waitingDecisions.ReviewItems[1].PrimaryStatus != PrimaryStatusDisputed {
+	if waitingDecisions.ReviewItems[1].ImplementerStatus != ImplementerStatusDisputed {
 		t.Fatalf("R2 expected disputed: %#v", waitingDecisions.ReviewItems[1])
 	}
-	if waitingDecisions.ReviewItems[2].PrimaryStatus != PrimaryStatusDisputed || !waitingDecisions.ReviewItems[2].ParseFallback {
+	if waitingDecisions.ReviewItems[2].ImplementerStatus != ImplementerStatusDisputed || !waitingDecisions.ReviewItems[2].ParseFallback {
 		t.Fatalf("R3 empty accepted note must fallback to disputed: %#v", waitingDecisions.ReviewItems[2])
 	}
 
@@ -357,7 +357,7 @@ func TestQuickModeEndToEndCompletenessDisputesAndNoAutoLoopOnTestFail(t *testing
 	if _, err := svc.SubmitDecisions(context.Background(), SubmitDecisionsInput{
 		RootID:    "r1",
 		RunID:     runID,
-		Decisions: []ItemDecision{{ItemID: "R2", Decision: DecisionKeepPrimary}},
+		Decisions: []ItemDecision{{ItemID: "R2", Decision: DecisionKeepImplementer}},
 	}); err == nil {
 		t.Fatal("expected partial decision submission to fail")
 	}
@@ -366,7 +366,7 @@ func TestQuickModeEndToEndCompletenessDisputesAndNoAutoLoopOnTestFail(t *testing
 		RootID: "r1",
 		RunID:  runID,
 		Decisions: []ItemDecision{
-			{ItemID: "R2", Decision: DecisionKeepPrimary},
+			{ItemID: "R2", Decision: DecisionKeepImplementer},
 			{ItemID: "R3", Decision: DecisionCustom, Note: "第一次裁决"},
 		},
 	}
@@ -507,17 +507,17 @@ func TestQuickModeEndToEndCompletenessDisputesAndNoAutoLoopOnTestFail(t *testing
 	}
 }
 
-func TestReconcilePrimaryResponsesUnparseableDefaultsToDisputed(t *testing.T) {
+func TestReconcileImplementerResponsesUnparseableDefaultsToDisputed(t *testing.T) {
 	items := []ReviewItem{
 		{ItemID: "R1", Title: "问题一"},
 		{ItemID: "R2", Title: "问题二"},
 	}
-	updated, _, missing := ReconcilePrimaryResponses(items, nil)
+	updated, _, missing := ReconcileImplementerResponses(items, nil)
 	if len(missing) != 0 {
 		t.Fatalf("missing = %v, want fallback to disputed instead of missing", missing)
 	}
 	for _, it := range updated {
-		if it.PrimaryStatus != PrimaryStatusDisputed || !it.ParseFallback {
+		if it.ImplementerStatus != ImplementerStatusDisputed || !it.ParseFallback {
 			t.Fatalf("expected disputed fallback, got %#v", it)
 		}
 	}
@@ -589,16 +589,16 @@ func TestRecoverInterruptedRunsR10IDsAndIncrementalResponses(t *testing.T) {
 	f1 := NewControlStreamFilter()
 	f1.Push("```mindfs-control\n{\"kind\":\"response\",\"responses\":[{\"item_id\":\"R1\",\"status\":\"accepted\",\"note\":\"已在 main.go:10 修复\"}]}\n```\n")
 	f1.Flush()
-	partial, _, missing := ReconcilePrimaryResponses(twoItems, f1.Blocks())
-	if len(missing) != 1 || missing[0] != "R2" || partial[0].PrimaryStatus != PrimaryStatusAccepted {
+	partial, _, missing := ReconcileImplementerResponses(twoItems, f1.Blocks())
+	if len(missing) != 1 || missing[0] != "R2" || partial[0].ImplementerStatus != ImplementerStatusAccepted {
 		t.Fatalf("expected R2 missing and R1 preserved, got missing=%v partial=%#v", missing, partial)
 	}
 
 	f2 := NewControlStreamFilter()
 	f2.Push("```mindfs-control\n{\"kind\":\"response\",\"responses\":[{\"item_id\":\"R2\",\"status\":\"disputed\",\"note\":\"需作者确认兼容性\"}]}\n```\n")
 	f2.Flush()
-	merged, _, missing2 := ReconcilePrimaryResponses(partial, f2.Blocks())
-	if len(missing2) != 0 || merged[0].PrimaryStatus != PrimaryStatusAccepted || merged[1].PrimaryStatus != PrimaryStatusDisputed {
+	merged, _, missing2 := ReconcileImplementerResponses(partial, f2.Blocks())
+	if len(missing2) != 0 || merged[0].ImplementerStatus != ImplementerStatusAccepted || merged[1].ImplementerStatus != ImplementerStatusDisputed {
 		t.Fatalf("expected full merge without missing, got missing=%v merged=%#v", missing2, merged)
 	}
 }
@@ -657,7 +657,7 @@ func TestPauseThenImmediateContinueNeverDropsContinuation(t *testing.T) {
 		RootID:     "r1",
 		TaskPrompt: "验证暂停后立即继续不丢请求",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex"},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 		},
 	})
@@ -782,7 +782,7 @@ func TestSubmitDecisionsKeepsFinalWorkerStartedByProgressCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.ReplaceReviewItems(ctx, run.ID, []ReviewItem{{ItemID: "R1", PrimaryStatus: PrimaryStatusDisputed}}); err != nil {
+	if err := store.ReplaceReviewItems(ctx, run.ID, []ReviewItem{{ItemID: "R1", ImplementerStatus: ImplementerStatusDisputed}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -892,7 +892,7 @@ func TestDBWriteFailureStopsStageWithoutReexecutingModel(t *testing.T) {
 		RootID:     "r1",
 		TaskPrompt: "验证写库失败不重复调子模型",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex"},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 		},
 	}); err != nil {
@@ -951,8 +951,8 @@ func TestParseReviewControlRequiresExplicitItemsArrayAndResponseDocMerges(t *tes
 
 	// Response doc continuation must keep Turn 1 prose when Turn 2 only supplements missing items.
 	reconciled := []ReviewItem{
-		{ItemID: "R1", PrimaryStatus: PrimaryStatusAccepted, PrimaryNote: "已改 file1.go:10"},
-		{ItemID: "R2", PrimaryStatus: PrimaryStatusDisputed, PrimaryNote: "请作者拍板"},
+		{ItemID: "R1", ImplementerStatus: ImplementerStatusAccepted, ImplementerNote: "已改 file1.go:10"},
+		{ItemID: "R2", ImplementerStatus: ImplementerStatusDisputed, ImplementerNote: "请作者拍板"},
 	}
 	doc := buildResponseDocContent("# 第一轮回应\n已处理 R1。", "# 第一轮回应\n已处理 R1。", "补充 R2 说明。", true, reconciled, true)
 	for _, want := range []string{"已处理 R1。", "补充 R2 说明。", "**R1**", "**R2**"} {
@@ -986,7 +986,7 @@ func TestParseReviewControlRequiresExplicitItemsArrayAndResponseDocMerges(t *tes
 func TestResponseDocStripsControlsFromFiles(t *testing.T) {
 	body := "# 逐条回应\n已在 service.go:10 处理 R1。"
 	control := "\n\n```mindfs-control\n{\"kind\":\"response\",\"summary\":\"internal-only\"}\n```"
-	reconciled := []ReviewItem{{ItemID: "R1", PrimaryStatus: PrimaryStatusAccepted}}
+	reconciled := []ReviewItem{{ItemID: "R1", ImplementerStatus: ImplementerStatusAccepted}}
 
 	fresh := buildResponseDocContent("", body+control, "会话里的短提示", false, reconciled, true)
 	if fresh != body+"\n" {
@@ -1060,7 +1060,7 @@ func TestContinueRunFlowControlReviewProsePreservationAndCleanFirstResponse(t *t
 		RootID:     "r1",
 		TaskPrompt: "验证审核续跑保留正文与首次回应不误标继续补齐",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.3-codex"},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 		},
 	})
@@ -1160,12 +1160,12 @@ func TestRecordStepResolvedModelPreservesExplicitAndBackfillsEmpty(t *testing.T)
 	run := Run{
 		Snapshot: TemplateSnapshot{
 			Members: []MemberSlot{
-				{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: ""},
+				{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: ""},
 				{SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 			},
 		},
 		Steps: []StepCard{
-			{Key: StepImpl, Role: RolePrimary, SlotID: "primary", Agent: "codex", Model: ""},
+			{Key: StepImpl, Role: RoleImplementer, SlotID: "primary", Agent: "codex", Model: ""},
 			{Key: StepReview, Role: RoleReviewer, SlotID: "reviewer", Agent: "claude", Model: "claude-opus-4-6"},
 		},
 	}

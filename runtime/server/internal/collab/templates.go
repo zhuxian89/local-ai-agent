@@ -26,9 +26,9 @@ const (
 	TopicSingle = "single"
 	TopicMulti  = "multi"
 
-	RolePrimary  = "primary"
-	RoleReviewer = "reviewer"
-	RoleMember   = "member"
+	RoleImplementer = "primary"
+	RoleReviewer    = "reviewer"
+	RoleMember      = "member"
 )
 
 const meetingAgentDefaultMode = "agent-default"
@@ -397,23 +397,23 @@ func normalizeAndValidateTemplate(input Template, now time.Time) (Template, erro
 		if len(out.Members) != 2 {
 			return Template{}, errors.New("快速模式模板必须包含子模型与主模型两个槽位")
 		}
-		hasPrimary := false
+		hasImplementer := false
 		hasReviewer := false
 		for i := range out.Members {
 			if out.Members[i].Agent == "" {
 				return Template{}, errors.New("每个成员都必须指定原生 Agent 标识")
 			}
 			switch out.Members[i].Role {
-			case RolePrimary:
+			case RoleImplementer:
 				out.Members[i].SlotID = "primary"
-				hasPrimary = true
+				hasImplementer = true
 			case RoleReviewer:
 				out.Members[i].SlotID = "reviewer"
 				out.Members[i].PermissionMode = ""
 				hasReviewer = true
 			}
 		}
-		if !hasPrimary || !hasReviewer {
+		if !hasImplementer || !hasReviewer {
 			return Template{}, errors.New("快速模式模板必须分别指定 primary 和 reviewer 角色")
 		}
 	case ModeGroup:

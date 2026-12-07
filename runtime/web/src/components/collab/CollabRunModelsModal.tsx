@@ -183,7 +183,7 @@ export function CollabRunModelsModal({
           <div className={`collab-slot-row ${isGroup ? "meeting-slot-row" : ""}`}>
             {slotChecks.map(({ slot, available, reason }, index) => {
               const id = slotKey(slot);
-              const isPrimary = !isGroup && slot.role === "primary";
+              const isImplementer = !isGroup && slot.role === "primary";
               const isAuthor = isGroup && run.snapshot.final_author_slot_id === slot.slot_id;
               const activity = activeMeetingSlots.get(slot.slot_id);
               const alias = meetingMemberAlias(index);
@@ -196,7 +196,7 @@ export function CollabRunModelsModal({
                     <span>
                       {isGroup
                         ? alias
-                        : isPrimary
+                        : isImplementer
                           ? "1. 子模型（实现与回应）"
                           : "2. 主模型"}
                     </span>
@@ -210,7 +210,7 @@ export function CollabRunModelsModal({
                     <AgentSelector
                       agent={slot.agent}
                       model={slot.model || ""}
-                      mode={isPrimary ? slot.permission_mode || "" : ""}
+                      mode={isImplementer ? slot.permission_mode || "" : ""}
                       effort={slot.effort || ""}
                       fastService={slot.fast_service || ""}
                       agents={agents}
@@ -220,10 +220,10 @@ export function CollabRunModelsModal({
                       showChevron
                       defaultExpandOptions
                       allowDefaultModel
-                      allowDefaultMode={isPrimary}
+                      allowDefaultMode={isImplementer}
                       warnUnavailable={!available}
                       onModeChange={
-                        isPrimary
+                        isImplementer
                           ? (permission_mode) =>
                               updateSlot(id, { ...slot, permission_mode: permission_mode || "" })
                           : undefined

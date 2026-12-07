@@ -25,7 +25,7 @@ func TestRequirementConfirmedFileHandoff(t *testing.T) {
 			ctx := context.Background()
 			root := newTestGitRepo(t)
 			store, db, _ := meetingTestStore(t)
-			members := []MemberSlot{{SlotID: "primary", Role: RolePrimary, Agent: "codex", Model: "writer", Effort: "high", PermissionMode: "full-access"}, {SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "reviewer-model", Effort: "medium"}}
+			members := []MemberSlot{{SlotID: "primary", Role: RoleImplementer, Agent: "codex", Model: "writer", Effort: "high", PermissionMode: "full-access"}, {SlotID: "reviewer", Role: RoleReviewer, Agent: "claude", Model: "reviewer-model", Effort: "medium"}}
 			finalAuthor := ""
 			entry := taskFile
 			if mode == ModeGroup {

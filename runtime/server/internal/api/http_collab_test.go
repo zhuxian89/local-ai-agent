@@ -45,7 +45,7 @@ func TestHTTPCollabTemplatesAndRunsLifecycle(t *testing.T) {
 		Mode:      collab.ModeQuick,
 		IsDefault: true,
 		Members: []collab.MemberSlot{
-			{Role: collab.RolePrimary, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
+			{Role: collab.RoleImplementer, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
 			{Role: collab.RoleReviewer, Agent: "codex", Model: "gpt-5.4", Effort: "xhigh"},
 		},
 	})
@@ -181,12 +181,12 @@ func TestHTTPCollabRunMembersUpdate(t *testing.T) {
 		Snapshot: collab.TemplateSnapshot{
 			Mode: collab.ModeQuick,
 			Members: []collab.MemberSlot{
-				{SlotID: "primary", Role: collab.RolePrimary, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
+				{SlotID: "primary", Role: collab.RoleImplementer, Agent: "codex", Model: "gpt-5.3-codex", Effort: "high"},
 				{SlotID: "reviewer", Role: collab.RoleReviewer, Agent: "claude", Model: "claude-broken", Effort: "high"},
 			},
 		},
 		Steps: []collab.StepCard{
-			{Key: collab.StepImpl, Title: "子模型实现", Role: collab.RolePrimary, SlotID: "primary", Agent: "codex", Model: "gpt-5.3-codex", Status: collab.StepStatusDone},
+			{Key: collab.StepImpl, Title: "子模型实现", Role: collab.RoleImplementer, SlotID: "primary", Agent: "codex", Model: "gpt-5.3-codex", Status: collab.StepStatusDone},
 			{Key: collab.StepReview, Title: "只读审核", Role: collab.RoleReviewer, SlotID: "reviewer", Agent: "claude", Model: "claude-broken", ReadOnly: true, Status: collab.StepStatusWaitingUser},
 		},
 	})

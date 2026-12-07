@@ -412,24 +412,24 @@ func removeEmptyDirectory(dir string) error {
 }
 
 type ReviewItem struct {
-	ItemID           string `json:"item_id"`
-	Ordinal          int    `json:"ordinal"`
-	Dimension        string `json:"dimension"`
-	Severity         string `json:"severity"`
-	FilePath         string `json:"file_path"`
-	LineStart        int    `json:"line_start"`
-	LineEnd          int    `json:"line_end,omitempty"`
-	CitationVerified bool   `json:"citation_verified"`
-	CitationNote     string `json:"citation_note,omitempty"`
-	RuleRef          string `json:"rule_ref,omitempty"`
-	Title            string `json:"title"`
-	Description      string `json:"description"`
-	PrimaryStatus    string `json:"primary_status,omitempty"`
-	PrimaryNote      string `json:"primary_note,omitempty"`
-	ParseFallback    bool   `json:"parse_fallback,omitempty"`
-	AuthorDecision   string `json:"author_decision,omitempty"`
-	AuthorNote       string `json:"author_note,omitempty"`
-	UpdatedAt        string `json:"updated_at,omitempty"`
+	ItemID            string `json:"item_id"`
+	Ordinal           int    `json:"ordinal"`
+	Dimension         string `json:"dimension"`
+	Severity          string `json:"severity"`
+	FilePath          string `json:"file_path"`
+	LineStart         int    `json:"line_start"`
+	LineEnd           int    `json:"line_end,omitempty"`
+	CitationVerified  bool   `json:"citation_verified"`
+	CitationNote      string `json:"citation_note,omitempty"`
+	RuleRef           string `json:"rule_ref,omitempty"`
+	Title             string `json:"title"`
+	Description       string `json:"description"`
+	ImplementerStatus string `json:"primary_status,omitempty"`
+	ImplementerNote   string `json:"primary_note,omitempty"`
+	ParseFallback     bool   `json:"parse_fallback,omitempty"`
+	AuthorDecision    string `json:"author_decision,omitempty"`
+	AuthorNote        string `json:"author_note,omitempty"`
+	UpdatedAt         string `json:"updated_at,omitempty"`
 }
 
 func VerifyCitations(rootPath string, items []ReviewItem) []ReviewItem {

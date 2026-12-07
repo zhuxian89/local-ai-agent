@@ -111,7 +111,7 @@ func (s *Service) StartRequirement(ctx context.Context, mode string, in StartMee
 	snapshot := SnapshotTemplate(tpl)
 	snapshot.TemplateID = in.TemplateID
 	step := StepCard{
-		Key: ModeRequirement, Title: "需求理解", Role: RolePrimary, Agent: slot.Agent,
+		Key: ModeRequirement, Title: "需求理解", Role: RoleImplementer, Agent: slot.Agent,
 		Model: slot.Model, Effort: slot.Effort, ReadOnly: true, SessionKey: key, Status: StepStatusRunning,
 		Requirement: &RequirementState{FastService: slot.FastService, Revision: 1, Attachments: requirementAttachments(in.TaskPrompt)},
 	}

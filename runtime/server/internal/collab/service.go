@@ -355,7 +355,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 		{
 			Key:         StepImpl,
 			Title:       "子模型实现",
-			Role:        RolePrimary,
+			Role:        RoleImplementer,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
 			Model:       primary.Model,
@@ -380,7 +380,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 		{
 			Key:         StepResponse,
 			Title:       "子模型逐条回应",
-			Role:        RolePrimary,
+			Role:        RoleImplementer,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
 			Model:       primary.Model,
@@ -399,7 +399,7 @@ func (s *Service) createQuickRun(ctx context.Context, in StartQuickRunInput, run
 		{
 			Key:         StepFixTest,
 			Title:       "最终修改与测试",
-			Role:        RolePrimary,
+			Role:        RoleImplementer,
 			SlotID:      primary.SlotID,
 			Agent:       primary.Agent,
 			Model:       primary.Model,
@@ -478,7 +478,7 @@ func (s *Service) SubmitDecisions(ctx context.Context, in SubmitDecisionsInput) 
 
 	disputedCount := 0
 	for i := range items {
-		if items[i].PrimaryStatus != PrimaryStatusDisputed {
+		if items[i].ImplementerStatus != ImplementerStatusDisputed {
 			continue
 		}
 		disputedCount++
@@ -489,7 +489,7 @@ func (s *Service) SubmitDecisions(ctx context.Context, in SubmitDecisionsInput) 
 		choice := strings.TrimSpace(dec.Decision)
 		note := strings.TrimSpace(dec.Note)
 		switch choice {
-		case DecisionAcceptReview, DecisionKeepPrimary:
+		case DecisionAcceptReview, DecisionKeepImplementer:
 		case DecisionCustom:
 			if note == "" {
 				return RunDetail{}, fmt.Errorf("条目 %s 选择了自定义指示，请填写说明", items[i].ItemID)
@@ -546,7 +546,7 @@ WHERE id=? AND review_round=? AND current_step=? AND status=?`,
 		return RunDetail{}, errors.New("裁决状态已变化，请刷新")
 	}
 	for _, item := range items {
-		if item.PrimaryStatus != PrimaryStatusDisputed {
+		if item.ImplementerStatus != ImplementerStatusDisputed {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE collab_review_items
@@ -1006,7 +1006,7 @@ func (s *Service) executeQuickRun(ctx context.Context, rootID, runID string, wor
 			respondedCount := 0
 			var unresponded []string
 			for _, it := range items {
-				if strings.TrimSpace(it.PrimaryStatus) == "" {
+				if strings.TrimSpace(it.ImplementerStatus) == "" {
 					unresponded = append(unresponded, it.ItemID)
 				} else {
 					respondedCount++
@@ -1043,7 +1043,7 @@ func (s *Service) executeQuickRun(ctx context.Context, rootID, runID string, wor
 					fmt.Errorf("子模型的回应没有可解析的结构化内容，未生成回应文档。它的回复：%s", replyExcerpt(res.VisibleText)))
 				return
 			}
-			reconciled, respSummary, stillMissing := ReconcilePrimaryResponses(items, res.Blocks)
+			reconciled, respSummary, stillMissing := ReconcileImplementerResponses(items, res.Blocks)
 			afterRespDisk, _ := ReadRunDoc(rootPath, run.ID, run.doc(DocResponse))
 			mergedRespDoc := buildResponseDocContent(prevRespDisk, afterRespDisk, res.deliverable(), hasPartialResponses, reconciled, len(stillMissing) == 0)
 			if _, wErr := WriteRunDoc(rootPath, run.ID, run.doc(DocResponse), mergedRespDoc); wErr != nil {
@@ -1071,7 +1071,7 @@ func (s *Service) executeQuickRun(ctx context.Context, rootID, runID string, wor
 
 			disputed := 0
 			for _, it := range reconciled {
-				if it.PrimaryStatus == PrimaryStatusDisputed {
+				if it.ImplementerStatus == ImplementerStatusDisputed {
 					disputed++
 				}
 			}
@@ -1330,7 +1330,7 @@ func findStep(run *Run, key string) *StepCard {
 func extractQuickMembers(members []MemberSlot) (primary, reviewer MemberSlot) {
 	for _, m := range members {
 		switch m.Role {
-		case RolePrimary:
+		case RoleImplementer:
 			primary = m
 		case RoleReviewer:
 			reviewer = m

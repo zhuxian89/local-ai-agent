@@ -45,7 +45,7 @@ func startNoWorkRun(t *testing.T, svc *Service) Run {
 	run, err := svc.StartQuickRun(context.Background(), StartQuickRunInput{
 		RootID: "r1", TaskPrompt: "验证代理失败后不进入下一步",
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", PermissionMode: "full-access"},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", PermissionMode: "full-access"},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-opus-4-6"},
 		},
 	})
@@ -139,8 +139,8 @@ func TestResponseStageWithoutStructuredReplyFailsInsteadOfInventingDisputes(t *t
 		t.Fatal(err)
 	}
 	for _, item := range items {
-		if item.PrimaryStatus != "" {
-			t.Fatalf("%s was given status %q although the agent never answered it", item.ItemID, item.PrimaryStatus)
+		if item.ImplementerStatus != "" {
+			t.Fatalf("%s was given status %q although the agent never answered it", item.ItemID, item.ImplementerStatus)
 		}
 	}
 	if body, err := ReadRunDoc(repo, run.ID, run.doc(DocResponse)); err == nil && strings.TrimSpace(body) != "" {

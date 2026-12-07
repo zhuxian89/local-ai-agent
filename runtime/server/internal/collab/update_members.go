@@ -403,7 +403,7 @@ func stepMatchesSlotSet(step StepCard, slots map[string]bool) bool {
 	if strings.TrimSpace(step.SlotID) != "" && slots[step.SlotID] {
 		return true
 	}
-	if step.Role == RolePrimary && slots["primary"] {
+	if step.Role == RoleImplementer && slots["primary"] {
 		return true
 	}
 	if step.Role == RoleReviewer && slots["reviewer"] {
@@ -426,7 +426,7 @@ func syncQuickRunPendingSteps(run *Run, changedSlots map[string]bool) {
 			continue
 		}
 		switch step.Role {
-		case RolePrimary:
+		case RoleImplementer:
 			if primary.Agent != "" {
 				step.SlotID = primary.SlotID
 				step.Agent = primary.Agent
@@ -480,7 +480,7 @@ func mergeLatestQuickMembers(dst *Run, latest Run, activeStepKey string) {
 			continue
 		}
 		switch step.Role {
-		case RolePrimary:
+		case RoleImplementer:
 			if primary.Agent != "" {
 				step.SlotID = primary.SlotID
 				step.Agent = primary.Agent

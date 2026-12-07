@@ -127,7 +127,7 @@ func (s *Service) NextReview(ctx context.Context, rootID, runID string, expected
 		}
 		step.Status, step.SessionKey, step.StartedAt, step.FinishedAt, step.Summary, step.AuthorNote = StepStatusPending, "", "", "", "", ""
 		switch step.Role {
-		case RolePrimary:
+		case RoleImplementer:
 			if primary.Agent != "" {
 				step.SlotID, step.Agent, step.Model, step.Effort, step.FastService = primary.SlotID, primary.Agent, primary.Model, primary.Effort, primary.FastService
 			}

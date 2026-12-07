@@ -37,7 +37,7 @@ func TestGlobalTemplateStoreSnapshotAndAvailability(t *testing.T) {
 		Mode:      ModeQuick,
 		IsDefault: true,
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
+			{Role: RoleImplementer, Agent: "claude", Model: "claude-opus-4-6", Effort: "high"},
 			{Role: RoleReviewer, Agent: "codex", Model: "gpt-5.4", Effort: "xhigh"},
 		},
 	})
@@ -53,7 +53,7 @@ func TestGlobalTemplateStoreSnapshotAndAvailability(t *testing.T) {
 		Mode:      ModeQuick,
 		IsDefault: true,
 		Members: []MemberSlot{
-			{Role: RolePrimary, Agent: "codex", Model: "gpt-5.4", PermissionMode: " full-access "},
+			{Role: RoleImplementer, Agent: "codex", Model: "gpt-5.4", PermissionMode: " full-access "},
 			{Role: RoleReviewer, Agent: "claude", Model: "claude-sonnet-4-6", PermissionMode: "bypassPermissions"},
 		},
 	})
@@ -97,7 +97,7 @@ func TestGlobalTemplateStoreSnapshotAndAvailability(t *testing.T) {
 	}
 
 	checks := ValidateMembers([]MemberSlot{
-		{SlotID: "primary", Role: RolePrimary, Agent: "claude", Model: "claude-opus-4-6"},
+		{SlotID: "primary", Role: RoleImplementer, Agent: "claude", Model: "claude-opus-4-6"},
 		{SlotID: "reviewer", Role: RoleReviewer, Agent: "codex", Model: "retired-relay-model"},
 		{SlotID: "m3", Role: RoleMember, Agent: "gemini", Model: "gemini-2.5-pro"},
 	}, statuses)
