@@ -98,6 +98,40 @@ func TestConvertEventPreservesACPHumanReadableToolTitle(t *testing.T) {
 	}
 }
 
+func TestConvertEventMapsACPToolCallUpdateStatuses(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status *acpsdk.ToolCallStatus
+		want   string
+	}{
+		{name: "nil preserves existing", status: nil, want: ""},
+		{name: "pending stays running", status: acpsdk.Ptr(acpsdk.ToolCallStatusPending), want: "running"},
+		{name: "in_progress stays running", status: acpsdk.Ptr(acpsdk.ToolCallStatusInProgress), want: "running"},
+		{name: "completed maps to complete", status: acpsdk.Ptr(acpsdk.ToolCallStatusCompleted), want: "complete"},
+		{name: "failed maps to failed", status: acpsdk.Ptr(acpsdk.ToolCallStatusFailed), want: "failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			event := convertEvent(SessionUpdate{
+				Type:      UpdateTypeToolUpdate,
+				SessionID: "session-1",
+				Raw: acpsdk.SessionUpdate{
+					ToolCallUpdate: &acpsdk.SessionToolCallUpdate{
+						ToolCallId: "tool-1",
+						Status:     tc.status,
+					},
+				},
+			})
+			toolCall, ok := event.Data.(types.ToolCall)
+			if !ok {
+				t.Fatalf("event.Data = %T, want ToolCall", event.Data)
+			}
+			if toolCall.Status != tc.want {
+				t.Fatalf("status = %q, want %q", toolCall.Status, tc.want)
+			}
+		})
+	}
+}
+
 func TestConvertEventMapsACPPlanUpdateMarkdownAndFileToPlanUpdate(t *testing.T) {
 	for _, tc := range []struct {
 		name string

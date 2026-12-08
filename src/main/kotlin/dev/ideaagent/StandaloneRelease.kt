@@ -56,14 +56,19 @@ internal fun latestStandaloneVersion(
 internal fun standaloneUpdateAvailable(installed: String, latest: String): Boolean =
     compareStandaloneVersions(installed, latest) < 0
 
+private val installedVersionPattern = Regex("(\\d+)\\.(\\d+)\\.(\\d+)(?:-(local|standalone)\\.(\\d+))?")
 
 private fun compareStandaloneVersions(left: String, right: String): Int {
     fun parts(value: String): List<Long> {
-        val match = requireNotNull(Regex("(\\d+)\\.(\\d+)\\.(\\d+)(?:-standalone\\.(\\d+))?").matchEntire(value)) {
+        val match = requireNotNull(installedVersionPattern.matchEntire(value)) {
             "Unrecognized standalone version: $value"
         }
-        return (1..3).map { match.groupValues[it].toLong() } +
-            (match.groups[4]?.value?.toLong() ?: Long.MAX_VALUE)
+        val channel = when (match.groupValues[4]) {
+            "local" -> 0L
+            "standalone" -> 1L
+            else -> 2L
+        }
+        return (1..3).map { match.groupValues[it].toLong() } + channel + (match.groups[5]?.value?.toLong() ?: 0L)
     }
     val a = parts(left)
     val b = parts(right)

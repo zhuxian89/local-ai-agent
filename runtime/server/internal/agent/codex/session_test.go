@@ -356,3 +356,57 @@ func TestHandleUnknownPlanAndContextCompactionItems(t *testing.T) {
 		t.Fatalf("compact notice = %#v", updates[1].Data)
 	}
 }
+
+func TestHandleStreamedEventsUsesStartedTurnIDForEveryCommand(t *testing.T) {
+	s := &session{}
+	var calls []agenttypes.ToolCall
+	s.OnUpdate(func(event agenttypes.Event) {
+		if call, ok := event.Data.(agenttypes.ToolCall); ok {
+			calls = append(calls, call)
+		}
+	})
+
+	command := func(id string, status codexsdk.CommandExecutionStatus) *codexsdk.CommandExecutionItem {
+		return &codexsdk.CommandExecutionItem{ID: id, Command: id, Status: status}
+	}
+	events := make(chan codexsdk.ThreadEvent, 8)
+	// The first command of a turn must already carry the turn ID when it starts,
+	// otherwise its source key changes when it completes and the group re-keys.
+	events <- &codexsdk.TurnStartedEvent{Turn: &struct {
+		ID string `json:"id"`
+	}{ID: "turn-1"}}
+	events <- &codexsdk.ItemStartedEvent{Item: command("cmd-1", codexsdk.CommandExecutionStatusInProgress)}
+	events <- &codexsdk.ItemCompletedEvent{TurnID: "turn-1", Item: command("cmd-1", codexsdk.CommandExecutionStatusCompleted)}
+	events <- &codexsdk.ItemStartedEvent{Item: command("cmd-2", codexsdk.CommandExecutionStatusInProgress)}
+	events <- &codexsdk.TurnStartedEvent{Turn: &struct {
+		ID string `json:"id"`
+	}{ID: "turn-2"}}
+	events <- &codexsdk.ItemStartedEvent{Item: command("cmd-3", codexsdk.CommandExecutionStatusInProgress)}
+	// A turn.started without an id must not inherit the previous turn's id.
+	events <- &codexsdk.TurnStartedEvent{}
+	events <- &codexsdk.ItemStartedEvent{Item: command("cmd-4", codexsdk.CommandExecutionStatusInProgress)}
+	close(events)
+
+	if err := s.handleStreamedEvents(context.Background(), events, &asyncQuestionPause{}); err != nil {
+		t.Fatalf("handleStreamedEvents error = %v", err)
+	}
+	want := []struct {
+		callID string
+		turnID string
+	}{
+		{"cmd-1", "turn-1"},
+		{"cmd-1", "turn-1"},
+		{"cmd-2", "turn-1"},
+		{"cmd-3", "turn-2"},
+		{"cmd-4", ""},
+	}
+	if len(calls) != len(want) {
+		t.Fatalf("calls = %d, want %d: %#v", len(calls), len(want), calls)
+	}
+	for i, w := range want {
+		if calls[i].CallID != w.callID || calls[i].Activity == nil || calls[i].Activity.NativeTurnID != w.turnID {
+			t.Fatalf("call[%d] = callID %q activity %#v, want callID %q nativeTurnId %q",
+				i, calls[i].CallID, calls[i].Activity, w.callID, w.turnID)
+		}
+	}
+}

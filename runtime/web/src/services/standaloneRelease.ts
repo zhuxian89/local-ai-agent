@@ -4,12 +4,14 @@ const releasesSchema = z.array(z.object({
   tag_name: z.string(), draft: z.boolean(), assets: z.array(z.object({ name: z.string() })),
 }));
 const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-standalone\.(\d+))?$/;
+const installedVersionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-(local|standalone)\.(\d+))?$/;
 
 export function compareStandaloneVersions(left: string, right: string): number {
   const parts = (value: string) => {
-    const match = versionPattern.exec(value);
+    const match = installedVersionPattern.exec(value);
     if (!match) throw new Error(`Unrecognized standalone version: ${value}`);
-    return [Number(match[1]), Number(match[2]), Number(match[3]), match[4] ? Number(match[4]) : Infinity];
+    const channel = match[4] === "local" ? 0 : match[4] === "standalone" ? 1 : 2;
+    return [Number(match[1]), Number(match[2]), Number(match[3]), channel, Number(match[5] ?? 0)];
   };
   const a = parts(left), b = parts(right);
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;

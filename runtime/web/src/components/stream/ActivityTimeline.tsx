@@ -14,11 +14,15 @@ function ActivityGroupHeader({ group, scope, expanded, detailsId, onToggle, spac
   const { t, locale } = useI18n();
   const { focusProps } = useActivityDisclosure({ ...scope, callId: "", groupKey: group.key, defaultExpanded: false });
   const commandsOnly = group.items.every(item => item.operation === "execute");
+  const hasRunning = group.items.some(item => item.state === "running");
   const count = new Intl.NumberFormat(locale).format(group.items.length);
-  const summary = t(commandsOnly ? "toolActivity.groupCommands" : "toolActivity.groupOperations", { count });
+  const summaryKey = hasRunning
+    ? (commandsOnly ? "toolActivity.groupCommandsRunning" : "toolActivity.groupOperationsRunning")
+    : (commandsOnly ? "toolActivity.groupCommands" : "toolActivity.groupOperations");
+  const summary = t(summaryKey, { count });
   return <div {...focusProps} data-activity-reading="true" data-activity-group={group.key} style={{ marginTop: spacing }}>
     <ToolActivityHeader kind={commandsOnly ? "execute" : "other"} expanded={expanded} detailsId={detailsId} onToggle={onToggle}
-      summary={summary} />
+      summary={summary} statusLabel={hasRunning ? t("toolActivity.state.running") : undefined} />
   </div>;
 }
 

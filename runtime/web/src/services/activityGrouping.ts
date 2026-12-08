@@ -17,7 +17,7 @@ const ordinaryOperations = new Set(["execute", "read", "list", "search", "web_se
 function ordinarySegment(view: ToolActivityView): boolean {
   return Boolean(view.ref && view.agent && view.sourceTurnKey && !view.requiresInteraction &&
     view.source !== "user_shell" && ordinaryOperations.has(view.operation) &&
-    (view.state === "completed" || view.state === "failed"));
+    (view.state === "running" || view.state === "completed" || view.state === "failed"));
 }
 
 function sameSegment(left: ToolActivityView, right: ToolActivityView): boolean {

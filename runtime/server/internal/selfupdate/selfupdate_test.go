@@ -30,6 +30,8 @@ func TestVersionRules(t *testing.T) {
 	}{
 		{"0.1.51", "0.1.52", -1}, {"0.1.52", "0.1.52", 0}, {"0.1.10", "0.1.9", 1}, {"1.0.0", "0.9.99", 1},
 		{"0.1.52-standalone.3", "0.1.52", -1}, {"0.1.52-standalone.3", "0.1.52-standalone.10", -1},
+		{"0.1.79-local.5", "0.1.80", -1}, {"0.1.80-local.5", "0.1.80", -1},
+		{"0.1.80-local.5", "0.1.80-standalone.1", -1}, {"0.1.81-local.1", "0.1.80", 1},
 	} {
 		got, err := Compare(c.a, c.b)
 		if err != nil || got != c.want {
@@ -183,7 +185,7 @@ func TestALauncherThatCannotStartIsReportedAndAllowsARetry(t *testing.T) {
 
 func TestStartRefusesWhatShouldNotBeInstalled(t *testing.T) {
 	u, plans := installed(t, "0.1.52")
-	for _, version := range []string{"0.1.52", "0.1.51", "latest", "../0.1.53", "0.1.53;reboot", ""} {
+	for _, version := range []string{"0.1.52", "0.1.51", "0.1.53-local.1", "latest", "../0.1.53", "0.1.53;reboot", ""} {
 		if _, err := u.Start(version); err == nil {
 			t.Errorf("version %q must be refused", version)
 		}
@@ -199,6 +201,17 @@ func TestStartRefusesWhatShouldNotBeInstalled(t *testing.T) {
 	other.Executable = filepath.Join(t.TempDir(), "elsewhere")
 	if _, err := other.Start("0.1.53"); err == nil || !strings.Contains(err.Error(), "registered") {
 		t.Errorf("a copy that is not the registered installation: %v", err)
+	}
+}
+
+func TestStartAcceptsAReleaseFromALocalTestBuild(t *testing.T) {
+	u, plans := installed(t, "0.1.79-local.5")
+	status, err := u.Start("0.1.80")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Phase != PhaseInstalling || status.Target != "0.1.80" || len(plans.all()) != 1 {
+		t.Fatalf("expected the 0.1.80 installer to start: %+v", status)
 	}
 }
 

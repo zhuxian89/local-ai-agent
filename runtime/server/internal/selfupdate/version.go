@@ -17,18 +17,19 @@ var versionPattern = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]*$`)
 
 // releaseVersion is what the project publishes: X.Y.Z, optionally followed by -standalone.N.
 var releaseVersion = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-standalone\.(\d+))?$`)
+var installedVersion = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-(local|standalone)\.(\d+))?$`)
 
 // ValidVersion reports whether the text is safe to put in a download URL and a file name.
 func ValidVersion(version string) bool {
 	return versionPattern.MatchString(version) && len(version) <= 40
 }
 
-func parts(version string) ([4]int, error) {
-	match := releaseVersion.FindStringSubmatch(version)
+func parts(version string) ([5]int, error) {
+	var out [5]int
+	match := installedVersion.FindStringSubmatch(version)
 	if match == nil {
-		return [4]int{}, fmt.Errorf("unrecognized version %q", version)
+		return out, fmt.Errorf("unrecognized version %q", version)
 	}
-	var out [4]int
 	for i := 0; i < 3; i++ {
 		n, err := strconv.Atoi(match[i+1])
 		if err != nil {
@@ -36,14 +37,18 @@ func parts(version string) ([4]int, error) {
 		}
 		out[i] = n
 	}
-	// A plain release is newer than any -standalone.N build of the same number.
-	out[3] = int(^uint(0) >> 1)
-	if match[4] != "" {
-		n, err := strconv.Atoi(match[4])
+	switch match[4] {
+	case "":
+		out[3] = 2
+	case "standalone":
+		out[3] = 1
+	}
+	if match[5] != "" {
+		n, err := strconv.Atoi(match[5])
 		if err != nil {
 			return out, err
 		}
-		out[3] = n
+		out[4] = n
 	}
 	return out, nil
 }

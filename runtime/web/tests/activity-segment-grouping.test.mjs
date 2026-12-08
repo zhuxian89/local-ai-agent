@@ -102,9 +102,46 @@ test('completed activity groups in the real SessionViewer', async t => {
     await expect(page.locator('[data-session-activity]')).toHaveCount(0);
   });
 
+  await t.test('running ordinary commands stay inside one collapsed row across codex/claude/antigravity while status box keeps showing the active command', async t => {
+    for (const agent of ['codex', 'claude', 'antigravity']) {
+      const page = await open(t);
+      await page.evaluate(agent => {
+        window.setSession({
+          agent,
+          pending: true,
+          exchanges: window.exchanges([window.call('fast-1', { status: 'running', meta: { command: 'git status' } })], agent),
+        });
+      }, agent);
+      await expect(groups(page)).toHaveCount(1);
+      await expect(groupButton(page)).toContainText('执行 1 条命令');
+      await expect(groupButton(page)).toContainText('进行中');
+      await expect(groupButton(page)).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('[data-tool-activity]')).toHaveCount(0);
+      await expect(page.locator('[data-session-activity]')).toContainText('git status');
+      const key = await groups(page).getAttribute('data-activity-group');
+
+      await page.evaluate(() => {
+        window.updateCall('fast-1', { status: 'completed' });
+        window.append({ role: 'tool', toolCall: window.call('fast-2', { status: 'running', meta: { command: 'npm test' } }) });
+      });
+      await expect(groups(page)).toHaveCount(1);
+      await expect(groups(page)).toHaveAttribute('data-activity-group', key);
+      await expect(groupButton(page)).toContainText('执行 2 条命令');
+      await expect(groupButton(page)).toContainText('进行中');
+      await expect(page.locator('[data-tool-activity]')).toHaveCount(0);
+      await expect(page.locator('[data-session-activity]')).toContainText('npm test');
+
+      await page.evaluate(() => window.updateCall('fast-2', { status: 'completed' }));
+      await expect(groups(page)).toHaveCount(1);
+      await expect(groups(page)).toHaveAttribute('data-activity-group', key);
+      await expect(groupButton(page)).toHaveText('运行了 2 条命令');
+      await expect(page.locator('[data-tool-activity]')).toHaveCount(0);
+    }
+  });
+
   await t.test('focused closed child keeps its DOM/focus when the segment groups and stays visible after blur', async t => {
     const page = await open(t);
-    await page.evaluate(() => window.updateCall('call-2', { status: 'running' }));
+    await page.evaluate(() => window.updateCall('call-2', { status: 'unknown' }));
     await header(page, 'call-2').focus();
     await header(page, 'call-2').evaluate(el => { window.savedHeader = el; });
     await page.evaluate(() => window.updateCall('call-2', { status: 'completed' }));
@@ -211,12 +248,14 @@ test('completed activity groups in the real SessionViewer', async t => {
     assert.equal(answers[0].answers.q_0, '运行测试');
   });
 
-  await t.test('loading and disconnection do not close active tails; ending without successful tool evidence stays unknown', async t => {
+  await t.test('loading and disconnection keep active group running; ending without successful tool evidence leaves the item unknown outside the group', async t => {
     const page = await open(t);
     await page.evaluate(() => { window.setScope({ connected: false }); window.updateCall('call-3', { status: 'running' }); });
-    await expect(groupButton(page)).toHaveText('运行了 2 条命令');
+    await expect(groupButton(page)).toContainText('执行 3 条命令');
+    await expect(groupButton(page)).toContainText('进行中');
     await page.evaluate(() => { window.setScope({ loading: true }); window.setSession({ pending: false }); });
     await expect(groupButton(page)).toHaveText('运行了 2 条命令');
+    await expect(header(page, 'call-3')).toContainText('状态未知');
     await page.evaluate(() => window.setScope({ loading: false }));
     await expect(groupButton(page)).toHaveText('运行了 2 条命令');
     await expect(header(page, 'call-3')).toContainText('状态未知');

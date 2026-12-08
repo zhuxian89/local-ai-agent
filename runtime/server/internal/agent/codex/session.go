@@ -315,6 +315,7 @@ func (s *session) SubscribeThreadEvents(ctx context.Context) error {
 
 func (s *session) handleStreamedEvents(ctx context.Context, events <-chan codexsdk.ThreadEvent, questions *asyncQuestionPause) error {
 	textByID := map[string]string{}
+	currentTurnID := ""
 	for {
 		var event codexsdk.ThreadEvent
 		select {
@@ -334,6 +335,10 @@ func (s *session) handleStreamedEvents(ctx context.Context, events <-chan codexs
 		case *codexsdk.ThreadStartedEvent:
 			s.setThreadID(e.ThreadId)
 		case *codexsdk.TurnStartedEvent:
+			currentTurnID = ""
+			if e.Turn != nil {
+				currentTurnID = strings.TrimSpace(e.Turn.ID)
+			}
 			s.mu.Lock()
 			s.contextWindow = types.ContextWindow{}
 			s.mu.Unlock()
@@ -345,6 +350,9 @@ func (s *session) handleStreamedEvents(ctx context.Context, events <-chan codexs
 			s.setThreadID(e.ThreadID)
 			continue
 		case *codexsdk.TurnDiffUpdatedEvent:
+			if id := strings.TrimSpace(e.TurnId); id != "" {
+				currentTurnID = id
+			}
 			s.emit(types.Event{
 				Type:      types.EventTypeTurnDiff,
 				SessionID: s.SessionID(),
@@ -362,14 +370,14 @@ func (s *session) handleStreamedEvents(ctx context.Context, events <-chan codexs
 			if s.handleNonToolItem(e.Item, true) {
 				continue
 			}
-			if toolCall, ok := mapLiveToolItem(e.Item, "started", ""); ok {
+			if toolCall, ok := mapLiveToolItem(e.Item, "started", currentTurnID); ok {
 				s.emit(types.Event{Type: types.EventTypeToolCall, SessionID: s.SessionID(), Data: toolCall})
 				continue
 			}
 			logUnhandledEvent(s.sessionKey, "item.started", raw)
 		case *codexsdk.ItemUpdatedEvent:
 			s.logRawToolItem(e.Item)
-			if toolCall, ok := mapLiveToolItem(e.Item, "updated", ""); ok {
+			if toolCall, ok := mapLiveToolItem(e.Item, "updated", currentTurnID); ok {
 				s.emit(types.Event{Type: types.EventTypeToolUpdate, SessionID: s.SessionID(), Data: toolCall})
 				continue
 			}
@@ -386,6 +394,9 @@ func (s *session) handleStreamedEvents(ctx context.Context, events <-chan codexs
 			}
 			s.emitMessageDelta(msg, textByID)
 		case *codexsdk.ItemCompletedEvent:
+			if id := strings.TrimSpace(e.TurnID); id != "" {
+				currentTurnID = id
+			}
 			if msg, ok := e.Item.(*codexsdk.AgentMessageItem); ok && msg.Delivery == "async" && len(msg.Questions) > 0 {
 				if err := s.pauseForAsyncQuestion(ctx, e, msg, questions); err != nil {
 					return err
@@ -393,7 +404,11 @@ func (s *session) handleStreamedEvents(ctx context.Context, events <-chan codexs
 				continue
 			}
 			s.logRawToolItem(e.Item)
-			if toolCall, ok := mapLiveToolItem(e.Item, "completed", e.TurnID); ok {
+			turnID := strings.TrimSpace(e.TurnID)
+			if turnID == "" {
+				turnID = currentTurnID
+			}
+			if toolCall, ok := mapLiveToolItem(e.Item, "completed", turnID); ok {
 				s.emit(types.Event{Type: types.EventTypeToolUpdate, SessionID: s.SessionID(), Data: toolCall})
 				continue
 			}

@@ -34,3 +34,11 @@ test("manual checks fetch newly published versions and expose GitHub failures",a
   sandbox.fetch=async()=>({ok:false,status:403});
   await assert.rejects(checkStandaloneRelease("windows-amd64",new AbortController().signal),/HTTP 403/);
 });
+
+test("a local test build can update to a published release", () => {
+  assert.equal(compareStandaloneVersions("0.1.79-local.5", "0.1.80"), -1);
+  assert.equal(compareStandaloneVersions("0.1.80-local.5", "0.1.80"), -1);
+  assert.equal(compareStandaloneVersions("0.1.80-local.5", "0.1.80-standalone.1"), -1);
+  assert.equal(compareStandaloneVersions("0.1.81-local.1", "0.1.80"), 1);
+  assert.equal(selectStandaloneRelease([release("0.1.80"), release("0.1.81-local.1")], "windows-amd64"), "0.1.80");
+});

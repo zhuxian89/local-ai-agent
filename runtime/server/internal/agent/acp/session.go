@@ -489,9 +489,18 @@ func convertEvent(update SessionUpdate) types.Event {
 			if isACPTodoTool(name, rawKind, raw.ToolCallUpdate.RawInput, raw.ToolCallUpdate.RawOutput) {
 				return types.Event{}
 			}
-			status := "complete"
-			if raw.ToolCallUpdate.Status != nil && *raw.ToolCallUpdate.Status == acpsdk.ToolCallStatusFailed {
-				status = "failed"
+			status := ""
+			if raw.ToolCallUpdate.Status != nil {
+				switch *raw.ToolCallUpdate.Status {
+				case acpsdk.ToolCallStatusPending, acpsdk.ToolCallStatusInProgress:
+					status = "running"
+				case acpsdk.ToolCallStatusCompleted:
+					status = "complete"
+				case acpsdk.ToolCallStatusFailed:
+					status = "failed"
+				default:
+					status = string(*raw.ToolCallUpdate.Status)
+				}
 			}
 			kind := types.ToolKind("")
 			if raw.ToolCallUpdate.Kind != nil {

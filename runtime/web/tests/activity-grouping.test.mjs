@@ -20,10 +20,13 @@ test('the first completed call starts a group and subsequent calls grow it', () 
   assert.deepEqual(ids(group([...calls(), { type: 'boundary', key: 'progress' }])), [['1', '2', '3'], 'progress']);
 });
 
-test('an open tail folds completed prefixes while the running member stays its own row', () => {
+test('running ordinary operations stay in the same group without splitting or popping out', () => {
   const entries = [...calls(), entry('running', { state: 'running' }), ...calls('next')];
-  assert.deepEqual(ids(group(entries)), [['1', '2', '3'], 'running', ['next1', 'next2', 'next3']]);
-  assert.deepEqual(ids(group([...entries, { type: 'boundary', key: 'text' }])), [['1', '2', '3'], 'running', ['next1', 'next2', 'next3'], 'text']);
+  const rows = group(entries);
+  assert.deepEqual(ids(rows), [['1', '2', '3', 'running', 'next1', 'next2', 'next3']]);
+  assert.equal(rows[0].items.some(item => item.state === 'running'), true);
+  assert.deepEqual(ids(group([...entries, { type: 'boundary', key: 'text' }])), [['1', '2', '3', 'running', 'next1', 'next2', 'next3'], 'text']);
+  assert.deepEqual(ids(group([entry('solo', { state: 'running' })])), [['solo']]);
 });
 
 test('failed ordinary operations fold into groups and stay visible as members', () => {

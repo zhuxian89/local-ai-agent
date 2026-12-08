@@ -165,6 +165,9 @@ func (u *Updater) Start(version string) (Status, error) {
 	if !ValidVersion(version) {
 		return u.Status(), errors.New("invalid version")
 	}
+	if !releaseVersion.MatchString(version) {
+		return u.Status(), fmt.Errorf("unrecognized version %q", version)
+	}
 	newer, err := Compare(u.Current, version)
 	if err != nil {
 		return u.Status(), err

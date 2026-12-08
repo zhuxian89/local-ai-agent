@@ -48,6 +48,10 @@ func (e ThreadStartedEvent) GetType() string {
 type TurnStartedEvent struct {
 	// Type is the event type discriminator
 	Type string `json:"type"`
+	// Turn identifies the started turn. App-server turn/started carries it as turn.id.
+	Turn *struct {
+		ID string `json:"id"`
+	} `json:"turn,omitempty"`
 }
 
 // GetType returns the event type discriminator

@@ -114,6 +114,7 @@ test('activity readiness: layout, access and bounded large histories', async t =
     await page.clock.runFor(3000);
     assert.equal(await page.evaluate(() => window.requests.length), 0);
     await expect(detail).toHaveCount(0);
+    await button(page).click();
     await header.click();
     await expect(detail).toBeVisible();
     const pre = detail.locator('pre').last();

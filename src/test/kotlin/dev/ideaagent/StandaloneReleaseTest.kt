@@ -51,6 +51,15 @@ class StandaloneReleaseTest {
         } finally { server.stop(0) }
     }
 
+    @Test fun localTestBuildCanUpdateToPublishedRelease() {
+        assertTrue(standaloneUpdateAvailable("0.1.79-local.5", "0.1.80"))
+        assertTrue(standaloneUpdateAvailable("0.1.80-local.5", "0.1.80"))
+        assertTrue(standaloneUpdateAvailable("0.1.80-local.5", "0.1.80-standalone.1"))
+        assertFalse(standaloneUpdateAvailable("0.1.81-local.1", "0.1.80"))
+        val json = Gson().toJson(listOf(release("0.1.80"), release("0.1.81-local.1")))
+        assertEquals("0.1.80", selectStandaloneRelease(json, "windows-amd64"))
+    }
+
     @Test fun eachCheckDiscoversNewReleasesAndReportsHttpAndPayloadErrors() {
         val body = AtomicReference(Gson().toJson(listOf(release("0.1.26-standalone.51"))))
         val status = AtomicInteger(200)
