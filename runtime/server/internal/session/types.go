@@ -69,6 +69,7 @@ type Exchange struct {
 type ExchangeAux struct {
 	Seq       int                        `json:"seq"`
 	Line      int                        `json:"line"`
+	Column    int                        `json:"column,omitempty"`
 	ToolCall  *agenttypes.ToolCall       `json:"toolcall,omitempty"`
 	Thought   string                     `json:"thought,omitempty"`
 	ThoughtID string                     `json:"thought_id,omitempty"`

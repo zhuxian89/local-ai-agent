@@ -6,6 +6,7 @@ import { reportError } from "../services/error";
 import {
   sessionService,
   syncSession,
+  type CompactNotice,
   type RelatedWorktree,
   type Session,
   type SyncSessionResult,
@@ -1311,50 +1312,43 @@ export function useSessionCache({
   );
 
   const appendCompactNoticeForSession = useCallback(
-    (rootID: string, sessionKey: string, compactNotice: any) => {
+    (rootID: string, sessionKey: string, compactNotice: CompactNotice) => {
       if (!compactNotice) return;
       const now = new Date().toISOString();
       const cacheKey = rootSessionKey(rootID, sessionKey);
-      const updateList = (prevList: Exchange[]) => {
-        const list = [...(prevList || [])];
-        const compactId = `${compactNotice.id || ""}`;
-        if (compactId) {
-          for (let i = list.length - 1; i >= 0; i -= 1) {
-            if (list[i]?.role !== "compact") continue;
-            if (`${list[i]?.compactNotice?.id || ""}` !== compactId) continue;
-            list[i] = {
-              ...list[i],
-              timestamp: now,
-              compactNotice: { ...list[i].compactNotice, ...compactNotice },
-            };
-            return list;
-          }
+      const { summaryChunk, ...patch } = compactNotice;
+      const apply = (previous?: CompactNotice): CompactNotice => {
+        const next = { ...previous, ...patch };
+        if (summaryChunk) {
+          if (!previous) next.status = "in_progress";
+          next.blocks = [...(next.blocks || []), summaryChunk];
         }
-        list.push({
-          role: "compact",
-          content: "",
-          timestamp: now,
-          compactNotice,
-        });
-        return list;
+        return next;
       };
-      const cached = sessionCacheRef.current[cacheKey];
-      const base =
-        cached ||
-        ({
-          key: sessionKey,
-          type: "chat",
-          agent: "",
-          name: "",
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          exchanges: [],
-        } as any);
-      sessionCacheRef.current[cacheKey] = {
-        ...(base as any),
-        exchanges: updateList(((base as any).exchanges || []) as Exchange[]),
-        updated_at: new Date().toISOString(),
-      } as Session;
+      const cached: Session = sessionCacheRef.current[cacheKey] ?? {
+        key: sessionKey, type: "chat", agent: "", name: "", created_at: now, updated_at: now,
+      };
+      const next = { ...cached, updated_at: now };
+      const list = cached.exchanges || [];
+      const liveIndex = patch.id ? list.findIndex(ex => ex.role === "compact" && ex.compactNotice?.id === patch.id) : -1;
+      if (liveIndex >= 0) {
+        next.exchanges = [...list];
+        next.exchanges[liveIndex] = { ...list[liveIndex], compactNotice: apply(list[liveIndex].compactNotice) };
+      } else {
+        // Reopened sessions keep their cards in exchange_aux at the original line.
+        let updated = false;
+        for (const [seq, entries] of Object.entries(patch.id ? cached.exchange_aux || {} : {})) {
+          const index = entries.findIndex(entry => entry.compact?.id === patch.id);
+          if (index < 0) continue;
+          const patched = [...entries];
+          patched[index] = { ...patched[index], compact: apply(patched[index].compact!) };
+          next.exchange_aux = { ...cached.exchange_aux, [seq]: patched };
+          updated = true;
+          break;
+        }
+        if (!updated) next.exchanges = [...list, { role: "compact", timestamp: now, compactNotice: apply() }];
+      }
+      sessionCacheRef.current[cacheKey] = next;
       bumpCacheVersion();
     },
     [rootSessionKey, bumpCacheVersion],

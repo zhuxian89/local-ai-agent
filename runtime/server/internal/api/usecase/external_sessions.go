@@ -509,25 +509,16 @@ func appendImportedExchange(
 	}
 	seq := len(target.Exchanges)
 	for _, importedAux := range exchange.Aux {
-		if importedAux.Plan != nil {
-			plan := *importedAux.Plan
-			if err := manager.AddExchangeAux(ctx, target.Key, session.ExchangeAux{
-				Seq:  seq,
-				Line: importedAux.Line,
-				Plan: &plan,
-			}); err != nil {
-				return false, err
-			}
+		if importedAux.ToolCall == nil && importedAux.Plan == nil && importedAux.Compact == nil {
 			continue
 		}
-		if importedAux.ToolCall == nil {
-			continue
-		}
-		toolCall := *importedAux.ToolCall
 		if err := manager.AddExchangeAux(ctx, target.Key, session.ExchangeAux{
 			Seq:      seq,
 			Line:     importedAux.Line,
-			ToolCall: &toolCall,
+			Column:   importedAux.Column,
+			ToolCall: importedAux.ToolCall,
+			Plan:     importedAux.Plan,
+			Compact:  importedAux.Compact,
 		}); err != nil {
 			return false, err
 		}

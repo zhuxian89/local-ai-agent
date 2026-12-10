@@ -1,4 +1,4 @@
-import { ACTIVITY_HISTORY_VERSION, hasCurrentActivityHistory } from "./sessionHistory";
+import { hasCurrentActivityHistory } from "./sessionHistory";
 import { RECONNECT_POLICY, connectTimeoutMs, retryDelayMs } from "./reconnectPolicy";
 export { hasCurrentActivityHistory } from "./sessionHistory";
 import { appURL, wsURL } from "./base";
@@ -1459,7 +1459,7 @@ export async function syncSession(
   const persistedSession = appendSessionDelta(base, {
     ...incoming,
     key: sessionKey,
-    activity_history_version: historyReconciled ? ACTIVITY_HISTORY_VERSION : base?.activity_history_version,
+    activity_history_version: historyReconciled ? incoming.activity_history_version : base?.activity_history_version,
     reply_metadata_version: reconcileHistory && incoming.reply_metadata_version === 1 ? 1 : base?.reply_metadata_version,
     exchanges: persistedDelta,
     exchange_aux: toPersistentExchangeAux(incoming.exchange_aux),

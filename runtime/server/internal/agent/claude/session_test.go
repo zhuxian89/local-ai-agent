@@ -59,8 +59,29 @@ func TestClaudeCompactBoundaryEmitsCompactNotice(t *testing.T) {
 	if !ok {
 		t.Fatalf("event data = %T, want CompactNotice", got.Data)
 	}
-	if notice.ID != "compact-1" || notice.Status != "auto" || !strings.Contains(notice.Summary, "1200") {
+	if notice.ID != "compact-1" || notice.Status != "completed" || !strings.Contains(notice.Summary, "auto") || !strings.Contains(notice.Summary, "1200") {
 		t.Fatalf("notice = %#v", notice)
+	}
+}
+
+func TestClaudeCompactStatusAndBoundaryShareFirstNativeID(t *testing.T) {
+	cards := make(types.CompactNotices)
+	s := &session{onUpdate: func(event types.Event) {
+		cards.Update(event.Data.(types.CompactNotice))
+	}}
+	compacting := claudeagent.SDKStatusCompacting
+	s.handleCompactStatus(claudeagent.StatusMessage{UUID: "unrelated"})
+	s.handleCompactStatus(claudeagent.StatusMessage{UUID: "start", Status: &compacting})
+	s.handleCompactStatus(claudeagent.StatusMessage{UUID: "result", CompactResult: claudeagent.CompactResultSuccess})
+	s.handleCompactBoundaryMessage(claudeagent.CompactBoundaryMessage{
+		UUID: "boundary", CompactMetadata: claudeagent.CompactMetadata{Trigger: "manual", PreTokens: 1200},
+	})
+	s.handleCompactStatus(claudeagent.StatusMessage{UUID: "next", Status: &compacting})
+	s.handleCompactStatus(claudeagent.StatusMessage{UUID: "fail", CompactResult: claudeagent.CompactResultFailed, CompactError: "native reason"})
+	s.handleCompactStatus(claudeagent.StatusMessage{UUID: "result-only", CompactResult: claudeagent.CompactResultSuccess})
+	if len(cards) != 3 || cards["start"].Status != "completed" || !strings.Contains(cards["start"].Summary, "manual") ||
+		cards["next"].Status != "failed" || *cards["next"].Error != "native reason" || cards["result-only"].Status != "completed" {
+		t.Fatalf("unexpected native compaction history: %+v", cards)
 	}
 }
 

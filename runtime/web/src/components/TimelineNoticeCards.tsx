@@ -1,4 +1,6 @@
-import type { TodoUpdate } from "../services/session";
+import type { ReactNode } from "react";
+import { useI18n, type I18nContextValue } from "../i18n";
+import type { CompactNotice, TodoUpdate } from "../services/session";
 import { MarkdownViewer } from "./MarkdownViewer";
 
 export function PlanUpdateCard({ content, rootId }: { content: string; rootId?: string | null }) {
@@ -31,20 +33,54 @@ export function PlanUpdateCard({ content, rootId }: { content: string; rootId?: 
   );
 }
 
-export function CompactNoticeCard({
-  status,
-  summary,
-}: {
-  status?: string;
-  summary?: string;
-}) {
-  const normalizedStatus = `${status || ""}`.toLowerCase();
-  const label =
-    normalizedStatus === "running"
-      ? "Compacting context"
-      : normalizedStatus === "error"
-        ? "Context compaction failed"
-        : "Context compacted";
+function compactionLabel(notice: CompactNotice, t: I18nContextValue["t"]) {
+  switch (notice.status) {
+    case "running":
+    case "in_progress": return t("session.compactionInProgress");
+    case "error":
+    case "failed": return t("session.compactionFailed");
+    case "cancelled": return t("session.compactionCancelled");
+    case undefined:
+    case "":
+    case "complete":
+    case "completed":
+    case "auto":
+    case "manual": return t("session.compactionCompleted");
+    default: return t("session.compactionStatus", { status: notice.status });
+  }
+}
+
+export function CompactNoticeCard({ notice, rootId }: { notice: CompactNotice; rootId?: string | null }) {
+  const { t } = useI18n();
+  const content: ReactNode[] = [];
+  let text: string[] = [];
+  const flushText = () => {
+    if (text.length) content.push(<MarkdownViewer key={content.length} content={text.join("")} root={rootId || undefined} />);
+    text = [];
+  };
+  for (const block of notice.blocks || []) {
+    if (block.type === "text") {
+      text.push(block.text);
+      continue;
+    }
+    flushText();
+    const key = content.length;
+    if (block.type === "image") {
+      content.push(<img key={key} alt="" style={{ maxWidth: "100%" }} src={`data:${block.mimeType};base64,${block.data}`} />);
+    } else if (block.type === "audio") {
+      content.push(<audio key={key} controls preload="none" src={`data:${block.mimeType};base64,${block.data}`} />);
+    } else if (block.type === "resource_link") {
+      content.push(/^https?:\/\//i.test(block.uri)
+        ? <a key={key} href={block.uri} target="_blank" rel="noreferrer">{block.title || block.name || block.uri}</a>
+        : <span key={key}>{block.uri}</span>);
+    } else if (block.type === "resource") {
+      const resource = block.resource;
+      content.push(<div key={key}>{resource.blob
+        ? <a download={resource.uri.split("/").pop() || "resource"} href={`data:application/octet-stream;base64,${resource.blob}`}>{resource.uri}</a>
+        : <>{resource.uri}<pre style={{ whiteSpace: "pre-wrap" }}>{resource.text}</pre></>}</div>);
+    }
+  }
+  flushText();
   return (
     <div
       style={{
@@ -58,8 +94,10 @@ export function CompactNoticeCard({
         fontSize: "13px",
       }}
     >
-      <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{label}</div>
-      {summary ? <div style={{ marginTop: "6px" }}>{summary}</div> : null}
+      <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{compactionLabel(notice, t)}</div>
+      {notice.summary && <div style={{ marginTop: "6px", whiteSpace: "pre-wrap" }}>{notice.summary}</div>}
+      {notice.error && <div style={{ marginTop: "6px", whiteSpace: "pre-wrap" }}>{notice.error}</div>}
+      {content}
     </div>
   );
 }

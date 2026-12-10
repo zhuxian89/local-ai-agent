@@ -13,7 +13,7 @@ import (
 	acpsdk "github.com/coder/acp-go-sdk"
 )
 
-func TestProcessInitializeAdvertisesTerminalFalse(t *testing.T) {
+func TestProcessInitializeAdvertisesCompactionAndNoTerminal(t *testing.T) {
 	serverR, clientW := io.Pipe()
 	clientR, serverW := io.Pipe()
 	defer serverR.Close()
@@ -23,7 +23,7 @@ func TestProcessInitializeAdvertisesTerminalFalse(t *testing.T) {
 
 	proc := &Process{agentName: "init-test"}
 	proc.client = &mindfsClient{proc: proc}
-	proc.conn = acpsdk.NewClientSideConnection(proc.client, clientW, clientR)
+	proc.conn = acpsdk.NewConnection(proc.client.handleMethod, clientW, clientR)
 
 	reqCh := make(chan map[string]any, 1)
 	errCh := make(chan error, 1)
@@ -65,6 +65,10 @@ func TestProcessInitializeAdvertisesTerminalFalse(t *testing.T) {
 	case req := <-reqCh:
 		params, _ := req["params"].(map[string]any)
 		caps, _ := params["clientCapabilities"].(map[string]any)
+		sessionCaps, _ := caps["session"].(map[string]any)
+		if _, ok := sessionCaps["compaction"].(map[string]any); !ok {
+			t.Fatalf("missing native session.compaction capability: %#v", caps)
+		}
 		if terminal, ok := caps["terminal"].(bool); ok && terminal {
 			t.Fatalf("clientCapabilities.terminal = true, want false: %#v", caps)
 		}

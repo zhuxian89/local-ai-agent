@@ -1180,9 +1180,12 @@ type PreservedMessages struct {
 
 // CompactMetadata contains details about a compaction event.
 type CompactMetadata struct {
-	Trigger           string             `json:"trigger"`                      // "manual" or "auto"
-	PreTokens         int                `json:"pre_tokens"`                   // Token count before compaction
-	PreservedMessages *PreservedMessages `json:"preserved_messages,omitempty"` // Ordered messagesToKeep UUIDs
+	Trigger                 string             `json:"trigger"`    // "manual" or "auto"
+	PreTokens               int                `json:"pre_tokens"` // Token count before compaction
+	PostTokens              *int               `json:"post_tokens,omitempty"`
+	CumulativeDroppedTokens *int               `json:"cumulative_dropped_tokens,omitempty"`
+	DurationMs              *int               `json:"duration_ms,omitempty"`
+	PreservedMessages       *PreservedMessages `json:"preserved_messages,omitempty"` // Ordered messagesToKeep UUIDs
 }
 
 // PermissionDenial tracks a denied permission request.

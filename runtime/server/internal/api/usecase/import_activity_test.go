@@ -12,6 +12,73 @@ import (
 	"mindfs/server/internal/session"
 )
 
+func TestReimportCompactionKeepsFirstPositionAndPatchesNativeDetails(t *testing.T) {
+	ctx := context.Background()
+	root := fs.NewRootInfo("root", "Root", t.TempDir())
+	manager := session.NewManager(root)
+	t.Cleanup(func() { _ = manager.Shutdown() })
+	start := &agenttypes.CompactNotice{ID: "native", Status: "in_progress", Blocks: []json.RawMessage{json.RawMessage(`{"type":"text","text":"retained"}`)}}
+	importer := &syncDeltaTestImporter{exchanges: []agenttypes.ImportedExchange{
+		{Role: "user", Content: "go"}, {Role: "agent", Content: "before\nafter", Aux: []agenttypes.ImportedExchangeAux{{Line: 1, Compact: start}}},
+	}}
+	svc := &Service{Registry: &syncDeltaTestRegistry{root: root, manager: manager, importer: importer}}
+	input := ImportExternalSessionInput{RootID: root.ID, Agent: "opencode", AgentSessionID: "native-session"}
+	created, err := svc.ImportExternalSession(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch := &agenttypes.CompactNotice{ID: "native", Status: "completed"}
+	importer.exchanges[1].Aux = []agenttypes.ImportedExchangeAux{{Compact: patch}}
+	for pass := 0; pass < 2; pass++ {
+		out, err := svc.ImportExternalSession(ctx, input)
+		if err != nil || out.SessionKey != created.SessionKey || out.ImportedCount != 0 {
+			t.Fatalf("reimport: %#v %v", out, err)
+		}
+		aux, err := manager.GetExchangeAux(ctx, created.SessionKey, 0)
+		if err != nil || len(aux) != 1 || len(aux[2]) != 1 || aux[2][0].Line != 1 {
+			t.Fatalf("compaction moved or duplicated: %#v %v", aux, err)
+		}
+		card := aux[2][0].Compact
+		if card.ID != "native" || card.Status != "completed" || !reflect.DeepEqual(card.Blocks, start.Blocks) {
+			t.Fatalf("unexpected replayed card: %#v", card)
+		}
+	}
+}
+
+func TestLaterTurnPatchesStoredCompactionAtOriginalLine(t *testing.T) {
+	ctx := context.Background()
+	manager := session.NewManager(fs.NewRootInfo("root", "Root", t.TempDir()))
+	t.Cleanup(func() { _ = manager.Shutdown() })
+	created, err := manager.Create(ctx, session.CreateInput{Type: session.TypeChat, Agent: "opencode"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(seq int, updates ...agenttypes.CompactNotice) {
+		t.Helper()
+		batch := make(turnCompactions)
+		var anchors []session.ExchangeAux
+		for _, patch := range updates {
+			if batch.record(patch) {
+				anchors = append(anchors, session.ExchangeAux{Seq: seq, Line: 1, Compact: &patch})
+			}
+		}
+		if err := persistTurnAux(ctx, manager, created.Key, anchors, batch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(2, agenttypes.CompactNotice{ID: "one", Status: "completed", Blocks: []json.RawMessage{json.RawMessage(`{"type":"text","text":"kept"}`)}})
+	save(4, agenttypes.CompactNotice{ID: "two", Status: "completed"},
+		agenttypes.CompactNotice{ID: "one", SummaryChunk: json.RawMessage(`{"type":"text","text":"!"}`)})
+	aux, err := manager.GetExchangeAux(ctx, created.Key, 0)
+	if err != nil || len(aux[2]) != 1 || len(aux[4]) != 1 || aux[4][0].Compact.ID != "two" {
+		t.Fatalf("positions: %#v %v", aux, err)
+	}
+	first := aux[2][0]
+	if first.Line != 1 || first.Compact.Status != "completed" || len(first.Compact.Blocks) != 2 {
+		t.Fatalf("late summary chunk changed the state or lost earlier content: %#v", first.Compact)
+	}
+}
+
 func TestFullImportBackfillsExistingToolsWithoutDuplicates(t *testing.T) {
 	for _, agent := range []string{"codex", "claude"} {
 		t.Run(agent, func(t *testing.T) {

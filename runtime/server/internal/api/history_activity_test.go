@@ -110,4 +110,11 @@ func TestHistorySyncDefersActiveTurnAndReturnsBackfilledAuxForOldSeq(t *testing.
 	if len(aux) != 1 || aux[0].(map[string]any)["toolcall"].(map[string]any)["activity"].(map[string]any)["outcome"] != "failed" {
 		t.Fatalf("old seq facts omitted: %#v", delta)
 	}
+	sess, err = manager.Create(ctx, session.CreateInput{Type: session.TypeChat, Agent: "antigravity"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full := request(true, ""); full["activity_history_version"] != float64(2) {
+		t.Fatal("AGY sync did not mark the checkpoint projection current")
+	}
 }

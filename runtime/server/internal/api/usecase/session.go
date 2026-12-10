@@ -368,6 +368,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	var lastContextWindow agenttypes.ContextWindow
 	plannedAssistantSeq := len(current.Exchanges) + 2
 	auxBuffer := make([]session.ExchangeAux, 0, 8)
+	compactions := make(turnCompactions)
 	var latestTurnDiff *agenttypes.TurnDiffUpdate
 	defer manager.ClearPendingExchangeAux(context.Background(), current.Key)
 	var thoughtBuffer strings.Builder
@@ -409,7 +410,16 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 			if claudeSubagents.Handle(context.Background(), update) {
 				return
 			}
+			firstCompact := false
 			switch update.Type {
+			case agenttypes.EventTypeCompact:
+				if notice, ok := update.Data.(agenttypes.CompactNotice); ok {
+					firstCompact = compactions.record(notice)
+					if firstCompact {
+						flushThought()
+						auxBuffer = append(auxBuffer, session.ExchangeAux{Seq: plannedAssistantSeq, Line: currentAssistantLine(responseText), Compact: &notice})
+					}
+				}
 			case agenttypes.EventTypeThoughtChunk:
 				if chunk, ok := update.Data.(agenttypes.ThoughtChunk); ok && chunk.Content != "" {
 					if currentThoughtID == "" {
@@ -419,7 +429,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 					update.Data = chunk
 					thoughtBuffer.WriteString(chunk.Content)
 				}
-			case agenttypes.EventTypeToolCall, agenttypes.EventTypeToolUpdate, agenttypes.EventTypeTodoUpdate, agenttypes.EventTypePlanUpdate, agenttypes.EventTypeCompact, agenttypes.EventTypeTurnDiff, agenttypes.EventTypeMessageChunk, agenttypes.EventTypeMessageDone:
+			case agenttypes.EventTypeToolCall, agenttypes.EventTypeToolUpdate, agenttypes.EventTypeTodoUpdate, agenttypes.EventTypePlanUpdate, agenttypes.EventTypeTurnDiff, agenttypes.EventTypeMessageChunk, agenttypes.EventTypeMessageDone:
 				flushThought()
 			}
 			clientUpdate := compactAgentUpdate(update)
@@ -488,16 +498,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 					})
 				}
 			}
-			if update.Type == agenttypes.EventTypeCompact {
-				if compact, ok := update.Data.(agenttypes.CompactNotice); ok {
-					compactCopy := compact
-					auxBuffer = append(auxBuffer, session.ExchangeAux{
-						Seq:     plannedAssistantSeq,
-						Line:    currentAssistantLine(responseText),
-						Compact: &compactCopy,
-					})
-				}
-			}
+
 			if update.Type == agenttypes.EventTypeTurnDiff {
 				if turnDiff, ok := update.Data.(agenttypes.TurnDiffUpdate); ok {
 					turnDiffCopy := turnDiff
@@ -531,8 +532,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 				update.Type == agenttypes.EventTypeToolCall ||
 				update.Type == agenttypes.EventTypeToolUpdate ||
 				update.Type == agenttypes.EventTypeTodoUpdate ||
-				update.Type == agenttypes.EventTypePlanUpdate ||
-				update.Type == agenttypes.EventTypeCompact {
+				update.Type == agenttypes.EventTypePlanUpdate || firstCompact {
 				if update.Type == agenttypes.EventTypeToolCall || update.Type == agenttypes.EventTypeToolUpdate {
 					if obs, ok := in.StreamFilter.(StreamToolActivityObserver); ok {
 						obs.MarkToolActivity()
@@ -689,11 +689,8 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	if err := manager.UpdateLastContextWindow(ctx, current, lastContextWindow); err != nil {
 		return err
 	}
-	for _, aux := range dedupeExchangeAuxBuffer(auxBuffer) {
-		aux = hydratePendingToolCallAux(ctx, manager, current.Key, aux)
-		if err := manager.AddExchangeAux(ctx, current.Key, aux); err != nil {
-			return err
-		}
+	if err := persistTurnAux(ctx, manager, current.Key, auxBuffer, compactions); err != nil {
+		return err
 	}
 	if err := manager.UpdateAgentState(ctx, current, in.Agent, contextLineCount(current.Exchanges), sess.SessionID()); err != nil {
 		return err

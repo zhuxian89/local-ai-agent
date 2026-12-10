@@ -337,23 +337,28 @@ func TestHandleUnknownPlanAndContextCompactionItems(t *testing.T) {
 	}, false) {
 		t.Fatal("unknown plan was not handled")
 	}
-	if !s.handleNonToolItem(&codextypes.UnknownItem{
+	item := &codextypes.UnknownItem{
 		Type: "contextCompaction",
 		Raw:  json.RawMessage(`{"id":"compact-1","summary":"Compacted old context"}`),
-	}, false) {
+	}
+	if !s.handleNonToolItem(item, true) || !s.handleNonToolItem(item, false) {
 		t.Fatal("unknown compaction was not handled")
 	}
 
-	if len(updates) != 2 {
-		t.Fatalf("updates = %d, want 2", len(updates))
+	if len(updates) != 3 {
+		t.Fatalf("updates = %d, want 3", len(updates))
 	}
 	plan, ok := updates[0].Data.(agenttypes.PlanUpdate)
 	if !ok || plan.Content != "- Final plan" {
 		t.Fatalf("plan update = %#v", updates[0].Data)
 	}
-	compact, ok := updates[1].Data.(agenttypes.CompactNotice)
+	start, ok := updates[1].Data.(agenttypes.CompactNotice)
+	if !ok || start.ID != "compact-1" || start.Status != "running" {
+		t.Fatalf("started compaction = %#v", updates[1].Data)
+	}
+	compact, ok := updates[2].Data.(agenttypes.CompactNotice)
 	if !ok || compact.ID != "compact-1" || compact.Status != "complete" {
-		t.Fatalf("compact notice = %#v", updates[1].Data)
+		t.Fatalf("compact notice = %#v", updates[2].Data)
 	}
 }
 

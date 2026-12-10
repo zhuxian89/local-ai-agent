@@ -487,11 +487,7 @@ func (s *session) handleNonToolItem(item codexsdk.ThreadItem, started bool) bool
 		s.emit(types.Event{Type: types.EventTypeTodoUpdate, SessionID: s.SessionID(), Data: types.TodoUpdate{Items: items}})
 		return true
 	case *codexsdk.CompactedItem:
-		status := "complete"
-		if started {
-			status = "running"
-		}
-		s.emit(types.Event{Type: types.EventTypeCompact, SessionID: s.SessionID(), Data: types.CompactNotice{ID: v.ID, Status: status, Summary: v.Summary}})
+		s.emitCompaction(*v, started)
 		return true
 	case *codextypes.UnknownItem:
 		switch v.GetType() {
@@ -502,8 +498,9 @@ func (s *session) handleNonToolItem(item codexsdk.ThreadItem, started bool) bool
 			}
 			return true
 		case "contextCompaction":
-			compact := parseUnknownContextCompaction(v.Raw)
-			s.emit(types.Event{Type: types.EventTypeCompact, SessionID: s.SessionID(), Data: compact})
+			var compact codexsdk.CompactedItem
+			_ = json.Unmarshal(v.Raw, &compact)
+			s.emitCompaction(compact, started)
 			return true
 		}
 		return false
@@ -512,7 +509,7 @@ func (s *session) handleNonToolItem(item codexsdk.ThreadItem, started bool) bool
 		case "plan":
 			return true
 		case "contextCompaction":
-			s.emit(types.Event{Type: types.EventTypeCompact, SessionID: s.SessionID(), Data: types.CompactNotice{Status: "complete"}})
+			s.emitCompaction(codexsdk.CompactedItem{}, started)
 			return true
 		}
 		return false
@@ -534,13 +531,12 @@ func parseUnknownPlan(raw json.RawMessage) (types.PlanUpdate, bool) {
 	return types.PlanUpdate{ID: payload.ID, Content: content}, true
 }
 
-func parseUnknownContextCompaction(raw json.RawMessage) types.CompactNotice {
-	var payload struct {
-		ID      string `json:"id"`
-		Summary string `json:"summary"`
+func (s *session) emitCompaction(item codexsdk.CompactedItem, started bool) {
+	status := "complete"
+	if started {
+		status = "running"
 	}
-	_ = json.Unmarshal(raw, &payload)
-	return types.CompactNotice{ID: payload.ID, Status: "complete", Summary: payload.Summary}
+	s.emit(types.Event{Type: types.EventTypeCompact, SessionID: s.SessionID(), Data: types.CompactNotice{ID: item.ID, Status: status, Summary: item.Summary}})
 }
 
 func (s *session) AnswerQuestion(ctx context.Context, answer types.AskUserAnswer) error {

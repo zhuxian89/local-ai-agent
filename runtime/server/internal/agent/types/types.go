@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -192,8 +193,10 @@ type ImportedExchange struct {
 // text and the normalized payload.
 type ImportedExchangeAux struct {
 	Line     int
+	Column   int // optional UTF-16 column inside Line for an inline checkpoint
 	ToolCall *ToolCall
 	Plan     *PlanUpdate
+	Compact  *CompactNotice
 }
 
 type ImportedExternalSession struct {
@@ -367,9 +370,53 @@ type PlanUpdate struct {
 }
 
 type CompactNotice struct {
-	ID      string `json:"id,omitempty"`
-	Status  string `json:"status,omitempty"`
-	Summary string `json:"summary,omitempty"`
+	ID           string            `json:"id,omitempty"`
+	Status       string            `json:"status,omitempty"`
+	Summary      string            `json:"summary,omitempty"`
+	Error        *string           `json:"error,omitempty"`
+	Blocks       []json.RawMessage `json:"blocks,omitzero"`
+	SummaryChunk json.RawMessage   `json:"summaryChunk,omitempty"`
+}
+
+// CompactNotices folds streamed updates into one history entry at the position
+// where each native compaction first appeared. ID-less notices stand alone.
+type CompactNotices map[string]*CompactNotice
+
+func (notices CompactNotices) Update(update CompactNotice) (*CompactNotice, bool) {
+	n := notices[update.ID]
+	first := n == nil
+	if first {
+		n = &CompactNotice{}
+		if update.ID != "" {
+			notices[update.ID] = n
+		}
+	}
+	n.Apply(update)
+	return n, first
+}
+
+func (n *CompactNotice) Apply(update CompactNotice) {
+	if n.ID == "" {
+		n.ID = update.ID
+		if len(update.SummaryChunk) != 0 {
+			n.Status = "in_progress" // ACP initializes a first-seen summary chunk in progress.
+		}
+	}
+	if update.Status != "" {
+		n.Status = update.Status
+	}
+	if update.Summary != "" {
+		n.Summary = update.Summary
+	}
+	if update.Error != nil {
+		n.Error = update.Error
+	}
+	if update.Blocks != nil {
+		n.Blocks = update.Blocks
+	}
+	if len(update.SummaryChunk) != 0 {
+		n.Blocks = append(n.Blocks, update.SummaryChunk)
+	}
 }
 
 // TurnDiffUpdate is the latest complete diff snapshot for a single agent turn.

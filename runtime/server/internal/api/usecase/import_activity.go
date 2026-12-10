@@ -19,9 +19,13 @@ func reconcileImportedActivity(ctx context.Context, manager *session.Manager, cu
 		return nil, err
 	}
 	callSeq := make(map[string]int)
+	compactSeq := make(map[string]int)
 	liveCodexCommandTurns := make(map[string]bool)
 	for seq, entries := range aux {
 		for _, entry := range entries {
+			if entry.Compact != nil && entry.Compact.ID != "" {
+				compactSeq[entry.Compact.ID] = seq
+			}
 			if entry.ToolCall != nil && entry.ToolCall.CallID != "" {
 				callSeq[entry.ToolCall.CallID] = seq
 				call := entry.ToolCall
@@ -55,6 +59,10 @@ func reconcileImportedActivity(ctx context.Context, manager *session.Manager, cu
 		imported[index] = incoming
 		seq := 0
 		for _, entry := range incoming.Aux {
+			if entry.Compact != nil && compactSeq[entry.Compact.ID] > 0 {
+				seq = compactSeq[entry.Compact.ID]
+				break
+			}
 			if entry.ToolCall != nil && callSeq[entry.ToolCall.CallID] > 0 {
 				seq = callSeq[entry.ToolCall.CallID]
 				break
@@ -88,6 +96,10 @@ func reconcileImportedActivity(ctx context.Context, manager *session.Manager, cu
 		lastMatched = index
 		metadata = append(metadata, session.Exchange{Seq: seq, Role: incoming.Role, Agent: agentName, Effort: incoming.Effort, ContextWindow: incoming.ContextWindow})
 		for _, entry := range incoming.Aux {
+			if entry.Compact != nil {
+				updates = append(updates, session.ExchangeAux{Seq: seq, Line: entry.Line, Column: entry.Column, Compact: entry.Compact})
+				continue
+			}
 			if entry.ToolCall == nil {
 				continue
 			}
@@ -98,7 +110,7 @@ func reconcileImportedActivity(ctx context.Context, manager *session.Manager, cu
 			updates = append(updates, session.ExchangeAux{Seq: toolSeq, Line: entry.Line, ToolCall: entry.ToolCall})
 		}
 	}
-	if err := manager.ReconcileImportedTools(ctx, current.Key, updates); err != nil {
+	if err := manager.ReconcileImportedAux(ctx, current.Key, updates); err != nil {
 		return nil, err
 	}
 	if err := manager.ReconcileReplyMetadata(ctx, current.Key, metadata); err != nil {

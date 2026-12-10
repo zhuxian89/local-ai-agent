@@ -439,6 +439,8 @@ func convertEvent(update SessionUpdate) types.Event {
 	}
 	raw := update.Raw
 	switch update.Type {
+	case UpdateTypeCompact:
+		ev.Data = update.Compact
 	case UpdateTypeMessageChunk:
 		if raw.AgentMessageChunk != nil && raw.AgentMessageChunk.Content.Text != nil {
 			ev.Data = types.MessageChunk{Content: raw.AgentMessageChunk.Content.Text.Text}

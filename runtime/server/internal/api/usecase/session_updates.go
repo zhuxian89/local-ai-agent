@@ -20,6 +20,34 @@ func currentAssistantLine(responseText string) int {
 	return strings.Count(responseText, "\n") + 1
 }
 
+// Keep the ordered patches until persistence so a later turn can finish a
+// compaction already present in history. Only its first update takes a row.
+type turnCompactions map[string][]agenttypes.CompactNotice
+
+func (c turnCompactions) record(notice agenttypes.CompactNotice) bool {
+	if notice.ID == "" {
+		return true
+	}
+	c[notice.ID] = append(c[notice.ID], notice)
+	return len(c[notice.ID]) == 1
+}
+
+func persistTurnAux(ctx context.Context, manager *session.Manager, key string, entries []session.ExchangeAux, compactions turnCompactions) error {
+	for _, aux := range dedupeExchangeAuxBuffer(entries) {
+		if aux.Compact != nil && aux.Compact.ID != "" {
+			if err := manager.StoreCompaction(key, aux, compactions[aux.Compact.ID]); err != nil {
+				return err
+			}
+			continue
+		}
+		aux = hydratePendingToolCallAux(ctx, manager, key, aux)
+		if err := manager.AddExchangeAux(ctx, key, aux); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func hydratePendingToolCallAux(ctx context.Context, manager *session.Manager, sessionKey string, aux session.ExchangeAux) session.ExchangeAux {
 	if manager == nil || aux.ToolCall == nil || strings.TrimSpace(aux.ToolCall.CallID) == "" {
 		return aux
@@ -45,7 +73,6 @@ func dedupeExchangeAuxBuffer(items []session.ExchangeAux) []session.ExchangeAux 
 	}
 	seenToolCallIDs := make(map[string]int, len(items))
 	seenPlanIDs := make(map[string]struct{}, len(items))
-	seenCompactIDs := make(map[string]struct{}, len(items))
 	seenTodo := false
 	seenTurnDiff := false
 	out := make([]session.ExchangeAux, 0, len(items))
@@ -79,15 +106,6 @@ func dedupeExchangeAuxBuffer(items []session.ExchangeAux) []session.ExchangeAux 
 					continue
 				}
 				seenPlanIDs[planID] = struct{}{}
-			}
-		}
-		if item.Compact != nil {
-			compactID := strings.TrimSpace(item.Compact.ID)
-			if compactID != "" {
-				if _, exists := seenCompactIDs[compactID]; exists {
-					continue
-				}
-				seenCompactIDs[compactID] = struct{}{}
 			}
 		}
 		if item.TurnDiff != nil {

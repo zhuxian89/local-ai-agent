@@ -34,12 +34,13 @@ type processTree interface {
 type Process struct {
 	agentName  string
 	cmd        *exec.Cmd
-	conn       *acp.ClientSideConnection
+	conn       *acp.Connection
 	client     *mindfsClient
 	waitCh     chan struct{}
 	waitErr    error
 	cleanupErr error
 	tree       processTree
+	agyBrain   string
 
 	mu            sync.RWMutex
 	sessions      map[string]*sessionState // sessionKey -> state
@@ -86,6 +87,7 @@ type sessionState struct {
 	contextWindow     types.ContextWindow
 	turnContextWindow types.ContextWindow
 	onUpdate          func(SessionUpdate)
+	agyTurn           *antigravityTurn
 	mu                sync.RWMutex
 }
 
@@ -119,6 +121,12 @@ func (s *sessionState) setOnUpdate(onUpdate func(SessionUpdate)) {
 func (s *sessionState) getOnUpdate() func(SessionUpdate) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if turn, handler := s.agyTurn, s.onUpdate; turn != nil && handler != nil {
+		return func(update SessionUpdate) {
+			turn.read(update.Type, handler)
+			handler(update)
+		}
+	}
 	return s.onUpdate
 }
 
@@ -208,6 +216,7 @@ type SessionUpdate struct {
 	SessionID     string
 	Raw           acp.SessionUpdate
 	ContextWindow types.ContextWindow
+	Compact       types.CompactNotice
 }
 
 // UpdateType defines the type of session update.
@@ -220,6 +229,7 @@ const (
 	UpdateTypeToolCall     UpdateType = "tool_call"
 	UpdateTypeToolUpdate   UpdateType = "tool_update"
 	UpdateTypePlan         UpdateType = "plan_update"
+	UpdateTypeCompact      UpdateType = "compact_notice"
 	UpdateTypeMessageDone  UpdateType = "message_done"
 )
 
@@ -542,22 +552,19 @@ func Start(ctx context.Context, agentName, command string, args []string, cwd st
 		close(waitCh)
 	}()
 
-	proc.conn = acp.NewClientSideConnection(proc.client, stdin, stdout)
+	proc.conn = acp.NewConnection(proc.client.handleMethod, stdin, stdout)
 
 	return proc, nil
 }
 
 // Initialize performs ACP handshake.
 func (p *Process) Initialize(ctx context.Context) error {
-	// Send initialize request
-	resp, err := p.conn.Initialize(ctx, acp.InitializeRequest{
-		ProtocolVersion: acp.ProtocolVersionNumber,
-		ClientCapabilities: acp.ClientCapabilities{
-			Terminal: false,
-		},
-		ClientInfo: &acp.Implementation{
-			Name:    "mindfs",
-			Version: "1.0.0",
+	resp, err := acp.SendRequest[acp.InitializeResponse](p.conn, ctx, acp.AgentMethodInitialize, map[string]any{
+		"protocolVersion": acp.ProtocolVersionNumber,
+		"clientInfo":      acp.Implementation{Name: "mindfs", Version: "1.0.0"},
+		"clientCapabilities": map[string]any{
+			"terminal": false,
+			"session":  map[string]any{"compaction": struct{}{}},
 		},
 	})
 
@@ -566,6 +573,9 @@ func (p *Process) Initialize(ctx context.Context) error {
 	}
 	if raw, err := json.Marshal(resp); err == nil {
 		log.Printf("[agent/acp] initialize.resp.raw agent=%s resp=%s", p.agentLabel(), string(raw))
+	}
+	if resp.AgentInfo != nil && resp.AgentInfo.Name == "Antigravity ACP Server" {
+		p.agyBrain = antigravityBrainDir(p.cmd)
 	}
 	p.capability = CapabilitySnapshot{
 		PromptSupportsAudio:   resp.AgentCapabilities.PromptCapabilities.Audio,
@@ -586,7 +596,7 @@ func (p *Process) NewSession(ctx context.Context, sessionKey, cwd string) error 
 	}
 	p.mu.Unlock()
 
-	resp, err := p.conn.NewSession(ctx, acp.NewSessionRequest{
+	resp, err := acp.SendRequest[acp.NewSessionResponse](p.conn, ctx, acp.AgentMethodSessionNew, acp.NewSessionRequest{
 		Cwd:        cwd,
 		McpServers: []acp.McpServer{},
 	})
@@ -628,7 +638,7 @@ func (p *Process) ResumeSession(ctx context.Context, sessionKey, sessionID, cwd 
 	}
 	p.mu.Unlock()
 
-	resp, err := p.conn.ResumeSession(ctx, acp.ResumeSessionRequest{
+	resp, err := acp.SendRequest[acp.ResumeSessionResponse](p.conn, ctx, acp.AgentMethodSessionResume, acp.ResumeSessionRequest{
 		Cwd:        cwd,
 		McpServers: []acp.McpServer{},
 		SessionId:  acp.SessionId(strings.TrimSpace(sessionID)),
@@ -696,13 +706,25 @@ func (p *Process) SendMessage(ctx context.Context, sessionKey, content string) e
 		promptCancel()
 	}()
 
-	_, err := p.conn.Prompt(promptCtx, acp.PromptRequest{
+	checkpoints := sess.beginAntigravityTurn(p.antigravityTranscript(string(sess.ID)))
+	_, err := acp.SendRequest[acp.PromptResponse](p.conn, promptCtx, acp.AgentMethodSessionPrompt, acp.PromptRequest{
 		SessionId: sess.ID,
 		Prompt: []acp.ContentBlock{
 			acp.TextBlock(content),
 		},
 	})
+	if checkpoints != nil {
+		sess.mu.Lock()
+		sess.agyTurn = nil
+		handler := sess.onUpdate
+		sess.mu.Unlock()
+		checkpoints.read(UpdateTypeMessageDone, handler)
+	}
 	if err != nil {
+		if promptCtx.Err() != nil {
+			// Cancelling the RPC wait also needs to stop the agent's session turn.
+			_ = p.cancelSession(sess.ID)
+		}
 		return p.wrapPromptError(sessionKey, string(sess.ID), err)
 	}
 	// ACP PromptResponse.Usage reports cumulative token consumption across model
@@ -727,8 +749,12 @@ func (p *Process) CancelCurrentTurn(sessionKey string) error {
 	if sess == nil {
 		return nil
 	}
-	return p.conn.Cancel(context.Background(), acp.CancelNotification{
-		SessionId: sess.ID,
+	return p.cancelSession(sess.ID)
+}
+
+func (p *Process) cancelSession(id acp.SessionId) error {
+	return p.conn.SendNotification(context.Background(), acp.AgentMethodSessionCancel, acp.CancelNotification{
+		SessionId: id,
 	})
 }
 
@@ -756,7 +782,7 @@ func (p *Process) CloseSession(ctx context.Context, sessionKey string) error {
 	if sess == nil {
 		return nil
 	}
-	if _, err := p.conn.CloseSession(ctx, acp.CloseSessionRequest{SessionId: sess.ID}); err != nil {
+	if _, err := acp.SendRequest[acp.CloseSessionResponse](p.conn, ctx, acp.AgentMethodSessionClose, acp.CloseSessionRequest{SessionId: sess.ID}); err != nil {
 		return err
 	}
 	p.ForgetSession(sessionKey)
@@ -851,7 +877,7 @@ func (p *Process) SetModel(ctx context.Context, sessionKey, model string) error 
 		if sess.getModels() == nil {
 			return nil
 		}
-		_, err := p.conn.UnstableSetSessionModel(ctx, acp.UnstableSetSessionModelRequest{
+		_, err := acp.SendRequest[acp.UnstableSetSessionModelResponse](p.conn, ctx, acp.AgentMethodSessionSetModel, acp.UnstableSetSessionModelRequest{
 			SessionId: sess.ID,
 			ModelId:   acp.UnstableModelId(strings.TrimSpace(model)),
 		})
@@ -866,7 +892,7 @@ func (p *Process) SetModel(ctx context.Context, sessionKey, model string) error 
 		}
 		return err
 	}
-	resp, err := p.conn.SetSessionConfigOption(ctx, acp.SetSessionConfigOptionRequest{
+	resp, err := acp.SendRequest[acp.SetSessionConfigOptionResponse](p.conn, ctx, acp.AgentMethodSessionSetConfigOption, acp.SetSessionConfigOptionRequest{
 		ValueId: &acp.SetSessionConfigOptionValueId{
 			ConfigId:  option.Id,
 			SessionId: sess.ID,
@@ -889,7 +915,7 @@ func (p *Process) SetMode(ctx context.Context, sessionKey, mode string) error {
 		return nil
 	}
 	if option, ok := findSelectConfigOption(sess.getConfigOptions(), acp.SessionConfigOptionCategoryMode); ok {
-		resp, err := p.conn.SetSessionConfigOption(ctx, acp.SetSessionConfigOptionRequest{
+		resp, err := acp.SendRequest[acp.SetSessionConfigOptionResponse](p.conn, ctx, acp.AgentMethodSessionSetConfigOption, acp.SetSessionConfigOptionRequest{
 			ValueId: &acp.SetSessionConfigOptionValueId{
 				ConfigId:  option.Id,
 				SessionId: sess.ID,
@@ -905,7 +931,7 @@ func (p *Process) SetMode(ctx context.Context, sessionKey, mode string) error {
 		p.mu.Unlock()
 		return nil
 	}
-	_, err := p.conn.SetSessionMode(ctx, acp.SetSessionModeRequest{
+	_, err := acp.SendRequest[acp.SetSessionModeResponse](p.conn, ctx, acp.AgentMethodSessionSetMode, acp.SetSessionModeRequest{
 		SessionId: sess.ID,
 		ModeId:    acp.SessionModeId(strings.TrimSpace(mode)),
 	})
@@ -930,7 +956,7 @@ func (p *Process) SetThoughtLevel(ctx context.Context, sessionKey, effort string
 	if !ok {
 		return nil
 	}
-	resp, err := p.conn.SetSessionConfigOption(ctx, acp.SetSessionConfigOptionRequest{
+	resp, err := acp.SendRequest[acp.SetSessionConfigOptionResponse](p.conn, ctx, acp.AgentMethodSessionSetConfigOption, acp.SetSessionConfigOptionRequest{
 		ValueId: &acp.SetSessionConfigOptionValueId{
 			ConfigId:  option.Id,
 			SessionId: sess.ID,

@@ -10,10 +10,33 @@ import (
 	agenttypes "mindfs/server/internal/agent/types"
 )
 
-// ReconcileImportedTools updates only derived auxiliary history. Native files,
-// exchange text and sequence numbers are never rewritten. The whole batch uses
-// one read and an atomic write under the session lock, not per-tool detail IO.
-func (m *Manager) ReconcileImportedTools(_ context.Context, key string, incoming []ExchangeAux) error {
+// StoreCompaction applies one turn's native patches at the first position of
+// this ID, including when its first notification was in an earlier turn.
+func (m *Manager) StoreCompaction(key string, anchor ExchangeAux, patches []agenttypes.CompactNotice) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	entries, err := m.loadExchangeAuxEntries(key, 0)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Compact != nil && entry.Compact.ID == anchor.Compact.ID {
+			for _, patch := range patches {
+				entry.Compact.Apply(patch)
+			}
+			return m.writeExchangeAuxEntries(key, entries)
+		}
+	}
+	anchor.Compact = &agenttypes.CompactNotice{}
+	for _, patch := range patches {
+		anchor.Compact.Apply(patch)
+	}
+	return m.appendExchangeAux(key, anchor)
+}
+
+// ReconcileImportedAux merges native tool calls and compaction records with
+// their first stored position in a single atomic update.
+func (m *Manager) ReconcileImportedAux(_ context.Context, key string, incoming []ExchangeAux) error {
 	if len(incoming) == 0 {
 		return nil
 	}
@@ -55,6 +78,22 @@ func (m *Manager) ReconcileImportedTools(_ context.Context, key string, incoming
 		return -1
 	}
 	for i, entry := range incoming {
+		if entry.Compact != nil && entry.Seq > 0 {
+			found := false
+			for index, old := range entries {
+				if old.Compact != nil && old.Compact.ID == entry.Compact.ID {
+					merged := *old.Compact
+					merged.Apply(*entry.Compact)
+					entries[index].Compact = &merged
+					found = true
+					break
+				}
+			}
+			if !found {
+				entries = append(entries, entry)
+			}
+			continue
+		}
 		if entry.Seq <= 0 || entry.ToolCall == nil || strings.TrimSpace(entry.ToolCall.CallID) == "" {
 			continue
 		}
@@ -98,6 +137,10 @@ func (m *Manager) ReconcileImportedTools(_ context.Context, key string, incoming
 	if reflect.DeepEqual(original, entries) {
 		return nil
 	}
+	return m.writeExchangeAuxEntries(key, entries)
+}
+
+func (m *Manager) writeExchangeAuxEntries(key string, entries []ExchangeAux) error {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	for _, entry := range entries {

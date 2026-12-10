@@ -521,10 +521,7 @@ function SessionViewerInner({
     if (item.type === "compact") {
       return (
         <div key={timelineItemKey} style={{ marginTop: spacing }}>
-          <CompactNoticeCard
-            status={item.compactNotice?.status}
-            summary={item.compactNotice?.summary}
-          />
+          <CompactNoticeCard notice={item.compactNotice} rootId={rootId} />
         </div>
       );
     }

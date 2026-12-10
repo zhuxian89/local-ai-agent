@@ -25,6 +25,7 @@ export type RelatedWorktree = {
 export type ExchangeAux = {
   seq: number;
   line: number;
+  column?: number;
   toolcall?: ToolCall | null;
   thought?: string | null;
   thought_id?: string;
@@ -167,7 +168,16 @@ export type CompactNotice = {
   id?: string;
   status?: string;
   summary?: string;
+  error?: string;
+  blocks?: CompactSummaryBlock[];
+  summaryChunk?: CompactSummaryBlock;
 };
+
+export type CompactSummaryBlock =
+  | { type: "text"; text: string }
+  | { type: "image" | "audio"; mimeType: string; data: string }
+  | { type: "resource_link"; uri: string; name: string; title?: string }
+  | { type: "resource"; resource: { uri: string; text?: string; mimeType?: string; blob?: string } };
 
 export type StreamEvent = { event_cursor?: string } & (
   | { type: "message_chunk"; data: { content: string } }

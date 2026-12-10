@@ -205,6 +205,9 @@ type session struct {
 	sawMessageText  bool
 	pendingText     strings.Builder
 	pendingThinking strings.Builder
+	activeCompactID string
+	// Claude sends a successful status before the boundary that carries its metrics.
+	completedCompactID string
 
 	pendingToolMu    sync.Mutex
 	pendingToolCalls map[string]types.ToolCall

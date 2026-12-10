@@ -196,29 +196,31 @@ function buildAssistantTimeline(
     return out;
   }
 
-  const lines = content === "" ? [] : content.split("\n");
-  const totalLines = lines.length;
+  const lineStarts: number[] = content ? [0] : [];
+  for (let i = content.indexOf("\n"); i >= 0; i = content.indexOf("\n", i + 1)) {
+    lineStarts.push(i + 1);
+  }
   const out: TimelineItem[] = [];
-  const normalizedAux = inlineAux.map((aux, auxIndex) => ({
-    ...aux,
-    auxIndex,
-    line: Math.max(0, Math.min(totalLines, Number(aux.line || 0))),
-  }));
-  normalizedAux.sort((left, right) => {
-    if (left.line !== right.line) {
-      return left.line - right.line;
+  const normalizedAux = inlineAux.map((aux, auxIndex) => {
+    const line = Math.max(0, Math.min(lineStarts.length, Number(aux.line || 0)));
+    const nextLine = lineStarts[line] ?? content.length;
+    const endOfLine = line > 0 && line < lineStarts.length ? nextLine - 1 : nextLine;
+    if (line > 0 && aux.column && aux.column > 0) {
+      const offset = Math.min(lineStarts[line - 1] + aux.column, endOfLine);
+      return { ...aux, line, auxIndex, offset, resume: offset };
     }
-    return left.auxIndex - right.auxIndex;
+    return { ...aux, line, auxIndex, offset: endOfLine, resume: nextLine };
   });
+  normalizedAux.sort((a, b) => a.offset - b.offset || a.resume - b.resume || a.auxIndex - b.auxIndex);
 
-  let emittedLines = 0;
+  let emitted = 0;
   let segmentIndex = 0;
   for (const aux of normalizedAux) {
-    if (aux.line > emittedLines) {
+    if (aux.offset > emitted) {
       const segment = assistantSegmentItem(
         index,
         ex,
-        lines.slice(emittedLines, aux.line).join("\n"),
+        content.slice(emitted, aux.offset),
         segmentIndex,
         false,
       );
@@ -226,8 +228,8 @@ function buildAssistantTimeline(
         out.push(segment);
         segmentIndex += 1;
       }
-      emittedLines = aux.line;
     }
+    emitted = Math.max(emitted, aux.resume);
     if (aux.thought) {
       out.push({
         id:
@@ -308,11 +310,11 @@ function buildAssistantTimeline(
     }
   }
 
-  if (emittedLines < totalLines) {
+  if (emitted < content.length) {
     const segment = assistantSegmentItem(
       index,
       ex,
-      lines.slice(emittedLines).join("\n"),
+      content.slice(emitted),
       segmentIndex,
       true,
     );
@@ -320,7 +322,7 @@ function buildAssistantTimeline(
       out.push(segment);
       segmentIndex += 1;
     }
-  } else {
+  } else if (normalizedAux[normalizedAux.length - 1].line === lineStarts.length) {
     for (let i = out.length - 1; i >= 0; i -= 1) {
       const item = out[i];
       if (item.type === "assistant_text") {

@@ -30,7 +30,7 @@ func TestACPContextWindowUsesLatestUsageUpdateNotCumulativePromptUsage(t *testin
 	proc.sessions["k1"] = st
 	proc.sessionsByID["acp-s1"] = st
 	proc.client = &mindfsClient{proc: proc}
-	proc.conn = acpsdk.NewClientSideConnection(proc.client, clientW, clientR)
+	proc.conn = acpsdk.NewConnection(proc.client.handleMethod, clientW, clientR)
 
 	sess := &session{proc: proc, sessionKey: "k1"}
 	var doneWindows []types.ContextWindow
@@ -138,7 +138,7 @@ func TestACPContextWindowDoesNotLeakAcrossTurns(t *testing.T) {
 	proc.sessions["k1"] = st
 	proc.sessionsByID["acp-s1"] = st
 	proc.client = &mindfsClient{proc: proc}
-	proc.conn = acpsdk.NewClientSideConnection(proc.client, clientW, clientR)
+	proc.conn = acpsdk.NewConnection(proc.client.handleMethod, clientW, clientR)
 
 	sess := &session{proc: proc, sessionKey: "k1"}
 	var doneWindows []types.ContextWindow
@@ -271,7 +271,7 @@ func TestACPContextWindowPreservedOnPromptErrorAndCancel(t *testing.T) {
 	proc.sessions["k1"] = st
 	proc.sessionsByID["acp-s1"] = st
 	proc.client = &mindfsClient{proc: proc}
-	proc.conn = acpsdk.NewClientSideConnection(proc.client, clientW, clientR)
+	proc.conn = acpsdk.NewConnection(proc.client.handleMethod, clientW, clientR)
 
 	sess := &session{proc: proc, sessionKey: "k1"}
 	var doneWindows []types.ContextWindow
@@ -283,6 +283,7 @@ func TestACPContextWindowPreservedOnPromptErrorAndCancel(t *testing.T) {
 
 	cancelReached := make(chan struct{})
 	cancelRelease := make(chan struct{})
+	cancelSessions := make(chan string, 1)
 	promptReqs := make(chan map[string]any, 8)
 	readErrCh := make(chan error, 1)
 	go func() {
@@ -304,6 +305,10 @@ func TestACPContextWindowPreservedOnPromptErrorAndCancel(t *testing.T) {
 			}
 			if msg["method"] == "session/prompt" {
 				promptReqs <- msg
+			} else if msg["method"] == "session/cancel" {
+				params, _ := msg["params"].(map[string]any)
+				id, _ := params["sessionId"].(string)
+				cancelSessions <- id
 			}
 		}
 	}()
@@ -465,6 +470,14 @@ func TestACPContextWindowPreservedOnPromptErrorAndCancel(t *testing.T) {
 		t.Fatal("turn 3 expected cancel error, got nil")
 	}
 	close(cancelRelease)
+	select {
+	case id := <-cancelSessions:
+		if id != string(st.ID) {
+			t.Fatalf("session/cancel targeted %q, want %q", id, st.ID)
+		}
+	case <-ctx.Done():
+		t.Fatal("cancelled prompt did not send session/cancel to the agent")
+	}
 	if got, err := sess.ContextWindow(ctx); err != nil || got != want1 {
 		t.Fatalf("after turn 3 cancel ContextWindow = (%#v, %v), want (%#v, nil)", got, err, want1)
 	}

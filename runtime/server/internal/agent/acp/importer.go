@@ -30,8 +30,9 @@ type Importer struct {
 }
 
 type importCollector struct {
-	mu        sync.Mutex
-	exchanges []agenttypes.ImportedExchange
+	mu          sync.Mutex
+	exchanges   []agenttypes.ImportedExchange
+	compactions agenttypes.CompactNotices
 }
 
 func NewImporter(opts ImporterOptions) *Importer {
@@ -73,7 +74,7 @@ func (i *Importer) ScanExternalSessions(ctx context.Context, in agenttypes.ListE
 
 	var cursor *string
 	for {
-		resp, err := proc.conn.ListSessions(ctx, acpsdk.ListSessionsRequest{
+		resp, err := acpsdk.SendRequest[acpsdk.ListSessionsResponse](proc.conn, ctx, acpsdk.AgentMethodSessionList, acpsdk.ListSessionsRequest{
 			Cursor: cursor,
 			Cwd:    &cwd,
 		})
@@ -149,13 +150,13 @@ func (i *Importer) ImportExternalSession(ctx context.Context, in agenttypes.Impo
 	}
 	defer proc.Close()
 
-	collector := &importCollector{}
+	collector := &importCollector{compactions: make(agenttypes.CompactNotices)}
 	if err := proc.attachImportCollector(sessionID, collector); err != nil {
 		return agenttypes.ImportedExternalSession{}, err
 	}
 	defer proc.detachImportCollector(sessionID)
 
-	_, err = proc.conn.LoadSession(ctx, acpsdk.LoadSessionRequest{
+	_, err = acpsdk.SendRequest[acpsdk.LoadSessionResponse](proc.conn, ctx, acpsdk.AgentMethodSessionLoad, acpsdk.LoadSessionRequest{
 		Cwd:        cwd,
 		McpServers: []acpsdk.McpServer{},
 		SessionId:  acpsdk.SessionId(sessionID),
@@ -167,7 +168,7 @@ func (i *Importer) ImportExternalSession(ctx context.Context, in agenttypes.Impo
 		Agent:          i.agentName,
 		AgentSessionID: sessionID,
 		Cwd:            cwd,
-		Exchanges:      collector.snapshot(),
+		Exchanges:      restoreAntigravityCheckpoints(proc.antigravityTranscript(sessionID), sessionID, collector.snapshot()),
 	}, nil
 }
 
@@ -223,14 +224,22 @@ func (c *importCollector) handle(update SessionUpdate) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch {
+	case update.Type == UpdateTypeCompact:
+		notice, first := c.compactions.Update(update.Compact)
+		if first {
+			c.exchanges = append(c.exchanges, agenttypes.ImportedExchange{
+				Role: "agent", Timestamp: time.Now().UTC(),
+				Aux: []agenttypes.ImportedExchangeAux{{Compact: notice}},
+			})
+		}
 	case update.Raw.UserMessageChunk != nil && update.Raw.UserMessageChunk.Content.Text != nil:
-		c.append("user", update.Raw.UserMessageChunk.Content.Text.Text)
+		c.append("user", update.Raw.UserMessageChunk.Content.Text.Text, time.Now().UTC())
 	case update.Raw.AgentMessageChunk != nil && update.Raw.AgentMessageChunk.Content.Text != nil:
-		c.append("agent", update.Raw.AgentMessageChunk.Content.Text.Text)
+		c.append("agent", update.Raw.AgentMessageChunk.Content.Text.Text, time.Now().UTC())
 	}
 }
 
-func (c *importCollector) append(role, content string) {
+func (c *importCollector) append(role, content string, at time.Time) {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return
@@ -238,13 +247,13 @@ func (c *importCollector) append(role, content string) {
 	if role == "agent" && len(c.exchanges) > 0 && c.exchanges[len(c.exchanges)-1].Role == role {
 		last := &c.exchanges[len(c.exchanges)-1]
 		last.Content = strings.TrimSpace(last.Content + content)
-		last.Timestamp = time.Now().UTC()
+		last.Timestamp = at
 		return
 	}
 	c.exchanges = append(c.exchanges, agenttypes.ImportedExchange{
 		Role:      role,
 		Content:   content,
-		Timestamp: time.Now().UTC(),
+		Timestamp: at,
 	})
 }
 

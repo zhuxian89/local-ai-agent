@@ -64,6 +64,9 @@ func (s *session) consumeMessages() {
 		case claudeagent.CompactBoundaryMessage:
 			s.flushAllDeltas()
 			s.handleCompactBoundaryMessage(m)
+		case claudeagent.StatusMessage:
+			s.handleCompactStatus(m)
+			s.logRawMessage(raw)
 		case claudeagent.AuthStatusMessage:
 			s.flushAllDeltas()
 			s.handleAuthStatusMessage(m)
@@ -103,6 +106,7 @@ func (s *session) consumeMessages() {
 			})
 			s.sawDelta = false
 			s.sawMessageText = false
+			s.activeCompactID, s.completedCompactID = "", ""
 			s.completeTurn(resultErr(m))
 		default:
 			s.logRawMessage(raw)
@@ -277,13 +281,38 @@ func (s *session) handleStreamEvent(msg claudeagent.StreamEvent) {
 	s.handlePartialAssistantMessage(raw, subagentMeta{})
 }
 
+func (s *session) handleCompactStatus(msg claudeagent.StatusMessage) {
+	notice := types.CompactNotice{ID: firstNonEmpty(s.activeCompactID, msg.UUID)}
+	switch {
+	case msg.CompactResult != "":
+		notice.Status = string(msg.CompactResult)
+		s.activeCompactID, s.completedCompactID = "", ""
+		if msg.CompactResult == claudeagent.CompactResultSuccess {
+			notice.Status = "completed"
+			s.completedCompactID = notice.ID
+		}
+		if msg.CompactError != "" {
+			notice.Error = &msg.CompactError
+		}
+	case msg.Status != nil && *msg.Status == claudeagent.SDKStatusCompacting:
+		notice.Status = "in_progress"
+		s.activeCompactID, s.completedCompactID = notice.ID, ""
+	default:
+		return
+	}
+	s.flushAllDeltas()
+	s.emit(types.Event{Type: types.EventTypeCompact, SessionID: s.SessionID(), Data: notice})
+}
+
 func (s *session) handleCompactBoundaryMessage(msg claudeagent.CompactBoundaryMessage) {
+	id := firstNonEmpty(s.activeCompactID, s.completedCompactID, msg.UUID)
+	s.activeCompactID, s.completedCompactID = "", ""
 	s.emit(types.Event{
 		Type:      types.EventTypeCompact,
 		SessionID: s.SessionID(),
 		Data: types.CompactNotice{
-			ID:      firstNonEmpty(msg.UUID, msg.SessionID),
-			Status:  strings.TrimSpace(msg.CompactMetadata.Trigger),
+			ID:      id,
+			Status:  "completed",
 			Summary: compactBoundarySummary(msg),
 		},
 	})
@@ -661,12 +690,22 @@ func claudeTaskRunStatus(status string) string {
 }
 
 func compactBoundarySummary(msg claudeagent.CompactBoundaryMessage) string {
-	parts := make([]string, 0, 2)
-	if trigger := strings.TrimSpace(msg.CompactMetadata.Trigger); trigger != "" {
+	meta := msg.CompactMetadata
+	var parts []string
+	if trigger := strings.TrimSpace(meta.Trigger); trigger != "" {
 		parts = append(parts, "trigger: "+trigger)
 	}
-	if msg.CompactMetadata.PreTokens > 0 {
-		parts = append(parts, fmt.Sprintf("tokens before compact: %d", msg.CompactMetadata.PreTokens))
+	if meta.PreTokens > 0 {
+		parts = append(parts, fmt.Sprintf("tokens before compact: %d", meta.PreTokens))
+	}
+	if meta.PostTokens != nil {
+		parts = append(parts, fmt.Sprintf("tokens after compact: %d", *meta.PostTokens))
+	}
+	if meta.CumulativeDroppedTokens != nil {
+		parts = append(parts, fmt.Sprintf("cumulative dropped tokens: %d", *meta.CumulativeDroppedTokens))
+	}
+	if meta.DurationMs != nil {
+		parts = append(parts, fmt.Sprintf("duration: %d ms", *meta.DurationMs))
 	}
 	return strings.Join(parts, "\n")
 }

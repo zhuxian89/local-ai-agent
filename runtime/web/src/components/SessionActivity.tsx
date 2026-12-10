@@ -52,7 +52,7 @@ export function SessionActivity({ timeline, lastEventAt, connected, recoveryText
   }) : null, [tool, rootId, sessionKey, rootPath, locale]);
   const last = currentTurn[currentTurn.length - 1];
   const sending = user?.type === "user_text" && user.pendingAck;
-  const compacting = last?.type === "compact" && last.compactNotice.status === "running";
+  const compacting = last?.type === "compact" && (last.compactNotice.status === "running" || last.compactNotice.status === "in_progress");
   // Silence changes the last-update clock, not the last known activity.
   // Commands and compaction can legitimately run without emitting progress.
   const working = compacting ? { emoji: "✍️", key: "session.activityCompacting" } as const

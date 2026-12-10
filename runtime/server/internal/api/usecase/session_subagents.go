@@ -473,6 +473,7 @@ func attachBackgroundSessionUpdates(ctx context.Context, in subagentSessionInput
 	var responseText string
 	plannedAssistantSeq := len(child.Exchanges) + 1
 	auxBuffer := make([]session.ExchangeAux, 0, 8)
+	compactions := make(turnCompactions)
 	var thoughtBuffer strings.Builder
 	lastResponseUpdateType := ""
 	var updateMu sync.Mutex
@@ -507,12 +508,9 @@ func attachBackgroundSessionUpdates(ctx context.Context, in subagentSessionInput
 			log.Printf("[subagent] persist.agent.error root=%s session=%s err=%v", in.RootID, child.Key, err)
 			return
 		}
-		for _, aux := range dedupeExchangeAuxBuffer(auxBuffer) {
-			aux = hydratePendingToolCallAux(ctx, in.Manager, child.Key, aux)
-			if err := in.Manager.AddExchangeAux(ctx, child.Key, aux); err != nil {
-				log.Printf("[subagent] persist.aux.error root=%s session=%s err=%v", in.RootID, child.Key, err)
-				return
-			}
+		if err := persistTurnAux(ctx, in.Manager, child.Key, auxBuffer, compactions); err != nil {
+			log.Printf("[subagent] persist.aux.error root=%s session=%s err=%v", in.RootID, child.Key, err)
+			return
 		}
 		if err := in.Manager.UpdateAgentState(ctx, child, in.Agent, contextLineCount(child.Exchanges), runtime.SessionID()); err != nil {
 			log.Printf("[subagent] persist.agent_state.error root=%s session=%s err=%v", in.RootID, child.Key, err)
@@ -527,7 +525,16 @@ func attachBackgroundSessionUpdates(ctx context.Context, in subagentSessionInput
 		if doneSent {
 			return
 		}
+		firstCompact := false
 		switch update.Type {
+		case agenttypes.EventTypeCompact:
+			if notice, ok := update.Data.(agenttypes.CompactNotice); ok {
+				firstCompact = compactions.record(notice)
+				if firstCompact {
+					flushThought()
+					auxBuffer = append(auxBuffer, session.ExchangeAux{Seq: plannedAssistantSeq, Line: currentAssistantLine(responseText), Compact: &notice})
+				}
+			}
 		case agenttypes.EventTypeThoughtChunk:
 			if chunk, ok := update.Data.(agenttypes.ThoughtChunk); ok && chunk.Content != "" {
 				if currentThoughtID == "" {
@@ -537,7 +544,7 @@ func attachBackgroundSessionUpdates(ctx context.Context, in subagentSessionInput
 				update.Data = chunk
 				thoughtBuffer.WriteString(chunk.Content)
 			}
-		case agenttypes.EventTypeToolCall, agenttypes.EventTypeToolUpdate, agenttypes.EventTypeTodoUpdate, agenttypes.EventTypePlanUpdate, agenttypes.EventTypeCompact, agenttypes.EventTypeMessageChunk, agenttypes.EventTypeMessageDone:
+		case agenttypes.EventTypeToolCall, agenttypes.EventTypeToolUpdate, agenttypes.EventTypeTodoUpdate, agenttypes.EventTypePlanUpdate, agenttypes.EventTypeMessageChunk, agenttypes.EventTypeMessageDone:
 			flushThought()
 		}
 		clientUpdate := compactAgentUpdate(update)
@@ -574,16 +581,7 @@ func attachBackgroundSessionUpdates(ctx context.Context, in subagentSessionInput
 				})
 			}
 		}
-		if update.Type == agenttypes.EventTypeCompact {
-			if compact, ok := update.Data.(agenttypes.CompactNotice); ok {
-				compactCopy := compact
-				auxBuffer = append(auxBuffer, session.ExchangeAux{
-					Seq:     plannedAssistantSeq,
-					Line:    currentAssistantLine(responseText),
-					Compact: &compactCopy,
-				})
-			}
-		}
+
 		if update.Type == agenttypes.EventTypeMessageChunk {
 			if chunk, ok := update.Data.(agenttypes.MessageChunk); ok {
 				responseText = appendResponseChunk(responseText, lastResponseUpdateType, chunk.Content)
@@ -593,8 +591,7 @@ func attachBackgroundSessionUpdates(ctx context.Context, in subagentSessionInput
 			update.Type == agenttypes.EventTypeToolCall ||
 			update.Type == agenttypes.EventTypeToolUpdate ||
 			update.Type == agenttypes.EventTypeTodoUpdate ||
-			update.Type == agenttypes.EventTypePlanUpdate ||
-			update.Type == agenttypes.EventTypeCompact {
+			update.Type == agenttypes.EventTypePlanUpdate || firstCompact {
 			lastResponseUpdateType = string(update.Type)
 		}
 		if update.Type != agenttypes.EventTypeMessageDone {

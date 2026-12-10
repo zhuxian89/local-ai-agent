@@ -1,14 +1,14 @@
 import type { ExchangeAux, Session } from "./session";
 import { mergeActivityFacts, mergeToolStatus } from "./activityFacts";
 
-// This is a per-session projection marker, not an IndexedDB schema version.
-export const ACTIVITY_HISTORY_VERSION = 1;
+// AGY history cached before version 2 has never imported native checkpoints.
 export function hasCurrentActivityHistory(session: Session | null | undefined): boolean {
-  return session?.activity_history_version === ACTIVITY_HISTORY_VERSION;
+  return session?.activity_history_version === (session?.agent === "antigravity" ? 2 : 1);
 }
 
 function auxKey(item: ExchangeAux): string {
   if (item.toolcall?.callId) return `tool:${item.toolcall.callId}`;
+  if (item.compact?.id) return `compact:${item.compact.id}`;
   // Items without native identity only coalesce when exactly equal. They must
   // not acquire a remote detail identity based on their position or title.
   return JSON.stringify(item);
