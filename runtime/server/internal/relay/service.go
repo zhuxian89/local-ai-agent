@@ -3,6 +3,7 @@ package relay
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -32,7 +33,15 @@ const (
 const relayDeviceIDHeader = "X-MindFS-Device-ID"
 const relayNodeNameHeader = "X-MindFS-Relay-Node-Name"
 
+// A gateway keeps its instance ID across transport reconnects.
+func (m *Manager) EnableGatewayRestart(restart func()) {
+	m.service.gatewayInstance = rand.Text()
+	m.service.restartGateway = restart
+}
+
 type Service struct {
+	gatewayInstance string
+	restartGateway  func()
 	localAddr       string
 	localURL        string
 	store           *CredentialsStore
@@ -338,6 +347,9 @@ func (s *Service) FetchTokenStationUserInfo(ctx context.Context, baseURL string,
 func (s *Service) runSession(ctx context.Context, creds RelayCredentials) error {
 	headers := http.Header{}
 	headers.Set("Authorization", "Bearer "+creds.DeviceToken)
+	if s.gatewayInstance != "" {
+		headers.Set("X-Local-AI-Gateway-Instance", s.gatewayInstance)
+	}
 	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, creds.Endpoint, headers)
 	if err != nil {
 		if resp != nil {
@@ -348,6 +360,16 @@ func (s *Service) runSession(ctx context.Context, creds RelayCredentials) error 
 	defer conn.Close()
 	s.storeRelayNodeName(creds, resp)
 
+	if s.restartGateway != nil {
+		// Only the authenticated outer Relay socket carries gateway control frames.
+		normalClose := conn.CloseHandler()
+		conn.SetCloseHandler(func(code int, text string) error {
+			if code == 4101 && text == "restart-gateway:"+s.gatewayInstance {
+				s.restartGateway()
+			}
+			return normalClose(code, text)
+		})
+	}
 	wsConn := NewWebSocketNetConn(conn)
 	yamuxConfig := yamux.DefaultConfig()
 	yamuxConfig.MaxStreamWindowSize = 4 << 20

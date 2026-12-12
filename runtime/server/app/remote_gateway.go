@@ -33,8 +33,8 @@ func StartRemoteGateway(ctx context.Context, dir, addr, version, token string, d
 	if err != nil || host != "127.0.0.1" || len(token) < 32 {
 		return fmt.Errorf("remote gateway requires loopback binding and a private token")
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -66,6 +66,12 @@ func StartRemoteGateway(ctx context.Context, dir, addr, version, token string, d
 		control.enabled = saved.Enabled && !disabled
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	// Installed jobs restart on nonzero exit. Only advertise this command when
+	// the service manager can bring the gateway back after releasing its lease.
+	restart := errors.New("gateway restart requested by Relay")
+	if os.Getenv("LOCAL_AI_AGENT_GATEWAY_SUPERVISED") == "1" {
+		manager.EnableGatewayRestart(func() { cancel(restart) })
 	}
 	if err := manager.Start(ctx); err != nil {
 		return err
@@ -111,7 +117,7 @@ func StartRemoteGateway(ctx context.Context, dir, addr, version, token string, d
 			if f, ok := w.(http.Flusher); ok {
 				f.Flush()
 			}
-			cancel()
+			cancel(nil)
 		case r.Method == "GET" && r.URL.Path == "/control/relay-status":
 			_ = json.NewEncoder(w).Encode(manager.Status())
 		case strings.HasPrefix(r.URL.Path, "/control/remote"):
@@ -132,7 +138,11 @@ func StartRemoteGateway(ctx context.Context, dir, addr, version, token string, d
 		return err
 	}
 	go func() { <-ctx.Done(); server.Close() }()
-	return server.Serve(listener)
+	err = server.Serve(listener)
+	if errors.Is(err, http.ErrServerClosed) && context.Cause(ctx) == restart {
+		return restart
+	}
+	return err
 }
 
 type standaloneService struct {

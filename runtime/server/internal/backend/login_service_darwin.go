@@ -50,6 +50,9 @@ func (s loginService) write(dir, executable string, args []string) error {
 			value(text)
 		}
 	}
+	if strings.HasSuffix(s.label, ".gateway") {
+		body.WriteString("<key>LOCAL_AI_AGENT_GATEWAY_SUPERVISED</key><string>1</string>")
+	}
 	body.WriteString("<key>IDE_AGENT_REMOTE_HOST_DIR</key>")
 	value(dir)
 	body.WriteString("</dict><key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>")

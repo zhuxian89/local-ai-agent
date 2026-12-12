@@ -95,6 +95,7 @@ func (s linuxService) write(dir, kind, executable string, args []string, install
 	fmt.Fprintf(&unit, "EnvironmentFile=%s\n", strings.ReplaceAll(envFile, "%", "%%"))
 	logName := "core.log"
 	if kind == "gateway" {
+		unit.WriteString("Environment=LOCAL_AI_AGENT_GATEWAY_SUPERVISED=1\n")
 		logName = "standalone.log"
 	}
 	// StandardOutput takes a single literal path, including embedded spaces.

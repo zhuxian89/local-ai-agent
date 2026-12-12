@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"mindfs/server/internal/backend"
+	"mindfs/server/internal/relay"
 	"mindfs/server/internal/remotehost"
 )
 
@@ -52,7 +56,41 @@ func TestMacLoginServiceInstallation(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("IDE_AGENT_REMOTE_HOST_DIR", dir)
 	t.Setenv("IDE_AGENT_DATA_DIR", dir)
-	t.Setenv("MINDFS_RELAY_BASE_URL", "http://127.0.0.1:1")
+	t.Setenv("MINDFS_AGENTS_CONFIG", filepath.Join(source, "agents.json"))
+	type gatewayConnection struct {
+		ws       *websocket.Conn
+		instance string
+	}
+	connections := make(chan gatewayConnection, 8)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/connector" {
+			http.NotFound(w, r)
+			return
+		}
+		ws, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer ws.Close()
+		connections <- gatewayConnection{ws, r.Header.Get("X-Local-AI-Gateway-Instance")}
+		for {
+			if _, _, err := ws.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("MINDFS_RELAY_BASE_URL", server.URL)
+	credentials, err := relay.NewCredentialsStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := credentials.Save(relay.Credentials{Relay: relay.RelayCredentials{NodeID: "test-node", DeviceToken: "test-device", Endpoint: "ws" + strings.TrimPrefix(server.URL, "http") + "/connector"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "remote-access.json"), []byte(`{"enabled":true}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("MINDFS_STATIC_DIR", filepath.Join(prefix, "web"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "claude"))
@@ -127,6 +165,39 @@ func TestMacLoginServiceInstallation(t *testing.T) {
 	}
 	address, _ := remotehost.ReadDescriptor(dir)
 	core, _ := backend.ReadCore(dir)
+	nextConnection := func() gatewayConnection {
+		t.Helper()
+		select {
+		case conn := <-connections:
+			if conn.instance == "" {
+				t.Fatal("missing gateway instance")
+			}
+			return conn
+		case <-time.After(12 * time.Second):
+			t.Fatal("gateway did not connect")
+			return gatewayConnection{}
+		}
+	}
+	first := nextConnection()
+	if err := first.ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4101, "restart-gateway:stale"), time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	current := nextConnection()
+	if current.instance != first.instance {
+		t.Fatal("stale command restarted gateway")
+	}
+	if err := current.ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4101, "restart-gateway:"+current.instance), time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	previous := gatewayPID
+	gatewayPID = wait("host.json", previous)
+	if nextConnection().instance == current.instance {
+		t.Fatal("gateway reused instance after restart")
+	}
+	if pid, err := status("core.json"); err != nil || pid != corePID {
+		t.Fatal("gateway restart affected core", pid, err)
+	}
+	t.Logf("Relay restart: gateway %d -> %d, core %d", previous, gatewayPID, corePID)
 	process, _ := os.FindProcess(gatewayPID)
 	if err := process.Kill(); err != nil {
 		t.Fatal(err)
