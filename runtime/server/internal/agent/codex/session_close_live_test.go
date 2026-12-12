@@ -62,3 +62,26 @@ func TestSessionCloseLive(t *testing.T) {
 		t.Fatalf("close already unloaded thread: %v", err)
 	}
 }
+
+// Reads the built-in official model catalog from the installed Codex binary in
+// an isolated CODEX_HOME without touching the user's real ~/.codex directory.
+func TestListBuiltinModelsLive(t *testing.T) {
+	if os.Getenv("MINDFS_TEST_CODEX_BUILTIN") != "1" {
+		t.Skip("set MINDFS_TEST_CODEX_BUILTIN=1 to test built-in catalog lookup against the installed codex binary")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	models, err := ListBuiltinModels(ctx, "codex", nil, nil)
+	if err != nil {
+		t.Fatalf("ListBuiltinModels: %v", err)
+	}
+	if len(models) == 0 {
+		t.Fatal("ListBuiltinModels returned empty catalog")
+	}
+	first := models[0]
+	t.Logf("builtin count=%d first={id:%q name:%q desc:%q efforts:%v}", len(models), first.ID, first.Name, first.Description, first.Efforts)
+	if len(first.Efforts) == 0 {
+		t.Fatalf("first built-in model %q missing official efforts: %+v", first.ID, first)
+	}
+}

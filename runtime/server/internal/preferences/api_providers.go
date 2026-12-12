@@ -165,21 +165,7 @@ func appendBoundProviderModels(
 		if requiredProtocol != "" && !providerSupportsProtocol(provider, requiredProtocol) {
 			return models
 		}
-		out := append([]agenttypes.ModelInfo(nil), models...)
-		seen := make(map[string]bool, len(out))
-		for _, model := range out {
-			seen[strings.TrimSpace(model.ID)] = true
-		}
-		for _, raw := range provider.Models {
-			id := strings.TrimSpace(raw)
-			if id == "" || seen[id] {
-				continue
-			}
-			seen[id] = true
-			// Saved provider model IDs do not advertise native reasoning effort metadata.
-			out = append(out, agenttypes.ModelInfo{ID: id, Name: id})
-		}
-		return out
+		return agent.MergeRelayModels(models, provider.Models)
 	}
 	return models
 }

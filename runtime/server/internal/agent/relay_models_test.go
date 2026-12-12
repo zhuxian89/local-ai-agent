@@ -413,3 +413,104 @@ func TestSupplementActiveRelayModelsSkipsOfficialEndpointsAndFailureKeepsNative(
 		t.Fatalf("models = %+v, want unchanged native %+v", got, native)
 	}
 }
+
+func TestSupplementActiveRelayModelsCodexRestoresOfficialNativeMetadataOverRelayCache(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": []map[string]string{
+				{"id": "Auto"},
+				{"id": "GLM-5.4"},
+				{"id": "gpt-6.3-astra"},
+				{"id": "gpt-6.4-sol"},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	codexHome := t.TempDir()
+	configToml := `
+model_provider = "sub2api"
+[model_providers.sub2api]
+name = "sub2api"
+base_url = "` + srv.URL + `/v1"
+experimental_bearer_token = "tok-sub2api"
+`
+	if err := os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte(configToml), 0o600); err != nil {
+		t.Fatalf("write config.toml: %v", err)
+	}
+
+	origLoader := codexBuiltinModelsLoader
+	t.Cleanup(func() { codexBuiltinModelsLoader = origLoader })
+
+	officialAstra := agenttypes.ModelInfo{
+		ID:            "gpt-6.3-astra",
+		Name:          "GPT-6.3-Astra",
+		Description:   "Our most capable and intuitive model.",
+		SupportEffort: true,
+		Efforts:       []string{"low", "medium", "high", "xhigh", "max", "ultra", "persistent"},
+	}
+	officialSol := agenttypes.ModelInfo{
+		ID:            "gpt-6.2-sol",
+		Name:          "GPT-6.2-Sol",
+		Description:   "Latest workhorse model for coding and everyday work.",
+		SupportEffort: true,
+		Efforts:       []string{"low", "medium", "high", "xhigh", "max", "ultra"},
+	}
+	codexBuiltinModelsLoader = func(_ context.Context, command string, _ []string, _ map[string]string) ([]agenttypes.ModelInfo, error) {
+		if command != "codex" {
+			t.Fatalf("unexpected command = %q", command)
+		}
+		return []agenttypes.ModelInfo{officialSol, officialAstra}, nil
+	}
+
+	// Simulate degraded session output caused by Sub2API overwriting models_cache.json.
+	degradedReported := []agenttypes.ModelInfo{
+		{ID: "gpt-6.2-sol", Name: "GPT-6.2-Sol", Description: "relay copy", SupportEffort: true, Efforts: []string{"low"}},
+		{ID: "Auto", Name: "Auto", SupportEffort: true},
+		{ID: "GLM-5.4", Name: "GLM-5.4", SupportEffort: true},
+		{ID: "gpt-6.3-astra", Name: "gpt-6.3-astra", Description: "OpenAI GPT coding model routed through Sub2API.", SupportEffort: true, Efforts: []string{}},
+	}
+
+	got := SupplementActiveRelayModels(context.Background(), "codex", Definition{
+		Name:    "codex",
+		Command: "codex",
+		Env:     map[string]string{"CODEX_HOME": codexHome},
+	}, degradedReported)
+
+	want := []agenttypes.ModelInfo{
+		officialSol,
+		officialAstra,
+		{ID: "Auto", Name: "Auto", SupportEffort: true},
+		{ID: "GLM-5.4", Name: "GLM-5.4", SupportEffort: true},
+		{ID: "gpt-6.4-sol", Name: "gpt-6.4-sol"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("models =\n%+v\nwant =\n%+v", got, want)
+	}
+
+	t.Setenv("OPENAI_BASE_URL", "")
+	direct := SupplementActiveRelayModels(context.Background(), "codex", Definition{
+		Command: "codex",
+		Env:     map[string]string{"CODEX_HOME": t.TempDir()},
+	}, degradedReported)
+	if !reflect.DeepEqual(direct, want[:4]) {
+		t.Fatalf("models without relay = %+v, want %+v", direct, want[:4])
+	}
+
+	codexBuiltinModelsLoader = func(context.Context, string, []string, map[string]string) ([]agenttypes.ModelInfo, error) {
+		return nil, errors.New("builtin lookup failed")
+	}
+	fallback := SupplementActiveRelayModels(context.Background(), "codex", Definition{
+		Name:    "codex",
+		Command: "codex",
+		Env:     map[string]string{"CODEX_HOME": codexHome},
+	}, degradedReported)
+	wantFallback := append(degradedReported, agenttypes.ModelInfo{ID: "gpt-6.4-sol", Name: "gpt-6.4-sol"})
+	if !reflect.DeepEqual(fallback, wantFallback) {
+		t.Fatalf("fallback = %+v, want %+v", fallback, wantFallback)
+	}
+}

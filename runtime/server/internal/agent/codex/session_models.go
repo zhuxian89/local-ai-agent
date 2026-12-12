@@ -6,6 +6,7 @@ import (
 	codexsdk "github.com/fanwenlin/codex-go-sdk/codex"
 	"log"
 	types "mindfs/server/internal/agent/types"
+	"os"
 	"strings"
 )
 
@@ -83,10 +84,85 @@ func (s *session) ListModels(ctx context.Context) (types.ModelList, error) {
 	if err != nil {
 		return types.ModelList{}, err
 	}
-	models := make([]types.ModelInfo, 0, len(resp.Data))
-	currentModelID := ""
+	models, currentModelID := mapCodexModels(resp.Data)
 	defaults, _ := s.RuntimeDefaults(ctx)
-	for _, model := range resp.Data {
+	if strings.TrimSpace(defaults.Model) != "" {
+		currentModelID = strings.TrimSpace(defaults.Model)
+	}
+	return types.ModelList{
+		CurrentModelID: currentModelID,
+		Models:         models,
+	}, nil
+}
+
+// ListBuiltinModels reads the official built-in model catalog embedded in the
+// installed Codex binary by launching a short-lived app-server inside an
+// isolated temporary CODEX_HOME with relay/API-key overrides stripped.
+func ListBuiltinModels(ctx context.Context, command string, args []string, baseEnv map[string]string) ([]types.ModelInfo, error) {
+	command = strings.TrimSpace(command)
+	if command == "" {
+		return nil, nil
+	}
+	tmpHome, err := os.MkdirTemp("", "mindfs-codex-builtin-*")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = os.RemoveAll(tmpHome)
+	}()
+
+	client := newClient(OpenOptions{
+		Command: command,
+		Args:    args,
+		Env:     buildBuiltinCodexEnv(os.Environ(), baseEnv, tmpHome),
+	})
+	defer func() {
+		_ = client.Close()
+	}()
+
+	resp, err := client.ListModels(ctx, codexListModelsParams())
+	if err != nil {
+		return nil, err
+	}
+	models, _ := mapCodexModels(resp.Data)
+	return models, nil
+}
+
+func buildBuiltinCodexEnv(hostEnv []string, baseEnv map[string]string, isolatedCodexHome string) map[string]string {
+	env := make(map[string]string, len(hostEnv)+len(baseEnv)+1)
+	for _, entry := range hostEnv {
+		key, val, ok := strings.Cut(entry, "=")
+		if !ok || strings.TrimSpace(key) == "" {
+			continue
+		}
+		if isCodexRelayOverrideEnvKey(key) {
+			continue
+		}
+		env[key] = val
+	}
+	for key, val := range baseEnv {
+		if strings.TrimSpace(key) == "" || isCodexRelayOverrideEnvKey(key) {
+			continue
+		}
+		env[key] = val
+	}
+	env["CODEX_HOME"] = isolatedCodexHome
+	return env
+}
+
+func isCodexRelayOverrideEnvKey(key string) bool {
+	switch strings.ToUpper(strings.TrimSpace(key)) {
+	case "CODEX_HOME", "OPENAI_BASE_URL", "OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID":
+		return true
+	default:
+		return false
+	}
+}
+
+func mapCodexModels(data []codexsdk.Model) ([]types.ModelInfo, string) {
+	models := make([]types.ModelInfo, 0, len(data))
+	currentModelID := ""
+	for _, model := range data {
 		name := strings.TrimSpace(model.DisplayName)
 		if name == "" {
 			name = strings.TrimSpace(model.Model)
@@ -103,13 +179,7 @@ func (s *session) ListModels(ctx context.Context) (types.ModelList, error) {
 			currentModelID = model.Model
 		}
 	}
-	if strings.TrimSpace(defaults.Model) != "" {
-		currentModelID = strings.TrimSpace(defaults.Model)
-	}
-	return types.ModelList{
-		CurrentModelID: currentModelID,
-		Models:         models,
-	}, nil
+	return models, currentModelID
 }
 
 func codexListModelsParams() codexsdk.ModelListParams {

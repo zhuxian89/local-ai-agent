@@ -35,6 +35,11 @@ func (s *startupProbeSession) ListCommands(context.Context) (agenttypes.CommandL
 // Uses an existing fake session, so the real startup path can run on Windows,
 // macOS and Linux without launching a CLI or requiring model credentials.
 func TestStartupDiscoversModelsWithoutManualRestart(t *testing.T) {
+	originalLoader := codexBuiltinModelsLoader
+	t.Cleanup(func() { codexBuiltinModelsLoader = originalLoader })
+	codexBuiltinModelsLoader = func(context.Context, string, []string, map[string]string) ([]agenttypes.ModelInfo, error) {
+		return []agenttypes.ModelInfo{{ID: "builtin-model", Name: "Built-in model"}}, nil
+	}
 	for _, addedLater := range []bool{false, true} {
 		name := "startup"
 		if addedLater {
@@ -73,7 +78,7 @@ func TestStartupDiscoversModelsWithoutManualRestart(t *testing.T) {
 			close(ready)
 			select {
 			case status := <-updates:
-				if !status.Available || status.ProbePending || status.Error != "" || len(status.Models) != 1 || status.Models[0].ID != "native-model" {
+				if !status.Available || status.ProbePending || status.Error != "" || len(status.Models) != 2 || status.Models[0].ID != "builtin-model" || status.Models[1].ID != "native-model" {
 					t.Fatalf("startup must publish native capabilities: %+v", status)
 				}
 			case <-ctx.Done():

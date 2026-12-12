@@ -161,3 +161,54 @@ func TestApplyAgentDefaultsSupplementsBoundAPIProviderModelsLive(t *testing.T) {
 		t.Fatalf("corrupt provider file altered native list: %+v", afterCorrupt[0].Models)
 	}
 }
+
+func TestBoundProviderAppendsNewerModelsAfterNativeCatalog(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("IDE_AGENT_DATA_DIR", dataDir)
+
+	store, err := NewStore()
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
+	if err := store.UpdateAgentLastConfigSelection("codex", LastConfigSelection{
+		Type: "api_provider",
+		ID:   "sub2api",
+		Name: "Sub2API",
+	}); err != nil {
+		t.Fatalf("UpdateAgentLastConfigSelection: %v", err)
+	}
+	if err := WriteAPIProviders([]APIProvider{
+		{
+			ID:        "sub2api",
+			Name:      "Sub2API",
+			BaseURL:   "https://relay.example.com/v1",
+			Protocols: []string{APIProviderProtocolOpenAICompatible},
+			Models:    []string{"Auto", "gpt-6.2-sol", "GLM-5.4", "gpt-6.3-astra"},
+		},
+	}); err != nil {
+		t.Fatalf("WriteAPIProviders: %v", err)
+	}
+
+	native := []agenttypes.ModelInfo{
+		{ID: "gpt-6.2-sol", Name: "GPT-6.2-Sol", SupportEffort: true, Efforts: []string{"high"}},
+		{ID: "gpt-6.2-astra", Name: "GPT-6.2-Astra"},
+	}
+	got := store.ApplyAgentDefaults([]agent.Status{{
+		Name:     "codex",
+		Protocol: agent.ProtocolCodexSDK,
+		Models:   native,
+	}})
+
+	want := []agenttypes.ModelInfo{
+		native[0], native[1],
+		{ID: "Auto", Name: "Auto"},
+		{ID: "GLM-5.4", Name: "GLM-5.4"},
+		{ID: "gpt-6.3-astra", Name: "gpt-6.3-astra"},
+	}
+	if !reflect.DeepEqual(got[0].Models, want) {
+		t.Fatalf("agent defaults = %+v, want %+v", got[0].Models, want)
+	}
+	if models := store.SupplementAgentModels("codex", agent.ProtocolCodexSDK, native); !reflect.DeepEqual(models, want) {
+		t.Fatalf("connection models = %+v, want %+v", models, want)
+	}
+}

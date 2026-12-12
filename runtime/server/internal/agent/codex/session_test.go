@@ -415,3 +415,37 @@ func TestHandleStreamedEventsUsesStartedTurnIDForEveryCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildBuiltinCodexEnvIsolatesCodexHomeAndStripsRelayOverrides(t *testing.T) {
+	hostEnv := []string{
+		"PATH=/usr/local/bin:/usr/bin",
+		"CODEX_HOME=/Users/tester/.codex",
+		"OPENAI_BASE_URL=https://relay.example.com/v1",
+		"OPENAI_API_KEY=sk-host-relay",
+		"CODEX_API_KEY=sk-host-codex",
+		"OPENAI_ORG_ID=org-123",
+		"OPENAI_PROJECT_ID=proj-456",
+		"LANG=en_US.UTF-8",
+	}
+	baseEnv := map[string]string{
+		"CODEX_HOME":      "/custom/codex-home",
+		"openai_base_url": "https://relay2.example.com/v1",
+		"OPENAI_API_KEY":  "sk-base-relay",
+		"CUSTOM_VAR":      "keep-me",
+	}
+	isolated := "/tmp/isolated-codex-builtin"
+
+	got := buildBuiltinCodexEnv(hostEnv, baseEnv, isolated)
+
+	if got["CODEX_HOME"] != isolated {
+		t.Fatalf("CODEX_HOME = %q, want %q", got["CODEX_HOME"], isolated)
+	}
+	if got["PATH"] != "/usr/local/bin:/usr/bin" || got["LANG"] != "en_US.UTF-8" || got["CUSTOM_VAR"] != "keep-me" {
+		t.Fatalf("expected non-relay vars preserved, got %#v", got)
+	}
+	for _, forbidden := range []string{"OPENAI_BASE_URL", "openai_base_url", "OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID"} {
+		if _, exists := got[forbidden]; exists {
+			t.Fatalf("forbidden relay override %q leaked into builtin env: %#v", forbidden, got)
+		}
+	}
+}
