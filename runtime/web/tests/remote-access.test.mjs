@@ -127,7 +127,9 @@ test("remote panel and browser editing", async t => {
     await page.getByRole("button",{name:"Resume sharing this project"}).click();
     await expect(page.getByRole("link",{name:"Open browser"})).toBeVisible();
     await page.getByRole("button",{name:"Settings",exact:true}).click();
+    const pauseResponse = page.waitForResponse("**/api/idea/remote/host-enable");
     await page.getByRole("button",{name:"Pause remote access",exact:true}).click();
+    await pauseResponse;
     assert.equal(status.host_enabled,false);
     assert.deepEqual(calls,["/n/node/api/idea/remote/bind",...Array(3).fill("/n/node/api/idea/remote/project-sharing"),"/n/node/api/idea/remote/host-enable"]);
   });
