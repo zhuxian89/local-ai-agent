@@ -115,3 +115,11 @@
   color: var(--accent-hover, var(--accent-color));
 }
 .action-queue-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .action-queue-tag,
+  .action-queue-btn[data-tone="primary"]:hover:enabled,
+  .action-queue-btn[data-tone="primary"]:focus-visible { background: var(--selection-bg); }
+  .action-queue-btn[data-tone="danger"]:hover:enabled,
+  .action-queue-btn[data-tone="danger"]:focus-visible { background: #dc262624; }
+}

@@ -60,7 +60,9 @@ export function glowStops(config: GlowConfig): [string, string, string] | null {
   if (config.color === "theme") return null;
   if (config.color === "custom") {
     const c = config.custom;
-    return [c, `color-mix(in srgb, ${c} 60%, #fff)`, `color-mix(in srgb, ${c} 30%, #fff)`];
+    const channels = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const tint = (weight: number) => channels.map(v => Math.round(v * weight + 255 * (1 - weight)));
+    return [c, `rgb(${tint(0.6)})`, `rgb(${tint(0.3)})`];
   }
   return GLOW_PALETTE.find((item) => item.id === config.color)?.stops ?? null;
 }
@@ -91,6 +93,14 @@ export function saveGlowConfig(config: GlowConfig): void {
 
 /** 页面启动时调用一次。 */
 export function restoreGlowConfig(): GlowConfig {
+  // 旧 WebKit 不能插值自定义角度，让 CSS 动画逐帧切换角度。
+  if (typeof CSS.registerProperty !== "function") {
+    const frames = Array.from({ length: 181 }, (_, i) => `${i / 1.8}% { --glow-a: ${i * 2}deg }`);
+    const style = document.createElement("style");
+    style.textContent = `@keyframes glow-stepped { ${frames.join("")} }`;
+    document.head.appendChild(style);
+    document.documentElement.style.setProperty("--glow-motion", "glow-stepped");
+  }
   const config = loadGlowConfig();
   applyGlowConfig(config);
   return config;

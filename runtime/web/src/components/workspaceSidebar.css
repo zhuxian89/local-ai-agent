@@ -60,3 +60,16 @@
 
 /* 多 Agent 侧栏底部（与文件树页脚同样的排布） */
 .sidebar-service-footer { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; padding: 10px 12px 12px; border-top: 1px solid var(--border-color); }
+
+.file-tree-relay-tip {
+  border: 1px solid color-mix(in srgb, var(--accent-color) 18%, var(--border-color));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sidebar-bg) 94%, var(--accent-color) 6%), color-mix(in srgb, var(--sidebar-bg) 88%, var(--accent-color) 12%));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent-color) 10%, transparent);
+}
+.file-tree-relay-tip-badge { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .file-tree-relay-tip { border: 1px solid var(--border-color); background: var(--sidebar-bg); box-shadow: 0 8px 24px #64748b1a; }
+  .file-tree-relay-tip-badge { background: var(--selection-bg); }
+  :is(.remote-shell, .sidebar-service-footer) .file-tree-relay-action:enabled:hover { background: var(--menu-active-bg); }
+}

@@ -41,6 +41,8 @@ func (c *Cache) Get(key string) (Value, bool) {
 }
 \`\`\`
 
+联系（team@example.org）或访问 https://example.org/docs 。
+
 参考 [缓存设计说明](docs/cache.md)，以及 README 中的部署章节。
 
 ---
@@ -104,9 +106,32 @@ createRoot(document.getElementById("root")).render(
   for (const [viewport, label] of [[{ width: 1280, height: 900 }, "desktop"], [{ width: 390, height: 844 }, "phone"]]) {
     for (const theme of ["light", "dark"]) {
       const page = await browser.newPage({ viewport });
+      // iOS 16.0–16.3 的 WebKit 不支持正则后行断言，Vite 会将它编译为 new RegExp。
+      if (label === "phone") {
+        await page.addInitScript(() => {
+          window.RegExp = new Proxy(RegExp, {
+            construct(target, args) {
+              if (typeof args[0] === "string" && /\(\?<[=!]/.test(args[0])) {
+                throw new SyntaxError("Invalid regular expression: invalid group specifier name");
+              }
+              return Reflect.construct(target, args);
+            },
+          });
+        });
+      }
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
       await page.goto(`http://127.0.0.1:${server.address().port}/`);
       await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
-      await page.waitForSelector("#doc h1");
+      await page.waitForSelector("#doc h1", { timeout: 5000 }).catch(error => {
+        assert.deepEqual(errors, []);
+        throw error;
+      });
+      for (const scope of ["#doc", "#chat"]) {
+        assert.equal(await page.locator(scope + ' a[href="mailto:team@example.org"]').count(), 1);
+        assert.equal(await page.locator(scope + ' a[href="https://example.org/docs"]').count(), 1);
+        assert.ok((await page.locator(scope).innerText()).includes("联系（team@example.org）"));
+      }
 
       const doc = page.locator("#doc .markdown-viewer");
       await assert.equal(await doc.getAttribute("class"), "markdown-viewer markdown-document prose");

@@ -162,6 +162,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@braintree/sanitize-url@7.1.2': b17b80129ce93e552826ae7b3696203df1d4caaca9920d9ca98218c86ce843fb
+  mdast-util-gfm-autolink-literal@2.0.1: f24fdad1bdbc11d15f827c120b351e9b648f77654d8add3c478044df44df67d9
+  mermaid@11.17.2: a3cb57eece8d6e055396ff876d583e9c8d84d622de17682de52dd80ee56891a0
+
 importers:
 
   .:
@@ -243,7 +248,7 @@ importers:
         version: 0.41.0
       mermaid:
         specifier: ^11.14.0
-        version: 11.17.2
+        version: 11.17.2(patch_hash=a3cb57eece8d6e055396ff876d583e9c8d84d622de17682de52dd80ee56891a0)
       pdfjs-dist:
         specifier: ^4.8.69
         version: 4.10.38
@@ -3756,7 +3761,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@braintree/sanitize-url@7.1.2': {}
+  '@braintree/sanitize-url@7.1.2(patch_hash=b17b80129ce93e552826ae7b3696203df1d4caaca9920d9ca98218c86ce843fb)': {}
 
   '@capacitor/android@8.5.1(@capacitor/core@8.5.1)':
     dependencies:
@@ -6490,7 +6495,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  mdast-util-gfm-autolink-literal@2.0.1:
+  mdast-util-gfm-autolink-literal@2.0.1(patch_hash=f24fdad1bdbc11d15f827c120b351e9b648f77654d8add3c478044df44df67d9):
     dependencies:
       '@types/mdast': 4.0.4
       ccount: 2.0.1
@@ -6538,7 +6543,7 @@ snapshots:
   mdast-util-gfm@3.1.0:
     dependencies:
       mdast-util-from-markdown: 2.0.3
-      mdast-util-gfm-autolink-literal: 2.0.1
+      mdast-util-gfm-autolink-literal: 2.0.1(patch_hash=f24fdad1bdbc11d15f827c120b351e9b648f77654d8add3c478044df44df67d9)
       mdast-util-gfm-footnote: 2.1.0
       mdast-util-gfm-strikethrough: 2.0.0
       mdast-util-gfm-table: 2.0.0
@@ -6631,9 +6636,9 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
 
-  mermaid@11.17.2:
+  mermaid@11.17.2(patch_hash=a3cb57eece8d6e055396ff876d583e9c8d84d622de17682de52dd80ee56891a0):
     dependencies:
-      '@braintree/sanitize-url': 7.1.2
+      '@braintree/sanitize-url': 7.1.2(patch_hash=b17b80129ce93e552826ae7b3696203df1d4caaca9920d9ca98218c86ce843fb)
       '@iconify/utils': 3.1.7
       '@mermaid-js/parser': 1.2.1
       '@types/d3': 7.4.3

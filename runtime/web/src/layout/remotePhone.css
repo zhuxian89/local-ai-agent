@@ -283,6 +283,19 @@ html[data-remote-ui="1"][data-device="phone"] .remote-phone-sheet button { touch
 .remote-phone-filters button[aria-pressed="true"] {
   color: var(--accent-color); background: var(--selection-bg); border-color: var(--accent-color); font-weight: 600;
 }
+.remote-phone-projects { position: relative; }
+.remote-phone-projects .sysmon {
+  position: static;
+  width: auto;
+  margin: 8px 12px;
+}
+.remote-phone-projects .sysmon-pop {
+  /* 给底部卡片和间距留出空间，横屏时详情可以滚动。 */
+  inset: auto 12px 68px;
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .remote-phone-projects .workspace-projects-title {
   min-height: 48px; padding-inline: var(--rp-s3, 12px);
   font-size: var(--rp-fs-20, 20px); font-weight: 600;
@@ -1127,4 +1140,18 @@ html[data-remote-ui="1"][data-device="phone"] .remote-glow-dialog > footer butto
   min-height: var(--rp-touch-primary, 44px);
   border-radius: var(--rp-r-ctl, 8px);
   font-size: var(--rp-fs-14, 14px);
+}
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  html[data-remote-ui="1"][data-device="phone"]:root {
+    --rp-wait-bg: #f59e0b26;
+    --rp-wait-border: #f59e0b66;
+    --rp-danger-bg: #ef444420;
+    --rp-danger-border: #ef444460;
+    --rp-surface-subtle: var(--menu-bg);
+    --rp-surface-raised: var(--menu-active-bg);
+  }
+  .remote-phone-new-btn { border: 1px solid var(--border-color); }
+  html[data-remote-ui="1"][data-device="phone"] .mindfs-jump-latest-btn,
+  html[data-remote-ui="1"][data-device="phone"] .mindfs-ask-card { border: 1px solid var(--accent-color) !important; }
 }

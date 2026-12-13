@@ -192,3 +192,9 @@
 @media (prefers-reduced-motion: reduce) {
   .remote-update-spin, .remote-update-bar i { animation: none; }
 }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .remote-published-update > p.remote-up-to-date::before { background-color: #2fb67c; }
+  .remote-update-secondary:hover { background: var(--menu-active-bg); }
+  .remote-update-failure { background: #dc26261f; }
+}

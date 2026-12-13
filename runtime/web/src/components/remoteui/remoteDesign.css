@@ -442,15 +442,15 @@ html[data-glow="on"] .remote-glow-frame:is([data-glow-active], :has([data-sessio
 /* 效果：环绕 / 双向 / 扫光（默认是呼吸） */
 html[data-glow-fx="orbit"] .remote-glow-frame::before,
 html[data-glow-fx="orbit"] .remote-glow-frame::after {
-  background: conic-gradient(from var(--glow-a), transparent 0 34%, color-mix(in srgb, var(--glow1) 14%, transparent) 48%, color-mix(in srgb, var(--glow1) 45%, transparent) 64%, color-mix(in srgb, var(--glow2) 75%, transparent) 80%, color-mix(in srgb, var(--glow3) 90%, transparent) 92%, transparent 100%);
-  animation: glow-flow var(--glow-dur, 14s) linear infinite, glow-breathe calc(var(--glow-dur, 14s) * 0.57) ease-in-out infinite;
+  background: conic-gradient(from var(--glow-a, 0deg), transparent 0 34%, color-mix(in srgb, var(--glow1) 14%, transparent) 48%, color-mix(in srgb, var(--glow1) 45%, transparent) 64%, color-mix(in srgb, var(--glow2) 75%, transparent) 80%, color-mix(in srgb, var(--glow3) 90%, transparent) 92%, transparent 100%);
+  animation: var(--glow-motion, glow-flow) var(--glow-dur, 14s) linear infinite, glow-breathe calc(var(--glow-dur, 14s) * 0.57) ease-in-out infinite;
 }
 html[data-glow-fx="orbit"] .remote-glow-frame::before { --glow-lo: 0.35; --glow-hi: 1; }
 html[data-glow-fx="orbit"] .remote-glow-frame::after { --glow-lo: 0.1; --glow-hi: 0.55; }
 html[data-glow-fx="dual"] .remote-glow-frame::before,
 html[data-glow-fx="dual"] .remote-glow-frame::after {
-  background: repeating-conic-gradient(from var(--glow-a), transparent 0 17%, color-mix(in srgb, var(--glow1) 14%, transparent) 24%, color-mix(in srgb, var(--glow1) 45%, transparent) 32%, color-mix(in srgb, var(--glow2) 75%, transparent) 40%, color-mix(in srgb, var(--glow3) 90%, transparent) 46%, transparent 50%);
-  animation: glow-flow var(--glow-dur, 14s) linear infinite, glow-breathe calc(var(--glow-dur, 14s) * 0.57) ease-in-out infinite;
+  background: repeating-conic-gradient(from var(--glow-a, 0deg), transparent 0 17%, color-mix(in srgb, var(--glow1) 14%, transparent) 24%, color-mix(in srgb, var(--glow1) 45%, transparent) 32%, color-mix(in srgb, var(--glow2) 75%, transparent) 40%, color-mix(in srgb, var(--glow3) 90%, transparent) 46%, transparent 50%);
+  animation: var(--glow-motion, glow-flow) var(--glow-dur, 14s) linear infinite, glow-breathe calc(var(--glow-dur, 14s) * 0.57) ease-in-out infinite;
 }
 html[data-glow-fx="dual"] .remote-glow-frame::before { --glow-lo: 0.35; --glow-hi: 1; }
 html[data-glow-fx="dual"] .remote-glow-frame::after { --glow-lo: 0.1; --glow-hi: 0.55; }
@@ -511,3 +511,29 @@ html[data-glow-fx="sweep"] .remote-glow-frame::after {
 .remote-shell label.remote-device-mode { display: flex !important; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 8px; font-size: 12px; }
 .remote-device-mode select { max-width: 58%; border: 1px solid var(--border-color); border-radius: 5px; color: var(--text-primary); background: var(--menu-bg); font: inherit; }
 .remote-shell { grid-template-columns: min(var(--rd-left), 36vw) minmax(0, 1fr) min(var(--rd-right), 36vw); }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .remote-mode-switch { background: var(--rd-frame); }
+  html[data-remote-ui][data-theme] .remote-topbar .remote-mode-switch-btn[aria-pressed="true"],
+  html[data-remote-ui]:not([data-theme]) .remote-topbar .remote-mode-switch-btn[aria-pressed="true"] { background: var(--menu-active-bg); }
+  .remote-status-activity .session-activity[data-activity-kind="work"] { border-color: var(--accent-color); }
+  .remote-status-activity .session-activity[data-activity-kind="offline"] { border-color: #d9770680; }
+  .remote-status-activity .session-activity[data-activity-kind="error"] { background: #dc262618; border-color: #dc262680; }
+  .remote-status-activity .session-activity[data-activity-kind="done"] { border-color: #16a34a70; }
+  .remote-side .workspace-project-sessions { border-left: 2px solid var(--rd-edge); }
+  .remote-side .workspace-session-row:not(.workspace-child-session) { background: var(--rd-surface) !important; border: 1px solid var(--rd-edge); }
+  .remote-side .workspace-session-row:not(.workspace-child-session):hover:not([data-selected="true"]) { background: var(--menu-active-bg) !important; }
+
+  html[data-glow-fx="orbit"] .remote-glow-frame::before,
+  html[data-glow-fx="orbit"] .remote-glow-frame::after {
+    background-image: conic-gradient(from var(--glow-a, 0deg), transparent 34%, var(--glow1) 64%, var(--glow2) 80%, var(--glow3) 92%, transparent);
+  }
+  html[data-glow-fx="dual"] .remote-glow-frame::before,
+  html[data-glow-fx="dual"] .remote-glow-frame::after {
+    background-image: repeating-conic-gradient(from var(--glow-a, 0deg), transparent 0 17%, var(--glow1) 32%, var(--glow2) 40%, var(--glow3) 46%, transparent 50%);
+  }
+  html[data-glow-fx="sweep"] .remote-glow-frame::before,
+  html[data-glow-fx="sweep"] .remote-glow-frame::after {
+    background-image: linear-gradient(90deg, transparent 36%, var(--glow1) 43%, var(--glow2) 50%, var(--glow3) 57%, transparent 64%);
+  }
+}

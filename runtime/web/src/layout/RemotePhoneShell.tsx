@@ -5,6 +5,8 @@ import { PhoneSheet } from "../components/remoteui/PhoneSheet";
 import { PhoneSessionDrawerList, type DrawerSessionFilter } from "../components/remoteui/PhoneSessionDrawerList";
 import { PhoneActivityHostContext, PhoneSessionFactsContext, phoneSessionFilters, type PhoneSessionFacts, type PhoneSessionFilter } from "../components/remoteui/phoneSessionFacts";
 import type { ProjectSessionGroup, SessionItem } from "../components/SessionList";
+import { SystemMonitor } from "../components/SystemMonitor";
+import { isStandaloneRuntime } from "../services/ideaBridge";
 import "./remotePhone.css";
 
 type Page = "chat" | "sessions" | "projects" | "more";
@@ -151,6 +153,7 @@ export function RemotePhoneShell({ leftOpen, rightOpen, onProjects, onSessions, 
       </section>
       <section className="remote-phone-page remote-phone-projects" hidden={page !== "projects"} aria-label={labels.projects}>
         <PhoneMoreHostContext.Provider value={page === "more" && moreHost ? { host: moreHost, connection: phone.connection } : null}>{sidebar}</PhoneMoreHostContext.Provider>
+        {page === "projects" && isStandaloneRuntime && <SystemMonitor />}
       </section>
       <section className="remote-phone-page remote-phone-more" hidden={page !== "more"} aria-label={labels.more}>
         <h1>{labels.more}</h1>

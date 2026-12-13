@@ -1,2 +1,6 @@
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch
+  mermaid@11.17.2: patches/mermaid@11.17.2.patch
+  "@braintree/sanitize-url@7.1.2": patches/sanitize-url@7.1.2.patch

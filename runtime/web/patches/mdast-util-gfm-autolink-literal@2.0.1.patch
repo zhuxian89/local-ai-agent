@@ -1,0 +1,72 @@
+diff --git a/lib/index.js b/lib/index.js
+index c5ca771c24dd914e342f791716a822431ee32b3a..f1087261274d104b4d6d2e87b4a55fe7e331739a 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -132,7 +132,7 @@ function transformGfmAutolinkLiterals(tree) {
+     tree,
+     [
+       [/(https?:\/\/|www(?=\.))([-.\w]+)([^ \t\r\n]*)/gi, findUrl],
+-      [/(?<=^|\s|\p{P}|\p{S})([-.\w+]+)@([-\w]+(?:\.[-\w]+)+)/gu, findEmail]
++      [/(^|[\s\p{P}\p{S}])([-.\w+]+)@([-\w]+(?:\.[-\w]+)+)/gu, findEmail]
+     ],
+     {ignore: ['link', 'linkReference']}
+   )
+@@ -189,27 +189,30 @@ function findUrl(_, protocol, domain, path, match) {
+ /**
+  * @type {ReplaceFunction}
+  * @param {string} _
++ * @param {string} prefix
+  * @param {string} atext
+  * @param {string} label
+- * @param {RegExpMatchObject} match
+- * @returns {Link | false}
++ * @returns {Array<PhrasingContent> | Link | false}
+  */
+-function findEmail(_, atext, label, match) {
++function findEmail(_, prefix, atext, label) {
+   if (
+-    // Not an expected previous character.
+-    !previous(match, true) ||
++    // Keep slashes in paths from starting an email link.
++    prefix === '/' ||
+     // Label ends in not allowed character.
+     /[-\d_]$/.test(label)
+   ) {
+     return false
+   }
+ 
+-  return {
++  /** @type {Link} */
++  const link = {
+     type: 'link',
+     title: null,
+     url: 'mailto:' + atext + '@' + label,
+     children: [{type: 'text', value: atext + '@' + label}]
+   }
++
++  return prefix ? [{type: 'text', value: prefix}, link] : link
+ }
+ 
+ /**
+@@ -264,17 +267,14 @@ function splitUrl(url) {
+ 
+ /**
+  * @param {RegExpMatchObject} match
+- * @param {boolean | null | undefined} [email=false]
+  * @returns {boolean}
+  */
+-function previous(match, email) {
++function previous(match) {
+   const code = match.input.charCodeAt(match.index - 1)
+ 
+   return (
+-    (match.index === 0 ||
+-      unicodeWhitespace(code) ||
+-      unicodePunctuation(code)) &&
+-    // If it’s an email, the previous character should not be a slash.
+-    (!email || code !== 47)
++    match.index === 0 ||
++    unicodeWhitespace(code) ||
++    unicodePunctuation(code)
+   )
+ }

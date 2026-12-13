@@ -1273,3 +1273,12 @@ body[data-plugin-theme="1"] [data-slot="drawer-content"] {
     padding: 4px !important;
   }
 }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .plugin-shadcn-sandbox {
+    --vp-focus-ring: var(--accent-color);
+    --secondary: var(--panel-bg);
+    --muted: var(--menu-active-bg);
+    --accent: var(--selection-bg);
+  }
+}

@@ -35,8 +35,8 @@ function PdfPreview({ blob }: { blob: Blob }) {
     async function render() {
       try {
         const [pdfjs, workerModule] = await Promise.all([
-          import("pdfjs-dist"),
-          import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+          import("pdfjs-dist/legacy/build/pdf.mjs"),
+          import("pdfjs-dist/legacy/build/pdf.worker.mjs?worker&url"),
         ]);
         pdfjs.GlobalWorkerOptions.workerSrc = workerModule.default;
         const bytes = new Uint8Array(await blob.arrayBuffer());

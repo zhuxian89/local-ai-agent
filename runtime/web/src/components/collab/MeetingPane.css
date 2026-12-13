@@ -1347,3 +1347,20 @@ html[data-remote-ui="1"][data-device="phone"] .collab-shell .collab-setup-wrap[d
   width: 100%;
   min-height: 44px;
 }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .meeting-phases li[data-complete="true"]:not(:last-child)::after { background: var(--cb-green); }
+  .meeting-message.st-running .meeting-turn-status { border-color: var(--cb-accent); }
+  .meeting-message.st-done .meeting-turn-status, .meeting-item-stat[data-tone="agree"],
+  .meeting-summary-pill[data-state="aligned"], .meeting-item-badge[data-state="aligned"],
+  .meeting-stance-pill[data-stance="agree"] { background: #16a34a20; border-color: #16a34a60; }
+  .meeting-item[open][data-state="aligned"] { border-color: #16a34a70; }
+  .meeting-item-stat[data-tone="disagree"] { background: #dc262617; border-color: #dc262655; }
+  .meeting-message.st-failed .meeting-turn-status, .meeting-item[data-state="stalled"] { border-color: #dc262660; }
+  .meeting-message.st-waiting_user .meeting-turn-status, .meeting-item[data-state="disputed"] { border-color: #d9770660; }
+  .meeting-item-summary:hover { background: var(--cb-subtle); }
+  .meeting-citation[data-verified="true"] { background: #16a34a18; border: 1px solid #16a34a50; }
+  .meeting-citation[data-verified="false"], .meeting-citation[data-verified="missing"],
+  .decision-override-hint { border: 1px solid #d9770655; }
+  .decision-override-btn { border: 1px solid #dc262660; }
+}

@@ -146,3 +146,10 @@
 .markdown-document.prose hr {
   margin: 2em 0;
 }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .markdown-document.prose { --tw-prose-pre-bg: #8080801a; }
+  .markdown-document.prose :not(pre) > code { background: #80808024; }
+  .markdown-document.prose blockquote { background: var(--selection-bg); }
+  .markdown-document.prose th { background: #8080801a; }
+}

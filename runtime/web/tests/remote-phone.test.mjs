@@ -9,7 +9,7 @@ const fixture = "import { PhoneFixture as Fixture } from './tests/fixtures/remot
 async function setup(t, path = "/?device=phone", handle = () => ({})) {
   const page = await mount(t, fixture, handle, 390, path, html);
   await page.setViewportSize({ width: 390, height: 700 });
-  const styles = ["index.css", "components/workspaceSidebar.css", "components/remoteui/remoteDesign.css", "layout/remotePhone.css"];
+  const styles = ["index.css", "components/workspaceSidebar.css", "components/systemMonitor.css", "components/remoteui/remoteDesign.css", "layout/remotePhone.css"];
   for (const file of styles) await page.addStyleTag({ content: readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8").replace(/^@(?:import|source)\s[^\n]*$/gm, "") });
   await page.evaluate(() => document.body.removeAttribute("style"));
   return page;
@@ -263,4 +263,29 @@ test("More exposes grouped settings directly and opens the existing actions with
   await backup.getByRole("button", { name: "Save", exact: true }).click();
   await expect(backup).toBeHidden();
   assert.deepEqual(requests[0], { agent: "codex", name: "My config", file_sources: ["/fixtures/config.toml"], env_lines: [], overwrite: false });
+});
+
+test("phone shows host load only on Projects and keeps details reachable in landscape", async t => {
+  const page = await setup(t, "/?device=phone", request => {
+    if (new URL(request.url()).pathname !== "/api/system/stats") return {};
+    return { host: "dev-mac", cpu_percent: 23, cpu_cores: 8, mem_percent: 75,
+      mem_used: 6 * 1024 ** 3, mem_total: 8 * 1024 ** 3, sampled_at_ms: Date.now() };
+  });
+  const card = page.locator(".remote-phone-projects .sysmon-card");
+  await expect(card).toHaveCount(0);
+  await page.locator(".remote-phone-chat-header").getByRole("button", { name: "Projects" }).click();
+  await expect(card.locator(".sysmon-val")).toHaveText(["23%", "75%"]);
+  await card.click();
+  const details = page.locator(".sysmon-pop");
+  await expect(details).toContainText("dev-mac");
+  await expect(details.locator(".sysmon-spark")).toHaveCount(2);
+  for (const size of [{ width: 390, height: 700 }, { width: 700, height: 320 }]) {
+    await page.setViewportSize(size);
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(details).toBeInViewport({ ratio: 1 });
+    await details.locator(".sysmon-note").scrollIntoViewIfNeeded();
+    await expect(details.locator(".sysmon-note")).toBeInViewport();
+  }
+  await page.locator("nav").getByRole("button", { name: "More" }).click();
+  await expect(page.locator(".sysmon")).toHaveCount(0);
 });

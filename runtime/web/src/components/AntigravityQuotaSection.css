@@ -300,3 +300,7 @@
   font-size: 10.5px;
   cursor: pointer;
 }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .agy-quota-pool[data-active="true"] .agy-quota-dot { box-shadow: 0 0 0 2px var(--selection-bg); }
+}

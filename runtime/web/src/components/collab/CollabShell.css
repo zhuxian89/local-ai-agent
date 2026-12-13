@@ -3161,3 +3161,17 @@ html[data-remote-ui="1"][data-device="phone"] .collab-modal-body.collab-modal-bo
 .collab-review-requirement-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--cb-text-sec); }
 .collab-review-requirement-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .collab-review-requirement-actions > button { min-height: 40px; min-width: 0; white-space: nowrap; }
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .collab-entry-btn { border: 1px solid var(--border-color); background: var(--selection-bg); }
+  .collab-entry-btn:hover { background: var(--menu-active-bg); box-shadow: 0 2px 8px #64748b30; }
+  .remote-phone .collab-entry-btn--phone:hover { border-color: var(--text-secondary); }
+  .remote-phone .collab-entry-btn--phone:active { border-color: var(--accent-color); }
+  .collab-run-item.active { border-color: var(--cb-accent); }
+  .collab-run-dot.waiting_user { box-shadow: 0 0 0 2px #f59e0b38; }
+  .collab-run-dot.running { box-shadow: 0 0 0 2px var(--selection-bg); }
+  .collab-run-item.active .collab-run-kind-sub { background: var(--selection-bg); }
+  .collab-seg-btn.active { box-shadow: inset 0 0 0 1px var(--cb-border); }
+  .collab-d-cite[data-verified="true"], .collab-step-test-badge[data-status="passed"],
+  .collab-step-cite-summary { background: #16a34a20; }
+}

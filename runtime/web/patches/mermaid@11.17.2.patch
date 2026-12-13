@@ -1,0 +1,36 @@
+diff --git a/dist/createStyleSheet.mjs b/dist/createStyleSheet.mjs
+new file mode 100644
+--- /dev/null
++++ b/dist/createStyleSheet.mjs
+@@ -0,0 +1,6 @@
++export function createStyleSheet() {
++  if (typeof CSSStyleSheet.prototype.replaceSync === "function") return new CSSStyleSheet();
++  // Keep diagram rules isolated from the page on WebKit before 16.4.
++  const doc = document.implementation.createHTMLDocument("");
++  return doc.head.appendChild(doc.createElement("style")).sheet;
++}
+diff --git a/dist/mermaid.core.mjs b/dist/mermaid.core.mjs
+--- a/dist/mermaid.core.mjs
++++ b/dist/mermaid.core.mjs
+@@ -1097,6 +1097,7 @@
+   return `.${cssClass} ${element} ${declarationBlock}`;
+ }, "cssImportantStyles");
++import { createStyleSheet } from "./createStyleSheet.mjs";
+ var createCssStyles = /* @__PURE__ */ __name((config, classDefs = /* @__PURE__ */ new Map()) => {
+-  const cssStyles = new CSSStyleSheet();
++  const cssStyles = createStyleSheet();
+   if (config.fontFamily !== void 0) {
+     cssStyles.insertRule(
+diff --git a/dist/chunks/mermaid.core/c4Diagram-7LVT6UL2.mjs b/dist/chunks/mermaid.core/c4Diagram-7LVT6UL2.mjs
+--- a/dist/chunks/mermaid.core/c4Diagram-7LVT6UL2.mjs
++++ b/dist/chunks/mermaid.core/c4Diagram-7LVT6UL2.mjs
+@@ -2421,7 +2421,8 @@
+ 
+ // src/diagrams/c4/styles.js
++import { createStyleSheet } from "../../createStyleSheet.mjs";
+ var elementFontStyles = /* @__PURE__ */ __name(() => {
+   const c4 = getConfig().c4 ?? {};
+-  const sheet = new CSSStyleSheet();
++  const sheet = createStyleSheet();
+   for (const type of C4_ELEMENT_TYPES) {
+     const rule = sheet.cssRules[sheet.insertRule(`.c4-shape.c4-${type} .label {}`, sheet.cssRules.length)];
