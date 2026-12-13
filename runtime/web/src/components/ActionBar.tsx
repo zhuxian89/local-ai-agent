@@ -130,6 +130,7 @@ export function ActionBar({
     busy: sending || voiceBusy,
     draft: { text: serializedInput, attachments: pendingAttachments },
     newSession: onNewSession,
+    handoff: editDraftRequest?.handoffRoot ? editDraftRequest : undefined,
     write: (draft, { contextAdded, resetHistory }) => {
       editorRef.current?.setText(draft.text, resetHistory);
       setSerializedInput(draft.text);
@@ -405,11 +406,8 @@ export function ActionBar({
   }, []);
 
   useEffect(() => {
-    if (!editDraftRequest) {
-      return;
-    }
-    const existing = editDraftRequest.mode === "append" ? editorRef.current?.getSerializedText() || "" : "";
-    const nextText = existing ? `${existing}\n\n${editDraftRequest.content}` : editDraftRequest.content;
+    if (!editDraftRequest || editDraftRequest.handoffRoot) return;
+    const nextText = editDraftRequest.content;
     editorRef.current?.setText(nextText);
     setSerializedInput(nextText);
     setActiveToken(null);

@@ -1159,11 +1159,11 @@ class SessionService {
     }
   }
 
-  async getSessionLogPath(rootId: string, sessionKey: string): Promise<{ path: string; agentSessionId: string }> {
-    const data = await protectedJSON<{ path: string; agent_session_id?: string }>(
+  async getSessionLogPath(rootId: string, sessionKey: string): Promise<string> {
+    const data = await protectedJSON<{ path: string }>(
       appURL(`/api/sessions/${encodeURIComponent(sessionKey)}/log-path`, new URLSearchParams({ root: rootId })),
     );
-    return { path: data.path, agentSessionId: data.agent_session_id || "" };
+    return data.path;
   }
 
   async getSession(

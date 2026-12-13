@@ -1,6 +1,10 @@
 import type { RemoteDevice } from "../services/remoteDevice";
 import { type SessionMode } from "./ModeSelector";
 
+export type DraftRequest =
+  | { id: number; content: string; handoffRoot?: never }
+  | { id: number; content: string; handoffRoot: string; consume: () => void };
+
 export type SessionInfo = {
   key: string;
   session_key?: string;
@@ -54,11 +58,7 @@ export type ActionBarProps = {
   canOpenSessionDrawer?: boolean;
   sessionDrawerOpen?: boolean;
   detachedBoundSession?: boolean;
-  editDraftRequest?: {
-    id: number;
-    content: string;
-    mode?: "replace" | "append";
-  } | null;
+  editDraftRequest?: DraftRequest | null;
   queuedMessages?: QueuedMessageInfo[];
   onSendMessage?: (
     message: string,

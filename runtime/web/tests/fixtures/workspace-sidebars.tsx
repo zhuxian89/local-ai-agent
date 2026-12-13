@@ -3,6 +3,7 @@ import { SessionList, MultiProjectSessionList, type SessionItem, type ProjectSes
 import { FileTree } from "../../src/components/FileTree";
 import { HandoffPackDialog } from "../../src/components/HandoffPackDialog";
 import { ScheduledAgentTaskDialog } from "../../src/components/ScheduledAgentTaskDialog";
+import type { DraftRequest } from "../../src/components/actionBarTypes";
 import { ActionBar } from "../../src/components/ActionBar";
 import { AppShell } from "../../src/layout/AppShell";
 import { setRemoteDeviceMode } from "../../src/services/remoteDevice";
@@ -27,7 +28,7 @@ export function WorkspaceFixture() {
   const [handoff, setHandoff] = useState<SessionItem | null>(null);
   const [schedule, setSchedule] = useState<SessionItem | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [draftRequest, setDraftRequest] = useState<{ id: number; content: string; mode?: "append" } | null>(null);
+  const [draftRequest, setDraftRequest] = useState<DraftRequest | null>(null);
   const [left, setLeft] = useState(true);
   const [right, setRight] = useState(true);
   const w = window as typeof window & { fixture: object; actions: unknown[] };
@@ -59,9 +60,12 @@ export function WorkspaceFixture() {
       sidebar={<FileTree entries={[{ name: "idea-ai-agent", path: "a", is_dir: true, is_root: true }, { name: "mindfs", path: "b", is_dir: true, is_root: true }]} childrenByPath={{}} expanded={[]} sortMode="name" rootId="a" selectedDirKey="a:." onRelayAction={() => {}} />}
       rightSidebar={sessions}
       main={<div data-testid="middle" style={{ padding: 24 }}><h2>继续优化远程工作区</h2><p>中间内容用于核对现有布局和样式。</p></div>}
-      footer={<ActionBar status="connected" currentRootId="a" currentSession={{ ...selected, exchanges: [] }} editDraftRequest={draftRequest} />}
+      footer={<ActionBar status="connected" currentRootId={selected.root_id} currentSession={selected.key ? { ...selected, exchanges: [] } : null} editDraftRequest={draftRequest} />}
     />
-    <HandoffPackDialog session={handoff} onClose={() => setHandoff(null)} onInsert={content => setDraftRequest(prev => ({ id: (prev?.id || 0) + 1, content, mode: "append" }))} />
+    <HandoffPackDialog session={handoff} onClose={() => setHandoff(null)} onStart={(root, content) => {
+      setSelected(make("", "", { root_id: root }));
+      setDraftRequest({ id: 0, content, handoffRoot: root, consume: () => setDraftRequest(null) });
+    }} />
     <ScheduledAgentTaskDialog open={scheduleOpen} rootId={schedule?.root_id || "a"} session={schedule} agents={agents} onClose={() => setScheduleOpen(false)} />
   </>;
 }

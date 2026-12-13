@@ -1,3 +1,4 @@
+import type { DraftRequest } from "../../components/actionBarTypes";
 import { useState, useEffect, useCallback } from "react";
 import { SessionItem, OpenSessionTab, SlashCommandResult, toSessionItem } from "../sessionModel";
 import { type Session } from "../../services/session";
@@ -43,11 +44,7 @@ export function useSessionSelection({ appFoundationApi, workbenchLayoutApi, curr
     "main",
   );
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [editDraftRequest, setEditDraftRequest] = useState<{
-    id: number;
-    content: string;
-    mode?: "replace" | "append";
-  } | null>(null);
+  const [editDraftRequest, setEditDraftRequest] = useState<DraftRequest | null>(null);
   useEffect(() => {
     selectedSessionRef.current = selectedSession;
   }, [selectedSession]);

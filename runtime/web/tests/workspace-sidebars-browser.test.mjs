@@ -137,10 +137,8 @@ test('project groups and menu actions keep root identity and menus fit the viewp
   await page.getByRole('button',{name:'Expand mindfs',exact:true}).click();
   await expect(row(page,'main','b')).toBeVisible();
   let popup=await menu(page,'main','b');
-  await popup.getByRole('menuitem',{name:'Copy session ID',exact:true}).click();
-  assert.equal(await page.evaluate(()=>window.copiedText),'main');
-  await popup.getByRole('menuitem',{name:'Copy session path',exact:true}).click();
-  await expect.poll(()=>page.evaluate(()=>window.copiedText)).toBe('/projects/b/.mindfs/sessions/main.jsonl');
+  await expect(popup.getByText(/Copy session (ID|path)/)).toHaveCount(0);
+  await expect(popup.getByRole('menuitem',{name:'Session handoff'})).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   popup=await menu(page,'main','b');
@@ -155,39 +153,70 @@ test('project groups and menu actions keep root identity and menus fit the viewp
   popup=await menu(page,'other');
   const rect=await popup.boundingBox();
   assert.ok(rect.y>=0 && rect.y+rect.height<=400);
-  await page.evaluate(() => { document.execCommand = () => false; Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('Clipboard denied'))},configurable:true}); });
-  await popup.getByRole('menuitem',{name:'Copy session ID',exact:true}).click();
-  await expect(popup.getByRole('alert')).toHaveText('Clipboard denied');
 });
 
-test('handoff loads correct session, preserves draft, saves a template and exposes path failures', async t => {
+test('handoff copies prepared text or opens a new draft in the source project', async t => {
   const page = await setup(t);
-  const editor=page.locator('[contenteditable="true"]');
+  const editor = page.locator('[contenteditable="true"]');
   await editor.fill('已有草稿');
-  let popup=await menu(page,'main','b');
-  await popup.getByRole('menuitem',{name:'Handoff pack',exact:true}).click();
-  let dialog=page.getByRole('dialog');
-  await expect(dialog.getByRole('textbox')).toContainText('/projects/b/.mindfs/sessions/main.jsonl');
-  await dialog.getByRole('button',{name:'Edit default template',exact:true}).click();
-  await dialog.getByRole('textbox').fill('接手 {session_key}\n路径 {jsonl_path}\n线程 {agent_session_id}');
-  await dialog.getByRole('button',{name:'Save',exact:true}).click();
-  await dialog.getByRole('button',{name:'Copy pack',exact:true}).click();
-  await expect(dialog.getByRole('button',{name:'Copied',exact:true})).toBeVisible();
-  await dialog.getByRole('button',{name:'Fill into input',exact:true}).click();
-  await expect(editor).toContainText('已有草稿');
-  await expect(editor).toContainText('接手 main');
-  await expect(editor).toContainText('/projects/b/.mindfs/sessions/main.jsonl');
-  await editor.press('End'); await editor.pressSequentially(' more');
-  await expect(editor).toContainText('more');
-  assert.equal((await editor.innerText()).match(/接手 main/g).length,1);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {value:{writeText: text => {window.copiedText = text;}}});
+    document.execCommand = () => { throw Error('unexpected selection'); };
+  });
+  const popup = await menu(page,'main','b');
+  await popup.getByRole('menuitem',{name:'Session handoff'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Copy handoff'}).click();
+  await expect(dialog.getByRole('button',{name:'Copied'})).toBeVisible();
+  const content = await page.evaluate(()=>window.copiedText);
+  assert.match(content, /先阅读.*等待我的下一步指示/);
+  assert.ok(content.endsWith('/projects/b/.mindfs/sessions/main.jsonl'));
+  assert.doesNotMatch(content,/native-thread|会话 ID/);
+  await expect(editor).toHaveText('已有草稿');
+  await dialog.getByRole('button',{name:'Continue in a new session'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor).toHaveText(content, { useInnerText: true });
+  await page.evaluate(()=>window.fixture.setSelected({key:'main',root_id:'a'}));
+  await expect(editor).toHaveText('已有草稿');
+  await page.evaluate(()=>window.fixture.setSelected({key:'',root_id:'b'}));
+  await expect(editor).toHaveText(content, { useInnerText: true });
+});
+
+test('handoff reports copy and path failures separately', async t => {
+  const page = await setup(t);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => Promise.reject(new Error('Clipboard denied'))}});
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') window.escaped = true; });
+  });
+  const dialog = page.getByRole('dialog');
+  await (await menu(page,'other')).getByRole('menuitem',{name:'Session handoff'}).click();
+  await dialog.getByRole('button',{name:'Copy handoff'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Clipboard denied');
+  await expect(dialog.getByRole('button',{name:'Continue in a new session'})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Cancel'}).click();
   await page.route('**/api/sessions/main/log-path?root=a', route => route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:'Session missing'})}));
-  popup=await menu(page);
-  await popup.getByRole('menuitem',{name:'Handoff pack',exact:true}).click();
-  dialog=page.getByRole('dialog');
+  await (await menu(page)).getByRole('menuitem',{name:'Session handoff'}).click();
   await expect(dialog).toContainText('Session missing');
-  await expect(dialog.getByRole('button',{name:'Fill into input',exact:true})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'Continue in a new session'})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'Copy handoff'})).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  assert.equal(await page.evaluate(() => !!window.escaped), false);
+});
+
+test('handoff appends once to an unsent new draft and leaves the old session alone', async t => {
+  const page = await setup(t);
+  const editor = page.locator('[contenteditable="true"]');
+  await page.evaluate(()=>window.fixture.setSelected({key:'',root_id:'a'}));
+  await editor.fill('请检查实现');
+  await page.evaluate(()=>window.fixture.setSelected({key:'main',root_id:'a'}));
+  await expect(editor).toHaveText('');
+  await (await menu(page)).getByRole('menuitem',{name:'Session handoff'}).click();
+  await page.getByRole('button',{name:'Continue in a new session'}).click();
+  await expect(editor).toContainText('/projects/a/');
+  assert.match(await editor.innerText(), /^请检查实现\s+请先阅读/);
+  assert.equal((await editor.innerText()).match(/jsonl/g).length, 1);
 });
 
 test('handoff ignores a late response from the previous session', async t => {
@@ -197,9 +226,13 @@ test('handoff ignores a late response from the previous session', async t => {
   await page.evaluate(()=>window.fixture.setHandoff({key:'slow',session_key:'slow',updated_at:'2026-11-12T10:00:00Z',root_id:'a',name:'Slow'}));
   await expect.poll(()=>typeof release).toBe('function');
   await page.evaluate(()=>window.fixture.setHandoff({key:'main',session_key:'main',root_id:'b',name:'Current B'}));
-  await expect(page.getByRole('dialog').getByRole('textbox')).toContainText('/projects/b/');
+  const start = page.getByRole('dialog').getByRole('button',{name:'Continue in a new session'});
+  await expect(start).toBeEnabled();
+  const response = page.waitForResponse('**/api/sessions/slow/log-path?root=a');
   release();
-  await expect(page.getByRole('dialog').getByRole('textbox')).not.toContainText('/wrong/');
+  await response;
+  await start.click();
+  await expect(page.locator('[contenteditable="true"]')).toContainText('/projects/b/');
 });
 
 test('current-session schedule sends the binding and general manager keeps ordinary schedules', async t => {

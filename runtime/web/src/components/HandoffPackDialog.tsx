@@ -1,352 +1,78 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { copyText } from "../services/clipboard";
 import { sessionService } from "../services/session";
 import type { SessionItem } from "./SessionList";
-import {
-  loadHandoffTemplate,
-  persistHandoffTemplate,
-  renderHandoffPack,
-  type HandoffContext,
-} from "../services/handoff";
 
-type HandoffPackDialogProps = {
+type Props = {
   session: SessionItem | null;
   onClose: () => void;
-  onInsert: (pack: string) => void;
+  onStart: (root: string, content: string) => void;
 };
 
-const overlayStyle: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(15, 23, 42, 0.32)",
-  zIndex: 3000,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: "16px",
-};
+export function HandoffPackDialog({ session, onClose, onStart }: Props) {
+  if (!session) return null;
+  const root = session.root_id || "";
+  const sessionKey = session.session_key || session.key;
+  return <HandoffDialog key={JSON.stringify([root, sessionKey])} root={root} sessionKey={sessionKey}
+    name={session.name || sessionKey} onClose={onClose} onStart={onStart} />;
+}
 
-const dialogStyle: React.CSSProperties = {
-  width: "min(760px, 100%)",
-  maxHeight: "86vh",
-  background: "var(--menu-bg)",
-  border: "1px solid var(--border-color)",
-  borderRadius: "10px",
-  boxShadow: "0 24px 60px rgba(15, 23, 42, 0.24)",
-  display: "flex",
-  flexDirection: "column",
-  overflow: "hidden",
-};
-
-const actionButtonStyle: React.CSSProperties = {
-  border: "1px solid var(--border-color)",
-  borderRadius: "8px",
-  padding: "8px 14px",
-  background: "transparent",
-  color: "var(--text-primary)",
-  fontSize: "12px",
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const primaryButtonStyle: React.CSSProperties = {
-  ...actionButtonStyle,
-  background: "var(--accent-color)",
-  borderColor: "var(--accent-color)",
-  color: "#fff",
-  fontWeight: 600,
-};
-
-const dialogScopedStyle = `
-  .mindfs-handoff-textarea:focus {
-    border-color: var(--accent-color) !important;
-    box-shadow: none;
-  }
-  @media (max-width: 640px) {
-    .mindfs-handoff-overlay {
-      top: 36px !important;
-      align-items: flex-start !important;
-      padding: 8px 12px 12px !important;
-    }
-    .mindfs-handoff-dialog {
-      width: 100% !important;
-      max-height: calc(100dvh - 56px) !important;
-    }
-    .mindfs-handoff-textarea {
-      min-height: 120px !important;
-    }
-  }
-`;
-
-export function HandoffPackDialog({ session, onClose, onInsert }: HandoffPackDialogProps) {
+function HandoffDialog({ root, sessionKey, name, onClose, onStart }: Omit<Props, "session"> & {
+  root: string;
+  sessionKey: string;
+  name: string;
+}) {
   const { t } = useI18n();
-  const [context, setContext] = useState<HandoffContext | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [actionError, setActionError] = useState("");
-  const [pack, setPack] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [content, setContent] = useState("");
+  const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [editingTemplate, setEditingTemplate] = useState(false);
-  const [templateDraft, setTemplateDraft] = useState("");
-  const [templateSaveBlocked, setTemplateSaveBlocked] = useState(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const requestSeqRef = useRef(0);
+
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
 
   useEffect(() => {
-    const seq = ++requestSeqRef.current;
-    if (!session?.root_id) {
-      return;
-    }
-    setContext(null);
-    setLoadError("");
-    setActionError("");
-    // 清掉上一会话的包，避免加载间隙泄露旧路径
-    setPack("");
+    if (!root) return;
+    sessionService.getSessionLogPath(root, sessionKey).then(path => {
+      if (!path) { setError(t("common.loadingFailed")); return; }
+      setContent(`请先阅读以下历史会话，理解之前的需求和工作进度，等待我的下一步指示。\n\n会话文件路径：${path}`);
+    }).catch(err => setError(err instanceof Error ? err.message : String(err)));
+  }, [root, sessionKey]);
+
+  async function copy() {
+    setError("");
     setCopied(false);
-    setEditingTemplate(false);
-    setTemplateDraft("");
-    setTemplateSaveBlocked(false);
-    sessionService
-      .getSessionLogPath(session.root_id, session.session_key || session.key)
-      .then(({ path, agentSessionId }) => {
-        if (requestSeqRef.current !== seq) {
-          return;
-        }
-        const nextContext: HandoffContext = {
-          sessionKey: session.session_key || session.key,
-          jsonlPath: path,
-          agentSessionId,
-        };
-        setContext(nextContext);
-        setPack(renderHandoffPack(loadHandoffTemplate(), nextContext));
-      })
-      .catch((err) => {
-        if (requestSeqRef.current !== seq) {
-          return;
-        }
-        setLoadError(err instanceof Error ? err.message : String(err));
-      });
-    return () => { requestSeqRef.current += 1; };
-  }, [session]);
-
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const open = !!session;
-  useEffect(() => {
-    if (!open) {
-      return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(content);
+      else await copyText(content);
+      setCopied(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
-    const previousFocus = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      // IME 组合中的 Esc 是取消候选词，不能关弹层丢内容
-      if (e.isComposing || e.keyCode === 229) {
-        return;
-      }
-      if (e.key === "Tab") {
-        const controls = Array.from(dialogRef.current!.querySelectorAll<HTMLElement>("button:not(:disabled), textarea:not(:disabled)"));
-        const first = controls[0], last = controls[controls.length - 1];
-        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && (document.activeElement === last || document.activeElement === dialogRef.current)) { e.preventDefault(); first.focus(); }
-      }
-      if (e.key === "Escape") {
-        // 捕获阶段注册：抢在 ActionBar 等冒泡监听（取消运行中任务）之前消费掉
-        e.preventDefault();
-        e.stopPropagation();
-        closeRef.current();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => { window.removeEventListener("keydown", onKeyDown, true); previousFocus?.focus(); };
-  }, [open]);
-
-  useEffect(() => {
-    if (context && textareaRef.current) {
-      textareaRef.current.focus();
-      textareaRef.current.select();
-    }
-  }, [context, editingTemplate]);
-
-  const handleSaveTemplate = () => {
-    if (!context) {
-      return;
-    }
-    const nextTemplate = templateDraft;
-    if (!nextTemplate.includes("{jsonl_path}") || !nextTemplate.includes("{session_key}")) {
-      setTemplateSaveBlocked(true);
-      return;
-    }
-    try { persistHandoffTemplate(nextTemplate); }
-    catch (error) { setActionError(error instanceof Error ? error.message : String(error)); return; }
-    setActionError("");
-    setPack(renderHandoffPack(nextTemplate, context));
-    setCopied(false);
-    setTemplateSaveBlocked(false);
-    setEditingTemplate(false);
-  };
-
-  if (!session) {
-    return null;
   }
-  const title = t("session.handoff.sessionTitle", {
-    name: session.name || `Session ${session.key.slice(0, 8)}`,
-  });
 
   return (
-    <div
-      className="mindfs-handoff-overlay"
-      style={overlayStyle}
-      // onMouseDown 而非 onClick：文本选区拖拽出弹层不会误关；仅左键生效
-      onMouseDown={(e) => {
-        if (e.button === 0) {
-          onClose();
-        }
+    <dialog ref={dialog} className="mindfs-confirm-dialog" style={{ padding: 0 }} aria-labelledby="handoff-title"
+      onKeyDown={event => {
+        if (event.key === "Escape") event.stopPropagation();
       }}
-    >
-      <style>{dialogScopedStyle}</style>
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="mindfs-handoff-dialog"
-        style={dialogStyle}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div
-          style={{
-            height: "48px",
-            padding: "0 16px",
-            borderBottom: "1px solid var(--border-color)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "10px",
-            flexShrink: 0,
-          }}
-        >
-          <div title={title} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
-            {title}
-          </div>
-          <button type="button" aria-label={t("common.close")} onClick={onClose} style={actionButtonStyle}>×</button>
-        </div>
-
-        <div style={{ flex: 1, minHeight: 0, padding: "12px 16px", display: "flex", flexDirection: "column" }}>
-          {!context ? (
-            <div role={loadError ? "alert" : "status"} style={{ fontSize: "12px", color: "var(--text-secondary)", padding: "18px 0" }}>
-              {loadError || t("session.handoff.loading")}
-            </div>
-          ) : null}
-          {actionError ? <p role="alert" style={{ color: "var(--danger-color, #dc2626)" }}>{actionError}</p> : null}
-          <textarea
-            disabled={!context}
-            ref={textareaRef}
-            value={editingTemplate ? templateDraft : pack}
-            aria-label={editingTemplate ? t("session.handoff.editTemplate") : title}
-            className="mindfs-handoff-textarea"
-            onChange={(e) => {
-              if (editingTemplate) setTemplateDraft(e.target.value);
-              else setPack(e.target.value);
-              setCopied(false);
-              setTemplateSaveBlocked(false);
-            }}
-            spellCheck={false}
-            style={{
-              flex: 1,
-              minHeight: "180px",
-              resize: "vertical",
-              border: "1px solid var(--border-color)",
-              width: "100%",
-              boxSizing: "border-box",
-              borderRadius: "8px",
-              padding: "8px 10px",
-              background: "var(--content-bg, #fff)",
-              color: "var(--text-primary)",
-              fontSize: "13px",
-              lineHeight: 1.65,
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              outline: "none",
-            }}
-          />
-          {editingTemplate ? (
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)", padding: "8px 2px 0", lineHeight: 1.5 }}>
-              {templateSaveBlocked ? (
-                <span style={{ color: "#dc2626" }}>{t("session.handoff.templateInvalid")}</span>
-              ) : (
-                t("session.handoff.templateHint")
-              )}
-            </div>
-          ) : null}
-        </div>
-
-        <div
-          style={{
-            padding: "10px 16px 14px",
-            borderTop: "1px solid var(--border-color)",
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            flexWrap: "wrap",
-            flexShrink: 0,
-          }}
-        >
-          {editingTemplate ? (
-            <>
-              <button type="button" onClick={() => { setEditingTemplate(false); setTemplateSaveBlocked(false); }} style={actionButtonStyle}>
-                {t("session.handoff.back")}
-              </button>
-              <div style={{ flex: 1 }} />
-              <button type="button" disabled={!context} onClick={handleSaveTemplate} style={primaryButtonStyle}>
-                {t("common.save")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                disabled={!context}
-                onClick={() => {
-                  setTemplateDraft(loadHandoffTemplate());
-                  setTemplateSaveBlocked(false);
-                  setEditingTemplate(true);
-                }}
-                style={actionButtonStyle}
-              >
-                {t("session.handoff.editTemplate")}
-              </button>
-              <div style={{ flex: 1 }} />
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <button
-                type="button"
-                disabled={!context}
-                onClick={() => {
-                  setActionError("");
-                  void copyText(pack)
-                    .then(() => setCopied(true))
-                    .catch((err) => setActionError(err instanceof Error ? err.message : String(err)));
-                }}
-                style={actionButtonStyle}
-              >
-                {copied ? t("session.handoff.copied") : t("session.handoff.copy")}
-              </button>
-              <button
-                type="button"
-                disabled={!context}
-                onClick={() => {
-                  onInsert(pack);
-                  onClose();
-                }}
-                style={primaryButtonStyle}
-              >
-                {t("session.handoff.insert")}
-              </button>
-              </div>
-            </>
-          )}
-        </div>
+      onCancel={onClose} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <div style={{ padding: 18, display: "grid", gap: 10 }}>
+        <h3 id="handoff-title" className="mindfs-confirm-title">{t("sessionList.handoffPack")}</h3>
+        <div className="mindfs-confirm-desc" style={{ marginBottom: 4 }}>{name}</div>
+        {(!root || error) ? <div role="alert" style={{ color: "var(--danger-color)", overflowWrap: "anywhere" }}>{error || t("common.loadingFailed")}</div>
+          : !content && <div role="status">{t("session.handoff.loading")}</div>}
+        <button type="button" className="mindfs-confirm-btn mindfs-confirm-btn--primary" disabled={!content}
+          onClick={() => { onStart(root, content); onClose(); }}>{t("session.handoff.start")}</button>
+        <button type="button" className="mindfs-confirm-btn mindfs-confirm-btn--cancel" disabled={!content}
+          onClick={copy}>{t(copied ? "session.handoff.copied" : "session.handoff.copy")}</button>
+        <button type="button" className="mindfs-confirm-btn mindfs-confirm-btn--cancel" style={{ border: 0 }}
+          onClick={onClose}>{t("common.cancel")}</button>
       </div>
-    </div>
+    </dialog>
   );
 }

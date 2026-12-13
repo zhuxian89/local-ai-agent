@@ -15,6 +15,7 @@ type Options<T> = {
   draft: Draft<T>;
   write: (draft: Draft<T>, options: WriteOptions) => void;
   newSession?: () => void;
+  handoff?: { handoffRoot: string; content: string; consume: () => void };
 };
 
 /** Keep drafts local to the project/session and route native captures without sending. */
@@ -130,6 +131,16 @@ export function useIdeaComposerContext<T extends Attachment>(options: Options<T>
       flush();
     });
   }, [options.rootId]);
+
+  useEffect(() => {
+    const request = options.handoff;
+    if (!request) return;
+    const rootId = request.handoffRoot;
+    // The workbench already opened a new session. Keep this draft bound to it even during a send.
+    pending.current.push({ text: request.content, target: "current", key: composerDraftKey(rootId), rootId });
+    request.consume();
+    flush();
+  }, [options.handoff]);
 
   useEffect(() => { flush(); }, [options.busy, options.rootId, options.sessionKey]);
 

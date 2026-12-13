@@ -191,7 +191,7 @@ export function App(props: AppProps) {
     }
     return list;
   }, [managedRootIds, managedRootByIdRef, rootEntries, currentRootId]);
-  const handleSelectCollabProject = useCallback(
+  const selectSessionProject = useCallback(
     (nextRootId: string) => {
       if (!nextRootId || nextRootId === currentRootIdRef.current) return;
       currentRootIdRef.current = nextRootId;
@@ -238,7 +238,7 @@ export function App(props: AppProps) {
           rootId={currentRootId}
           projectName={currentProjectName}
           projects={collabProjects}
-          onSelectProject={handleSelectCollabProject}
+          onSelectProject={selectSessionProject}
           agents={availableAgents}
           isMobile={isMobile}
           remotePhone={remotePhone}
@@ -720,9 +720,20 @@ export function App(props: AppProps) {
         onClose={() => setScheduledAgentDialogOpen(false)}
       />
 
-      <HandoffPackDialog session={handoffSession} onClose={() => setHandoffSession(null)} onInsert={pack => {
-        setEditDraftRequest(prev => ({ id: (prev?.id || 0) + 1, content: pack, mode: "append" }));
-        if (isMobile) setIsRightOpen(false);
+      <HandoffPackDialog session={handoffSession} onClose={() => setHandoffSession(null)} onStart={(root, content) => {
+        if (root !== currentRootId) {
+          selectSessionProject(root);
+          projectTreeApi.setSelectedDir(root);
+          projectTreeApi.setSelectedDirKey(root);
+          projectTreeApi.setMainEntries(projectTreeApi.entriesByPath[projectTreeApi.treeCacheKey(root, ".")] || []);
+          projectTreeApi.setMainDirectoryError("");
+        }
+        handleNewSession();
+        handleClearFileContext();
+        fileViewerStateApi.setFile(null);
+        gitApi.setGitDiff(null);
+        setEditDraftRequest({ id: 0, content, handoffRoot: root, consume: () => setEditDraftRequest(null) });
+        if (isMobile || isIdeaRuntime) setIsRightOpen(false);
       }} />
       <ToastContainer />
       {standaloneRemoteOpen ? (
