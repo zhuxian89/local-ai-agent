@@ -93,8 +93,15 @@ func (h *StreamHub) BroadcastSessionUserMessageAt(
 	queued bool,
 	baseExchangeSeq ...int,
 ) {
-	pendingUser := h.SetPendingUserAt(rootID, sessionKey, sessionName, agentName, model, mode, effort, fastService, planMode, content, timestamp, baseExchangeSeq...)
-	resp := buildSessionUserMessageResponse(rootID, sessionKey, sessionType, sessionName, agentName, model, mode, effort, fastService, planMode, content, pendingUser.Timestamp, queued)
+	h.broadcastStartedMessage(rootID, sessionKey, sessionType, sessionName, PendingUserMessage{
+		Agent: agentName, Model: model, Mode: mode, Effort: effort, FastService: fastService,
+		PlanMode: planMode, Content: content, Timestamp: timestamp,
+	}, queued, baseExchangeSeq...)
+}
+
+func (h *StreamHub) broadcastStartedMessage(rootID, sessionKey, sessionType, sessionName string, msg PendingUserMessage, queued bool, baseExchangeSeq ...int) {
+	pendingUser := h.setPendingMessage(rootID, sessionKey, sessionName, msg, baseExchangeSeq...)
+	resp := buildSessionUserMessageResponse(rootID, sessionKey, sessionType, sessionName, pendingUser, queued)
 	// The sender's optimistic state can disagree with the server about whether
 	// this turn was queued. Every client needs the authoritative started message.
 	for _, clientID := range h.GetSessionClientIDs(sessionKey, false) {

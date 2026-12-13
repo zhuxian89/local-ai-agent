@@ -27,6 +27,7 @@ type StageSessionRequest struct {
 }
 
 type StageTurnRequest struct {
+	ContextLimit          int
 	FastService           string
 	RootID                string
 	SessionKey            string

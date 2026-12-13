@@ -66,6 +66,7 @@ export interface CollabSkillSummary {
 }
 
 export interface RequirementState {
+  context_limit?: number;
   fast_service?: CollabMemberSlot["fast_service"];
   revision: number;
   version: number;
@@ -79,6 +80,7 @@ export interface RequirementState {
 }
 
 export interface RequirementAction {
+  context_limit?: number;
   action: "message" | "generate" | "save" | "handoff" | "confirm_review";
   version: number;
   revision: number;

@@ -48,6 +48,9 @@ export type AgentLastConfigSelection = {
 };
 
 export type AgentModelInfo = {
+  defaultContext?: number;
+  maxContext?: number;
+  effectiveContextPercent?: number;
   id: string;
   name: string;
   description?: string;
@@ -78,8 +81,10 @@ export type ShellStatus = {
   default?: boolean;
 };
 
-const VALID_EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"] as const;
-function normalizeEfforts(input: unknown): string[] | undefined {
+const AGENT_EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"];
+// Agent-wide efforts combine multiple models. Only a model can opt into persistent.
+const MODEL_EFFORTS = [...AGENT_EFFORTS, "persistent"];
+function normalizeEfforts(input: unknown, allowed: string[]): string[] | undefined {
   if (!Array.isArray(input)) {
     return undefined;
   }
@@ -87,7 +92,7 @@ function normalizeEfforts(input: unknown): string[] | undefined {
   const efforts: string[] = [];
   for (const item of input) {
     const value = String(item || "").trim().toLowerCase();
-    if (!VALID_EFFORTS.includes(value as (typeof VALID_EFFORTS)[number])) {
+    if (!allowed.includes(value)) {
       continue;
     }
     if (seen.has(value)) {
@@ -107,12 +112,12 @@ function normalizeAgentStatus(input: unknown): AgentStatus | null {
   const models = Array.isArray(agent.models)
     ? agent.models.map((model) => ({
         ...model,
-        efforts: normalizeEfforts(model.efforts),
+        efforts: normalizeEfforts(model.efforts, MODEL_EFFORTS),
       }))
     : agent.models;
   return {
     ...agent,
-    efforts: normalizeEfforts(agent.efforts),
+    efforts: normalizeEfforts(agent.efforts, AGENT_EFFORTS),
     models,
     default_fast_service:
       typeof agent.default_fast_service === "string"

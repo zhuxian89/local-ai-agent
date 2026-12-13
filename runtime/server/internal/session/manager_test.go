@@ -14,6 +14,34 @@ import (
 	rootfs "mindfs/server/internal/fs"
 )
 
+func TestContextLimitRestoredFromLatestExchange(t *testing.T) {
+	ctx := context.Background()
+	root := rootfs.NewRootInfo("root", "Root", t.TempDir())
+	manager := NewManager(root)
+	defer func() { _ = manager.Shutdown() }()
+	current, err := manager.Create(ctx, CreateInput{Type: TypeChat, Agent: "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, limit := range []int{0, 872000, 0} {
+		// The zero value writes the same JSONL shape as older releases.
+		if err := manager.AddExchangeForAgent(WithExchangeContextLimit(ctx, limit), current, "user", "test", "codex", "", "high", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := manager.Shutdown(); err != nil {
+			t.Fatal(err)
+		}
+		manager = NewManager(root)
+		current, err = manager.Get(ctx, current.Key, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := SessionContextLimit(current); got != limit {
+			t.Fatalf("restored %d, want %d", got, limit)
+		}
+	}
+}
+
 func TestManagerUsesSessionDBLink(t *testing.T) {
 	rootDir := t.TempDir()
 	root := rootfs.NewRootInfo("mindfs", "mindfs", rootDir)

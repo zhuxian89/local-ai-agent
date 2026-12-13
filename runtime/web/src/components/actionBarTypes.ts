@@ -13,6 +13,7 @@ export type SessionInfo = {
   mode?: string;
   effort?: string;
   fast_service?: string;
+  context_limit?: number;
   plan_mode?: boolean;
   pending?: boolean;
 };
@@ -42,7 +43,7 @@ export type WSStatus = "connecting" | "connected" | "reconnecting" | "disconnect
 
 export type ActionBarProps = {
   readOnly?: boolean;
-  onModelSelectionChange?: (selection: { agent: string; model: string; effort?: string; fast_service?: string }) => void;
+  onModelSelectionChange?: (selection: { agent: string; model: string; effort?: string; fast_service?: string; context_limit: number }) => void;
   compactWorkbench?: boolean;
   status?: WSStatus;
   agentsVersion?: number;
@@ -68,6 +69,7 @@ export type ActionBarProps = {
     effort?: string,
     fastService?: "" | "on" | "off",
     shell?: string,
+    contextLimit?: number,
   ) => void | Promise<void>;
   onSetPlanMode?: (
     enabled: boolean,

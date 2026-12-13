@@ -98,7 +98,7 @@ type Options = {
     effort?: string,
     fastService?: "" | "on" | "off",
     planMode?: boolean,
-    shell?: string,
+    contextLimit?: number,
   ) => void;
   setSelectedSession: React.Dispatch<React.SetStateAction<SessionItem | null>>;
   boundSessionByRootRef: React.RefObject<Record<string, string | null>>;
@@ -497,6 +497,7 @@ export function createSessionLifecycleHandler({
               fast_service:
                 normalizeFastService(sessionMeta?.fast_service) ||
                 normalizeFastService(exchange?.fast_service),
+              context_limit: sessionMeta?.context_limit ?? 0,
               plan_mode:
                 typeof sessionMeta?.plan_mode === "boolean"
                   ? sessionMeta.plan_mode
@@ -546,6 +547,7 @@ export function createSessionLifecycleHandler({
               normalizeFastService(sessionMeta?.fast_service) ||
               normalizeFastService(exchange?.fast_service) ||
               normalizeFastService((cached as any).fast_service),
+            context_limit: sessionMeta?.context_limit ?? cached?.context_limit,
             plan_mode:
               typeof sessionMeta?.plan_mode === "boolean"
                 ? sessionMeta.plan_mode
@@ -561,6 +563,7 @@ export function createSessionLifecycleHandler({
                     mode: exchange?.mode || "",
                     effort: exchange?.effort || "",
                     fast_service: exchange?.fast_service || "",
+                    context_limit: exchange?.context_limit,
                     content: exchange?.content || "",
                     timestamp: exchange?.timestamp || new Date().toISOString(),
                     pending_ack: false,
@@ -585,6 +588,7 @@ export function createSessionLifecycleHandler({
               typeof sessionMeta?.plan_mode === "boolean"
                 ? sessionMeta.plan_mode
                 : undefined,
+              sessionMeta?.context_limit,
             );
           }
           bumpCacheVersion();
@@ -649,6 +653,7 @@ export function createSessionLifecycleHandler({
             fast_service:
               normalizeFastService(payload.session.fast_service) ||
               normalizeFastService((cached as any).fast_service),
+            context_limit: payload.session.context_limit ?? cached?.context_limit,
             plan_mode:
               typeof payload.session.plan_mode === "boolean"
                 ? payload.session.plan_mode
@@ -711,6 +716,7 @@ export function createSessionLifecycleHandler({
                     fast_service:
                       normalizeFastService(payload.session.fast_service) ||
                       normalizeFastService((prev as any).fast_service),
+                    context_limit: payload.session.context_limit ?? prev?.context_limit,
                     plan_mode:
                       typeof payload.session.plan_mode === "boolean"
                         ? payload.session.plan_mode

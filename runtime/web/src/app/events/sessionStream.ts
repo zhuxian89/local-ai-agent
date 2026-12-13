@@ -265,6 +265,7 @@ export function createSessionStreamHandlers({
           mode: pending.agentMode,
           effort: pending.effort,
           fast_service: pending.fastService || "",
+          context_limit: pending.contextLimit,
           shell: pending.shell || "",
         };
         const cached =
@@ -277,6 +278,7 @@ export function createSessionStreamHandlers({
             mode: pending.agentMode,
             effort: pending.effort,
             fast_service: pending.fastService || "",
+            context_limit: pending.contextLimit,
             shell: pending.shell || "",
             name: pendingName,
             created_at: pending.timestamp,

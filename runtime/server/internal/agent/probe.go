@@ -629,6 +629,9 @@ func statusChanged(prev Status, next Status) bool {
 			prev.Models[i].Name != next.Models[i].Name ||
 			prev.Models[i].Description != next.Models[i].Description ||
 			prev.Models[i].Hidden != next.Models[i].Hidden ||
+			prev.Models[i].DefaultContext != next.Models[i].DefaultContext ||
+			prev.Models[i].MaxContext != next.Models[i].MaxContext ||
+			prev.Models[i].EffectiveContextPercent != next.Models[i].EffectiveContextPercent ||
 			prev.Models[i].SupportEffort != next.Models[i].SupportEffort {
 			return true
 		}

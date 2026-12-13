@@ -1681,6 +1681,9 @@ func buildThreadResumeParams(threadID string, args CodexExecArgs, modelProvider 
 }
 
 func appendThreadContextParams(params map[string]interface{}, args CodexExecArgs, modelProvider string) {
+	if args.ModelContextWindow > 0 {
+		params["config"] = map[string]any{"model_context_window": args.ModelContextWindow}
+	}
 	if args.Model != "" {
 		params["model"] = args.Model
 	}

@@ -28,14 +28,15 @@ type StreamHub struct {
 }
 
 type PendingUserMessage struct {
-	Agent       string    `json:"agent,omitempty"`
-	Model       string    `json:"model,omitempty"`
-	Mode        string    `json:"mode,omitempty"`
-	Effort      string    `json:"effort,omitempty"`
-	FastService string    `json:"fast_service,omitempty"`
-	PlanMode    bool      `json:"plan_mode,omitempty"`
-	Content     string    `json:"content"`
-	Timestamp   time.Time `json:"timestamp"`
+	ContextLimit int       `json:"context_limit,omitempty"`
+	Agent        string    `json:"agent,omitempty"`
+	Model        string    `json:"model,omitempty"`
+	Mode         string    `json:"mode,omitempty"`
+	Effort       string    `json:"effort,omitempty"`
+	FastService  string    `json:"fast_service,omitempty"`
+	PlanMode     bool      `json:"plan_mode,omitempty"`
+	Content      string    `json:"content"`
+	Timestamp    time.Time `json:"timestamp"`
 }
 
 type QueuedUserMessage struct {
@@ -126,14 +127,15 @@ func cloneUserExchange(msg *PendingUserMessage) *session.Exchange {
 		return nil
 	}
 	return &session.Exchange{
-		Role:        "user",
-		Agent:       msg.Agent,
-		Model:       msg.Model,
-		Mode:        msg.Mode,
-		Effort:      msg.Effort,
-		FastService: msg.FastService,
-		Content:     msg.Content,
-		Timestamp:   msg.Timestamp,
+		Role:         "user",
+		Agent:        msg.Agent,
+		Model:        msg.Model,
+		Mode:         msg.Mode,
+		Effort:       msg.Effort,
+		FastService:  msg.FastService,
+		ContextLimit: msg.ContextLimit,
+		Content:      msg.Content,
+		Timestamp:    msg.Timestamp,
 	}
 }
 
@@ -276,28 +278,25 @@ func (h *StreamHub) SetPendingUser(rootID, sessionKey, sessionTitle, agent, mode
 }
 
 func (h *StreamHub) SetPendingUserAt(rootID, sessionKey, sessionTitle, agent, model, mode, effort, fastService string, planMode bool, content string, timestamp time.Time, baseExchangeSeq ...int) *PendingUserMessage {
+	return h.setPendingMessage(rootID, sessionKey, sessionTitle, PendingUserMessage{
+		Agent: agent, Model: model, Mode: mode, Effort: effort, FastService: fastService,
+		PlanMode: planMode, Content: content, Timestamp: timestamp,
+	}, baseExchangeSeq...)
+}
+
+func (h *StreamHub) setPendingMessage(rootID, sessionKey, sessionTitle string, msg PendingUserMessage, baseExchangeSeq ...int) *PendingUserMessage {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if timestamp.IsZero() {
-		timestamp = time.Now().UTC()
-	} else {
-		timestamp = timestamp.UTC()
+	if msg.Timestamp.IsZero() {
+		msg.Timestamp = time.Now()
 	}
+	msg.Timestamp = msg.Timestamp.UTC()
 	state := h.ensurePendingSessionLocked(sessionKey)
 	delete(h.completed, sessionKey)
 	state.RootID = rootID
 	state.SessionTitle = strings.TrimSpace(sessionTitle)
 	state.Active = true
-	state.User = &PendingUserMessage{
-		Agent:       agent,
-		Model:       model,
-		Mode:        mode,
-		Effort:      effort,
-		FastService: fastService,
-		PlanMode:    planMode,
-		Content:     content,
-		Timestamp:   timestamp,
-	}
+	state.User = &msg
 	state.ReplyingList = nil
 	state.BaseExchangeSeq = 0
 	if len(baseExchangeSeq) > 0 && baseExchangeSeq[0] > 0 {
@@ -307,16 +306,8 @@ func (h *StreamHub) SetPendingUserAt(rootID, sessionKey, sessionTitle, agent, mo
 	state.Summary = ""
 	state.UpdatedAt = state.User.Timestamp
 	h.clearReplayStatesForSessionLocked(sessionKey)
-	return &PendingUserMessage{
-		Agent:       state.User.Agent,
-		Model:       state.User.Model,
-		Mode:        state.User.Mode,
-		Effort:      state.User.Effort,
-		FastService: state.User.FastService,
-		PlanMode:    state.User.PlanMode,
-		Content:     state.User.Content,
-		Timestamp:   state.User.Timestamp,
-	}
+	snapshot := msg
+	return &snapshot
 }
 
 func (h *StreamHub) IsSessionReplying(sessionKey string) bool {

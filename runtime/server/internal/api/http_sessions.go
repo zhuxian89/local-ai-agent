@@ -703,23 +703,7 @@ func (h *HTTPHandler) handleSessionRename(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if h.AppContext != nil {
-		h.AppContext.GetSessionStreamHub().BroadcastAll(WSResponse{
-			Type: "session.meta.updated",
-			Payload: map[string]any{
-				"root_id": rootID,
-				"session": map[string]any{
-					"key":          renamed.Key,
-					"name":         renamed.Name,
-					"model":        renamed.Model,
-					"mode":         session.InferModeFromSession(renamed),
-					"effort":       session.InferEffortFromSession(renamed),
-					"fast_service": session.InferFastServiceFromSession(renamed),
-					"plan_mode":    renamed.PlanMode,
-					"pinned_at":    renamed.PinnedAt,
-					"updated_at":   renamed.UpdatedAt,
-				},
-			},
-		})
+		h.AppContext.GetSessionStreamHub().BroadcastAll(sessionNameUpdated(rootID, renamed))
 	}
 	respondJSON(w, http.StatusOK, h.sessionListResponse(renamed))
 }
@@ -841,7 +825,7 @@ func (h *HTTPHandler) sessionResponse(
 		}
 		auxPayload[strconv.Itoa(seq)] = append([]session.ExchangeAux(nil), items...)
 	}
-	return map[string]any{
+	response := map[string]any{
 		"key":                 s.Key,
 		"type":                s.Type,
 		"parent_session_key":  s.ParentSessionKey,
@@ -866,13 +850,31 @@ func (h *HTTPHandler) sessionResponse(
 		"updated_at":          s.UpdatedAt,
 		"closed_at":           s.ClosedAt,
 	}
+	// Empty deltas carry no new setting.
+	if len(s.Exchanges) > 0 {
+		response["context_limit"] = session.SessionContextLimit(s)
+	}
+	applyPendingSettings(response, pendingUser)
+	return response
+}
+
+func applyPendingSettings(response map[string]any, pending *session.Exchange) {
+	if pending == nil {
+		return
+	}
+	response["agent"] = pending.Agent
+	response["model"] = pending.Model
+	response["mode"] = pending.Mode
+	response["effort"] = pending.Effort
+	response["fast_service"] = pending.FastService
+	response["context_limit"] = pending.ContextLimit
 }
 
 func (h *HTTPHandler) sessionListResponse(s *session.Session) map[string]any {
 	if s == nil {
 		return map[string]any{}
 	}
-	return map[string]any{
+	response := map[string]any{
 		"key":                 s.Key,
 		"type":                s.Type,
 		"parent_session_key":  s.ParentSessionKey,
@@ -884,6 +886,7 @@ func (h *HTTPHandler) sessionListResponse(s *session.Session) map[string]any {
 		"mode":                session.InferModeFromSession(s),
 		"effort":              session.InferEffortFromSession(s),
 		"fast_service":        session.InferFastServiceFromSession(s),
+		"context_limit":       session.SessionContextLimit(s),
 		"plan_mode":           s.PlanMode,
 		"shell":               h.commandShellForSession(s),
 		"name":                s.Name,
@@ -893,6 +896,10 @@ func (h *HTTPHandler) sessionListResponse(s *session.Session) map[string]any {
 		"updated_at":          s.UpdatedAt,
 		"closed_at":           s.ClosedAt,
 	}
+	if h.AppContext != nil {
+		applyPendingSettings(response, h.AppContext.GetSessionStreamHub().GetPendingUserExchange(s.Key))
+	}
+	return response
 }
 
 func (h *HTTPHandler) configuredShells() []commandexec.ShellSpec {

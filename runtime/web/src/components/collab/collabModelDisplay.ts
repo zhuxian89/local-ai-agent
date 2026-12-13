@@ -1,4 +1,4 @@
-import { getAgentDefaults } from "../../services/agentDefaults";
+import { getAgentDefaults, modelForSubmission } from "../../services/agentDefaults";
 import { agentDisplayName } from "../../services/agentSetup";
 import type { AgentStatus } from "../../services/agents";
 import type { CollabMemberSlot } from "../../services/collab";
@@ -192,10 +192,12 @@ export function normalizeSlotForSubmission(
   slot: CollabMemberSlot,
   agents: AgentStatus[],
 ): CollabMemberSlot {
+  const effort = resolveEffectiveSlotEffort(slot, agents);
+  const agent = agents.find((item) => item.name === slot.agent);
   return {
     ...slot,
-    model: `${slot.model || ""}`.trim(),
-    effort: resolveEffectiveSlotEffort(slot, agents),
+    model: modelForSubmission(agent, slot.model?.trim() || "", effort),
+    effort,
   };
 }
 

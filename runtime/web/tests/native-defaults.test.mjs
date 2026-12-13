@@ -21,6 +21,16 @@ test("new conversations keep native model defaults and use first mode, high effo
   assert.equal(sandbox.exports.getAgentDefaults({name: "acp", default_model_id: "saved"}).model, "saved");
 });
 
+test("only model-specific options pin the native default for submission", () => {
+  const { modelForSubmission } = sandbox.exports;
+  const agent = { default_model_id: "astra", current_model_id: "other" };
+  assert.equal(modelForSubmission(agent, "", "high"), "");
+  assert.equal(modelForSubmission(agent, "", "persistent"), "astra");
+  assert.equal(modelForSubmission(agent, "", "high", 872000), "astra");
+  assert.equal(modelForSubmission(agent, "explicit", "persistent"), "explicit");
+  assert.equal(modelForSubmission({ current_model_id: "astra" }, "", "persistent"), "astra");
+});
+
 test("effort defaults respect the selected model's supported values", () => {
   const agent = {name: "acp", default_model_id: "normal", default_effort: "medium", efforts: ["low", "medium", "high"], models: [
     {id: "normal", supportEffort: true},

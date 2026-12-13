@@ -52,6 +52,7 @@ type Session struct {
 }
 
 type Exchange struct {
+	ContextLimit     int                       `json:"context_limit,omitempty"`
 	Seq              int                       `json:"seq"`
 	Role             string                    `json:"role"`
 	MemberSlotID     string                    `json:"member_slot_id,omitempty"`
@@ -302,6 +303,13 @@ func InferEffortFromSession(s *Session) string {
 		return ""
 	}
 	return strings.TrimSpace(s.Exchanges[len(s.Exchanges)-1].Effort)
+}
+
+func SessionContextLimit(s *Session) int {
+	if s == nil || len(s.Exchanges) == 0 {
+		return 0
+	}
+	return s.Exchanges[len(s.Exchanges)-1].ContextLimit
 }
 
 // InferFastServiceFromSession derives the latest fast-service setting from session data.

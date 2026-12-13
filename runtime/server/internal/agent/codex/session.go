@@ -22,6 +22,7 @@ type OpenOptions struct {
 	Mode                  string
 	Effort                string
 	FastService           string
+	ModelContextWindow    int
 	PlanMode              bool
 	ReadOnly              bool
 	Probe                 bool
@@ -54,6 +55,7 @@ func (r *Runtime) OpenSession(_ context.Context, opts OpenOptions) (types.Sessio
 		Model:                 strings.TrimSpace(opts.Model),
 		ModelReasoningEffort:  codexsdk.ModelReasoningEffort(strings.TrimSpace(opts.Effort)),
 		FastService:           strings.TrimSpace(opts.FastService),
+		ModelContextWindow:    opts.ModelContextWindow,
 		WorkingDirectory:      opts.RootPath,
 		DeveloperInstructions: strings.TrimSpace(opts.DeveloperInstructions),
 		ApprovalHandler: func(req codexsdk.ApprovalRequest) (codexsdk.ApprovalDecision, error) {

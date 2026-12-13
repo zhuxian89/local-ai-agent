@@ -156,13 +156,13 @@ export function RequirementPane({
     cloneElement(composer, {
       readOnly: true,
       onModelSelectionChange: rememberSelection,
-      onSendMessage: async (message, _mode, agent, model, _permission, effort, fastService) => {
-        await act("message", { text: message, agent, model, effort, fast_service: fastService });
+      onSendMessage: async (message, _mode, agent, model, _permission, effort, fastService, _shell, contextLimit) => {
+        await act("message", { text: message, agent, model, effort, fast_service: fastService, context_limit: contextLimit });
       },
     });
   const reviewing = !!state.review_run_id;
   const confirmReview = (
-    <button type="button" className="collab-btn-primary" disabled={busy} onClick={() => void act("confirm_review")}>
+    <button type="button" className="collab-btn-primary" disabled={busy} onClick={() => void act("confirm_review", modelSelection.current)}>
       确认并再审一轮
     </button>
   );

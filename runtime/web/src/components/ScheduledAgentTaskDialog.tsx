@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AgentIcon } from "./AgentIcon";
 import { AgentSelector } from "./AgentSelector";
 import { renderToolIcon } from "./stream/ToolCallCard";
+import { modelForSubmission } from "../services/agentDefaults";
 import type { AgentStatus } from "../services/agents";
 import type { SessionItem } from "./SessionList";
 import {
@@ -541,7 +542,7 @@ export function ScheduledAgentTaskDialog({
         enabled: form.enabled,
         task_cron: form.task_cron,
         agent: form.agent,
-        model: form.model,
+        model: modelForSubmission(agents.find((item) => item.name === form.agent), form.model, form.effort),
         mode: form.mode,
         effort: form.effort,
         fast_service: form.fast_service,

@@ -15,6 +15,33 @@ const session = (key, root = "root") => ({
   exchanges: [],
 });
 
+test("scheduled tasks save the native default model when persistent is selected", async (t) => {
+  let saved;
+  const page = await mount(t, `
+    import { ScheduledAgentTaskDialog } from "./src/components/ScheduledAgentTaskDialog";
+    const agents = [{ name: "codex", protocol: "codex-sdk", available: true, installed: true,
+      default_model_id: "astra", models: [{ id: "astra", supportEffort: true, efforts: ["high", "persistent"] }] }];
+    function Fixture() {
+      return <ScheduledAgentTaskDialog open rootId="root" session={{ key: "s", name: "Daily" }}
+        agents={agents} onClose={() => {}} />;
+    }`, request => {
+    if (request.method() === "POST" && request.url().endsWith("/api/scheduled-agent-tasks")) {
+      saved = request.postDataJSON();
+      return { task: saved };
+    }
+    return { tasks: [] };
+  });
+  await page.locator("textarea").fill("Summarize changes");
+  await page.locator('button[title*="codex"]').first().click();
+  await page.locator('[data-agent-row="codex"] > button').first().click();
+  await page.getByRole("button", { name: /^Reasoning effort/ }).click();
+  await page.getByRole("button", { name: "persistent", exact: true }).click();
+  await page.locator("textarea").click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => saved?.model).toBe("astra");
+  assert.equal(saved.effort, "persistent");
+});
+
 test("session navigation ignores late history from a previous selection", async (t) => {
   const page = await mount(t, sessionFixture, () => ({}));
   await page.waitForFunction(() => window.sessionFixture);
@@ -63,7 +90,7 @@ test("sending uses the visible session and composer model instead of another bou
   await page.waitForFunction(() => window.sessionFixture);
   await page.evaluate(
     ([s, d]) => window.sessionFixture.seed(s, d),
-    [session("visible"), session("drawer")],
+    [{ ...session("visible"), effort: "persistent", context_limit: 872000 }, session("drawer")],
   );
   await expect(page.getByTestId("selection")).toHaveText("visible");
   await page.evaluate(() => {
@@ -79,7 +106,10 @@ test("sending uses the visible session and composer model instead of another bou
     "codex",
     "new-model",
   ]);
+  assert.ok(!sent[7], "an unsupported model must not inherit persistent");
+  assert.equal(sent[12], 0);
   const pending = await page.evaluate(() => window.sessionFixture.snapshot());
+  assert.equal(pending.selected.context_limit, 0);
   assert.equal(pending.selected.pending, true);
   assert.equal(
     pending.cache["root::visible"].exchanges.at(-1).content,
@@ -106,11 +136,13 @@ test("a failed new-session send removes its optimistic tab, selection and cache 
   const page = await mount(t, sessionFixture, () => ({}));
   await page.waitForFunction(() => window.sessionFixture);
   await page.evaluate(() => {
-    void window.sessionFixture.send("New conversation", "chat", "codex");
+    void window.sessionFixture.send("New conversation", "chat", "codex", "extended", undefined, "persistent", "off", undefined, 872000);
   });
   await page.waitForFunction(() => window.sent.length === 1);
   await expect(page.getByTestId("selection")).toHaveText(/^pending-/);
   const pending = await page.evaluate(() => window.sessionFixture.snapshot());
+  assert.equal(pending.selected.context_limit, 872000);
+  assert.deepEqual(await page.evaluate(() => [window.sent[0][7], window.sent[0][12]]), ["persistent", 872000]);
   const tempKey = pending.selected.key;
   assert.equal(pending.tabs.root[0].key, tempKey);
   assert.equal(

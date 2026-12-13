@@ -8,6 +8,7 @@ export type QueuedUserMessage = {
   model?: string;
   mode?: string;
   effort?: string;
+  context_limit?: number;
   fast_service?: string;
   content: string;
   timestamp: string;
@@ -60,6 +61,7 @@ export type Session = {
   shell?: string;
   mode?: string;
   effort?: string;
+  context_limit?: number;
   fast_service?: string;
   plan_mode?: boolean;
   name: string;
@@ -81,6 +83,7 @@ export type Session = {
     model_display_name?: string;
     mode?: string;
     effort?: string;
+    context_limit?: number;
     fast_service?: string;
     content?: string;
     context_window?: {

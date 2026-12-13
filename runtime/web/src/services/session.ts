@@ -648,7 +648,7 @@ class SessionService {
 
   // Explicit continuation, not replay of a potentially side-effectful request.
   // Keep the lock through acceptance until the authoritative user-message event.
-  async continueFailedSession(rootId: string, session: Partial<Pick<Session, "key" | "session_key" | "agent" | "model" | "mode" | "effort" | "fast_service">> & { type?: string; pending?: boolean }, content: string): Promise<boolean> {
+  async continueFailedSession(rootId: string, session: Partial<Pick<Session, "key" | "session_key" | "agent" | "model" | "mode" | "effort" | "fast_service" | "context_limit">> & { type?: string; pending?: boolean }, content: string): Promise<boolean> {
     const sessionKey = session.key || session.session_key || "";
     const key = this.eventCursorKey(rootId, sessionKey);
     const failure = this.failedSessions.get(key);
@@ -662,7 +662,7 @@ class SessionService {
     try {
       const sent = await this.sendMessage(rootId, sessionKey, content, session.type === "plugin" ? "plugin" : "chat",
         session.agent, session.model, session.mode, session.effort, session.fast_service,
-        undefined, undefined, requestId);
+        undefined, undefined, requestId, session.context_limit);
       if (sent) return true;
     } catch {
       // A failed dispatch must leave a usable manual action, never an auto retry.
@@ -768,6 +768,7 @@ class SessionService {
     context?: Record<string, unknown>,
     shell?: string,
     requestId = this.createRequestId("msg"),
+    contextLimit?: number,
   ): Promise<boolean> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       console.warn("[session/send] blocked", {
@@ -796,6 +797,7 @@ class SessionService {
         agent_mode: agentMode,
         effort,
         fast_service: fastService,
+        context_limit: contextLimit || undefined,
         shell,
         terminal_cols: type === "command" ? estimateCommandTerminalCols() : undefined,
         context: this.compactContext(sessionKey, context),

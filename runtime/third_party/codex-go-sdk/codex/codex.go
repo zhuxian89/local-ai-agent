@@ -219,6 +219,7 @@ func buildThreadForkParams(sourceThreadID string, options types.ThreadForkOption
 		Model:                 strings.TrimSpace(options.Model),
 		ModelProvider:         strings.TrimSpace(options.ModelProvider),
 		FastService:           options.FastService,
+		ModelContextWindow:    options.ModelContextWindow,
 		WorkingDirectory:      strings.TrimSpace(options.WorkingDirectory),
 		DeveloperInstructions: strings.TrimSpace(options.DeveloperInstructions),
 		SandboxMode:           string(options.SandboxMode),
@@ -230,7 +231,12 @@ func buildThreadForkParams(sourceThreadID string, options types.ThreadForkOption
 	}
 	appendThreadContextParams(params, args, args.ModelProvider)
 	if effort := strings.TrimSpace(args.ModelReasoningEffort); effort != "" {
-		params["config"] = map[string]interface{}{"model_reasoning_effort": effort}
+		config, _ := params["config"].(map[string]any)
+		if config == nil {
+			config = make(map[string]any)
+			params["config"] = config
+		}
+		config["model_reasoning_effort"] = effort
 	}
 	return params
 }

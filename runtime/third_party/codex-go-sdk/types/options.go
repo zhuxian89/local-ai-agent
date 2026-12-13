@@ -211,6 +211,8 @@ type ThreadOptions struct {
 	//   "on"  - force service_tier="fast"
 	//   "off" - explicitly clear service_tier
 	FastService string
+	// ModelContextWindow overrides the app-server thread window in tokens. Zero keeps the CLI default.
+	ModelContextWindow int
 	// ModelReasoningEffort is the reasoning effort for the model
 	ModelReasoningEffort ModelReasoningEffort
 	// NetworkAccessEnabled enables network access

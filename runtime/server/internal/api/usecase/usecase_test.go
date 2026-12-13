@@ -23,6 +23,102 @@ import (
 	"mindfs/server/internal/turndiff"
 )
 
+func TestValidateModelSpecificOptions(t *testing.T) {
+	models := []agenttypes.ModelInfo{
+		{ID: "extended", DefaultContext: 272000, MaxContext: 872000, Efforts: []string{"high", "persistent"}},
+		{ID: "regular", Efforts: []string{"high"}},
+	}
+	for _, tc := range []struct {
+		model, effort string
+		limit         int
+		valid         bool
+	}{
+		{"extended", "persistent", 872000, true},
+		{"extended", "high", 1050000, false},
+		{"regular", "persistent", 0, false},
+		{"regular", "high", 872000, false},
+		{"regular", "high", 0, true},
+	} {
+		err := validateModelOptions(models, "codex", tc.model, tc.effort, tc.limit)
+		if (err == nil) != tc.valid {
+			t.Errorf("%+v: %v", tc, err)
+		}
+	}
+	current := &session.Session{Exchanges: []session.Exchange{{Model: "extended", Effort: "persistent"}}}
+	_, _, effort := resolveEffectiveRuntimeOptions("codex", current, "regular", "", "", false, false)
+	if effort != "" {
+		t.Errorf("inherited effort %q", effort)
+	}
+}
+
+func TestNativeModelSpecificDefaults(t *testing.T) {
+	status := agent.Status{DefaultModelID: "extended", CurrentModelID: "regular", DefaultFastService: "on",
+		Models: []agenttypes.ModelInfo{{ID: "extended", Efforts: []string{"persistent"}, DefaultContext: 272000, MaxContext: 872000}, {ID: "regular"}}}
+	for _, in := range []SendMessageInput{{Agent: "codex", Effort: "persistent"}, {Agent: "codex", ContextLimit: 872000}} {
+		applyMessageRuntimeDefaultsFromStatus(&in, status, true)
+		if in.Model != "extended" || in.FastService != "" {
+			t.Fatalf("incorrect native options: %+v", in)
+		}
+		if err := validateModelOptions(status.Models, in.Agent, in.Model, in.Effort, in.ContextLimit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status.DefaultModelID = ""
+	in := SendMessageInput{Agent: "codex", Effort: "persistent"}
+	applyMessageRuntimeDefaultsFromStatus(&in, status, true)
+	if in.Model != "regular" || validateModelOptions(status.Models, in.Agent, in.Model, in.Effort, 0) == nil {
+		t.Fatal("unsupported default must still fail validation")
+	}
+}
+
+func TestCopyForkHistoryPreservesEarlierModelOptions(t *testing.T) {
+	ctx := context.Background()
+	manager := session.NewManager(rootfs.NewRootInfo("root", "root", t.TempDir()))
+	defer manager.Shutdown()
+	create := func(model string) *session.Session {
+		t.Helper()
+		s, err := manager.Create(ctx, session.CreateInput{Type: session.TypeChat, Agent: "codex", Model: model})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	source := create("regular")
+	source.Exchanges = []session.Exchange{
+		{Seq: 1, Role: "user", Model: "extended", Content: "first", Effort: "persistent", ContextLimit: 872000},
+		{Seq: 2, Role: "agent", Model: "extended", Content: "answer", Effort: "persistent", ContextLimit: 872000,
+			ModelDisplayName: "Astra", MemberSlotID: "reviewer", ContextWindow: &agenttypes.ContextWindow{ModelContextWindow: 828400}},
+		{Seq: 3, Role: "agent", Model: "regular", Content: "latest", Effort: "high"},
+	}
+	fork := func(from *session.Session, seq int) *session.Session {
+		t.Helper()
+		target, _, err := resolveForkTarget(from, seq)
+		if err != nil {
+			t.Fatal(err)
+		}
+		to := create(resolveForkModel(from, target))
+		if _, err := copyForkHistory(ctx, manager, from, to, seq, "codex"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := manager.Get(ctx, to.Key, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	first := fork(source, 3)
+	if first.Model != "regular" || session.SessionContextLimit(first) != 0 {
+		t.Fatal("first fork changed the latest model")
+	}
+	second := fork(first, 2)
+	last := second.Exchanges[1]
+	if second.Model != "extended" || second.Exchanges[0].Model != "extended" || last.Model != "extended" ||
+		last.Effort != "persistent" || last.ContextLimit != 872000 || last.Agent != "codex" ||
+		last.ModelDisplayName != "Astra" || last.MemberSlotID != "reviewer" || last.ContextWindow == nil || last.ContextWindow.ModelContextWindow != 828400 {
+		t.Fatalf("earlier turn changed after second fork: %+v", second)
+	}
+}
+
 func TestSaveUploadedFilesDefaultsToAttachmentDirAndRenamesConflicts(t *testing.T) {
 	rootDir := t.TempDir()
 	root := rootfs.NewRootInfo("mindfs", "mindfs", rootDir)

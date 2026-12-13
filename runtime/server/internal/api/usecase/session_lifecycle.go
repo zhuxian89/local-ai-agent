@@ -142,17 +142,18 @@ func (s *Service) ForkSession(ctx context.Context, in ForkSessionInput) (ForkSes
 		agentCtxSeq = 0
 	}
 	sess, err := pool.GetOrCreate(openCtx, agenttypes.OpenSessionInput{
-		SessionKey:     agentPoolSessionKey(created.Key, agentName),
-		AgentName:      agentName,
-		Model:          resolveForkModel(current, target),
-		Mode:           strings.TrimSpace(target.Mode),
-		Effort:         strings.TrimSpace(target.Effort),
-		FastService:    strings.TrimSpace(target.FastService),
-		PlanMode:       current.PlanMode,
-		RootPath:       root.RootPath,
-		AgentSessionID: "",
-		AgentCtxSeq:    agentCtxSeq,
-		ForkPoint:      forkPoint,
+		SessionKey:         agentPoolSessionKey(created.Key, agentName),
+		AgentName:          agentName,
+		Model:              resolveForkModel(current, target),
+		Mode:               strings.TrimSpace(target.Mode),
+		Effort:             strings.TrimSpace(target.Effort),
+		FastService:        strings.TrimSpace(target.FastService),
+		ModelContextWindow: target.ContextLimit,
+		PlanMode:           current.PlanMode,
+		RootPath:           root.RootPath,
+		AgentSessionID:     "",
+		AgentCtxSeq:        agentCtxSeq,
+		ForkPoint:          forkPoint,
 	})
 	if err != nil {
 		_ = manager.Delete(ctx, created.Key)
@@ -288,11 +289,11 @@ func copyForkHistory(ctx context.Context, manager *session.Manager, from, to *se
 		if exchange.Seq <= 0 || exchange.Seq > maxSeq {
 			continue
 		}
-		agentName := strings.TrimSpace(exchange.Agent)
-		if agentName == "" {
-			agentName = strings.TrimSpace(fallbackAgent)
+		exchange.Agent = strings.TrimSpace(exchange.Agent)
+		if exchange.Agent == "" {
+			exchange.Agent = strings.TrimSpace(fallbackAgent)
 		}
-		if err := manager.AddExchangeForAgentAt(ctx, to, exchange.Role, exchange.Content, agentName, exchange.Mode, exchange.Effort, exchange.FastService, exchange.Timestamp); err != nil {
+		if err := manager.AppendExchange(to, exchange); err != nil {
 			return copied, err
 		}
 		copied++

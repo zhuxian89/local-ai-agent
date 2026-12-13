@@ -11,6 +11,50 @@ import (
 	"testing"
 )
 
+func TestRequirementContextSelection(t *testing.T) {
+	ctx := context.Background()
+	store, _, _ := meetingTestStore(t)
+	runner := &meetingTestRunner{fakeCollabRunner: &fakeCollabRunner{store: store, rootPath: newTestGitRepo(t)}}
+	turns := make(chan StageTurnRequest, 4)
+	runner.respond = func(_ context.Context, req StageTurnRequest) (string, error) {
+		turns <- req
+		return "ok", nil
+	}
+	svc := NewService(nil, runner)
+	start, err := svc.StartRequirement(ctx, ModeQuick, StartMeetingInput{StartQuickRunInput: StartQuickRunInput{
+		RootID: "demo", TaskPrompt: "start", Members: []MemberSlot{
+			{SlotID: "primary", Role: RoleImplementer, Agent: "codex"},
+			{SlotID: "reviewer", Role: RoleReviewer, Agent: "codex"},
+		},
+	}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(want int) {
+		t.Helper()
+		d := waitForRunCondition(t, svc, "demo", start.Run.ID, func(d RunDetail) bool { return d.Run.Status == RunStatusWaitingUser })
+		req := <-turns
+		if req.ContextLimit != want || d.Run.Steps[0].Requirement.ContextLimit != want {
+			t.Fatalf("turn limit %d, stored %d, want %d", req.ContextLimit, d.Run.Steps[0].Requirement.ContextLimit, want)
+		}
+	}
+	check(0)
+	for _, a := range []RequirementAction{
+		{Action: "message", Text: "continue", Revision: 1, Agent: "codex", Model: "extended", Effort: "persistent", ContextLimit: 872000},
+		{Action: "generate", Revision: 2},
+		{Action: "message", Text: "default", Revision: 2, Version: 1, Agent: "codex", Model: "regular", Effort: "high"},
+	} {
+		if _, err := svc.ActOnRequirement(ctx, "demo", start.Run.ID, a); err != nil {
+			t.Fatal(err)
+		}
+		if a.Action == "generate" {
+			check(872000)
+		} else {
+			check(a.ContextLimit)
+		}
+	}
+}
+
 func TestRequirementConfirmedFileHandoff(t *testing.T) {
 	otherModel := &RequirementModel{Agent: "discussion", Model: "standalone", Effort: "low", FastService: "on"}
 	for _, test := range []struct {

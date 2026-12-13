@@ -38,7 +38,7 @@ type Options = {
     effort?: string,
     fastService?: "" | "on" | "off",
     planMode?: boolean,
-    shell?: string,
+    contextLimit?: number,
   ) => void;
   setBoundSessionForRoot: (
     rootID: string | null | undefined,
@@ -141,6 +141,7 @@ export function useMessageSending({
       effort?: string,
       fastService?: "" | "on" | "off",
       shell?: string,
+      contextLimit = 0,
     ) => {
       const activeRoot = currentRootIdRef.current;
       if (!activeRoot) return;
@@ -224,8 +225,8 @@ export function useMessageSending({
           (effectiveAgent === previousAgent ? (session as any).mode || "" : "");
         effectiveEffort =
           effort ||
-          (effectiveAgent === previousAgent
-            ? (session as any).effort || ""
+          (effectiveAgent === previousAgent && session.effort !== "persistent"
+            ? session.effort || ""
             : "");
         effectiveFastService =
           fastService ||
@@ -244,6 +245,8 @@ export function useMessageSending({
           effectiveAgentMode,
           effectiveEffort,
           effectiveFastService,
+          undefined,
+          contextLimit,
         );
         session = {
           ...(session as any),
@@ -252,6 +255,7 @@ export function useMessageSending({
           mode: effectiveAgentMode,
           effort: effectiveEffort,
           fast_service: effectiveFastService,
+          context_limit: contextLimit,
           shell: effectiveShell,
         } as Session;
         setBoundSessionForRoot(activeRoot, targetSessionKey);
@@ -279,6 +283,7 @@ export function useMessageSending({
             mode: effectiveAgentMode,
             effort: effectiveEffort,
             fast_service: effectiveFastService,
+            context_limit: contextLimit,
             shell: effectiveShell,
             plan_mode: pendingPlanMode || messageRequestsPlanMode,
             name: t("session.new"),
@@ -439,6 +444,7 @@ export function useMessageSending({
         mode: effectiveAgentMode,
         effort: effectiveEffort,
         fast_service: effectiveFastService,
+        context_limit: contextLimit,
         content: message,
         timestamp: now,
         pending_ack: true,
@@ -461,6 +467,7 @@ export function useMessageSending({
               mode: effectiveAgentMode,
               effort: effectiveEffort,
               fast_service: effectiveFastService,
+              context_limit: contextLimit,
               shell: effectiveShell,
             } as SessionItem;
           }),
@@ -474,6 +481,7 @@ export function useMessageSending({
         agentMode: effectiveAgentMode,
         effort: effectiveEffort,
         fastService: effectiveFastService,
+        contextLimit,
         shell: effectiveShell,
         message,
         timestamp: now,
@@ -494,6 +502,7 @@ export function useMessageSending({
           mode: effectiveAgentMode,
           effort: effectiveEffort,
           fast_service: effectiveFastService,
+          context_limit: contextLimit,
           shell: effectiveShell,
           updated_at: now,
         } as Session;
@@ -509,6 +518,7 @@ export function useMessageSending({
           agentMode: effectiveAgentMode,
           effort: effectiveEffort,
           fastService: effectiveFastService,
+          contextLimit,
           shell: effectiveShell,
           message,
           timestamp: now,
@@ -625,6 +635,7 @@ export function useMessageSending({
         context,
         effectiveShell || undefined,
         requestId,
+        contextLimit,
       );
       if (sent && applyPendingPlanPrefix) {
         setPendingPlanMode(false);

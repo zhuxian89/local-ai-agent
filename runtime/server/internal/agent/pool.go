@@ -281,6 +281,7 @@ func (p *Pool) openSession(ctx context.Context, protocol Protocol, def Definitio
 			Mode:                  in.Mode,
 			Effort:                in.Effort,
 			FastService:           in.FastService,
+			ModelContextWindow:    in.ModelContextWindow,
 			PlanMode:              in.PlanMode,
 			ReadOnly:              in.ReadOnly,
 			Probe:                 in.Probe,

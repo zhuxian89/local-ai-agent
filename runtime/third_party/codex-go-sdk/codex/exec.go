@@ -44,6 +44,7 @@ type CodexExecArgs struct {
 	DisableSkills         bool
 	OutputSchemaFile      string
 	FastService           string
+	ModelContextWindow    int
 	ModelReasoningEffort  string
 	Context               context.Context
 	NetworkAccessEnabled  bool

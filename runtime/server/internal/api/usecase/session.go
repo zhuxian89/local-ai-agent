@@ -30,6 +30,7 @@ type StreamToolActivityObserver interface {
 }
 
 type SendMessageInput struct {
+	ContextLimit           int
 	RootID                 string
 	RuntimeRootPath        string
 	Key                    string
@@ -308,7 +309,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	if current.Type == session.TypeCommand {
 		return s.sendCommandMessage(turnCtx, in, manager, current)
 	}
-	if err := s.validateAgentModel(in.Agent, in.Model); err != nil {
+	if err := s.validateAgentModel(in.Agent, in.Model, in.Effort, in.ContextLimit); err != nil {
 		log.Printf("[session/model] validate.error root=%s session=%s agent=%s model=%q err=%v", in.RootID, in.Key, strings.TrimSpace(in.Agent), strings.TrimSpace(in.Model), err)
 		return err
 	}
@@ -338,7 +339,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		// must not replace the user's configured developer instructions.
 		includeReplyTipsInUserMessage = false
 	}
-	sess, agentCtxSeq, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, in.Agent, in.Model, resolvedMode, in.Effort, in.FastService, readOnly, in.ExplicitRuntimeOptions, rootAbs, developerInstructions, func() {
+	sess, agentCtxSeq, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, in.Agent, in.Model, resolvedMode, in.Effort, in.FastService, in.ContextLimit, readOnly, in.ExplicitRuntimeOptions, rootAbs, developerInstructions, func() {
 		if in.OnUpdate != nil {
 			in.OnUpdate(agenttypes.Event{
 				Type: agenttypes.EventTypeRecovery,
@@ -674,6 +675,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	}
 	modelDisplayName := s.resolveExchangeModelDisplayName(in.Agent, resolvedModel)
 	exchangeCtx := session.WithExchangeModelDisplayName(ctx, modelDisplayName)
+	exchangeCtx = session.WithExchangeContextLimit(exchangeCtx, in.ContextLimit)
 	if err := manager.UpdateModel(ctx, current, resolvedModel); err != nil {
 		return err
 	}
@@ -759,7 +761,7 @@ func (s *Service) RunTransientSlashCommand(ctx context.Context, in RunTransientS
 			return errors.New("slash command agent does not match session agent")
 		}
 	}
-	if err := s.validateAgentModel(agentName, in.Model); err != nil {
+	if err := s.validateAgentModel(agentName, in.Model, in.Effort, 0); err != nil {
 		return err
 	}
 	agentPool := s.Registry.GetAgentPool()
@@ -769,7 +771,7 @@ func (s *Service) RunTransientSlashCommand(ctx context.Context, in RunTransientS
 	root := manager.Root()
 	rootAbs, _ := root.RootDir()
 	readOnly := session.IsReadOnlySession(current)
-	sess, _, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, agentName, in.Model, in.Mode, in.Effort, in.FastService, readOnly, false, rootAbs, "", nil)
+	sess, _, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, agentName, in.Model, in.Mode, in.Effort, in.FastService, session.SessionContextLimit(current), readOnly, false, rootAbs, "", nil)
 	if err != nil {
 		return err
 	}

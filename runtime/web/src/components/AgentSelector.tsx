@@ -8,7 +8,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { AgentIcon } from "./AgentIcon";
-import type { AgentStatus } from "../services/agents";
+import type { AgentModelInfo, AgentStatus } from "../services/agents";
 import { useI18n } from "../i18n";
 import { AgentSetupGuide } from "./AgentSetupGuide";
 import { AgentSelectorRow } from "./AgentSelectorRow";
@@ -24,6 +24,8 @@ type AgentSelectorProps = {
   model?: string;
   mode?: string;
   effort?: string;
+  contextLimit?: number;
+  onContextLimitChange?: (limit: number) => void;
   fastService?: "" | "on" | "off";
   agents: AgentStatus[];
   onAgentChange: (agent: string, model?: string) => void;
@@ -84,6 +86,8 @@ export function AgentSelector({
   model = "",
   mode = "",
   effort = "",
+  contextLimit,
+  onContextLimitChange,
   fastService = "",
   agents,
   onAgentChange,
@@ -899,6 +903,14 @@ export function AgentSelector({
                     ) : null}
                   </>
                 ) : null}
+                {onContextLimitChange && submenuSelectedModel?.maxContext && submenuAgentStatus.name === agent ? (
+                  <ContextSection
+                    key={submenuSelectedModel.id}
+                    model={submenuSelectedModel}
+                    limit={contextLimit}
+                    onChange={onContextLimitChange}
+                  />
+                ) : null}
                 {submenuSupportsServiceTier ? (
                   <>
                     <SectionHeader
@@ -970,6 +982,36 @@ export function AgentSelector({
         </AgentMenuPortal>
       )}
     </div>
+  );
+}
+
+function ContextSection({ model, limit, onChange }: {
+  model: AgentModelInfo;
+  limit?: number;
+  onChange: (value: number) => void;
+}) {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const { defaultContext, maxContext, effectiveContextPercent: percent } = model;
+  if (!defaultContext || !maxContext || maxContext <= defaultContext) return null;
+  const choices = [
+    { value: 0, label: t("agent.defaultContext"), tokens: defaultContext },
+    { value: maxContext, label: t("agent.longContext"), tokens: maxContext },
+  ];
+  return (
+    <>
+      <SectionHeader title={t("agent.contextWindow")} expanded={expanded} topBorder
+        value={limit === maxContext ? choices[1].label : choices[0].label}
+        onToggle={() => setExpanded(value => !value)} />
+      {expanded && choices.map(({ value, label, tokens }) => (
+        <button key={value} type="button" aria-pressed={value === limit}
+          style={sectionItemStyle(value === limit, value > 0)} onClick={() => onChange(value)}>
+          <span style={{ fontSize: "13px", fontWeight: 500 }}>
+            {label}{percent ? " · " + Math.round((tokens * percent / 100) / 1000) + "K" : ""}
+          </span>
+        </button>
+      ))}
+    </>
   );
 }
 

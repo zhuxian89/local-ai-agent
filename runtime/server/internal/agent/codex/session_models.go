@@ -19,6 +19,12 @@ func (s *session) isReadOnly() bool {
 	return s.readOnly
 }
 
+func (s *session) ThreadSettings() (effort string, contextLimit int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return string(s.threadOpts.ModelReasoningEffort), s.threadOpts.ModelContextWindow
+}
+
 func (s *session) SetModel(_ context.Context, model string) error {
 	if s == nil || s.client == nil {
 		return errors.New("codex session not initialized")
@@ -111,10 +117,11 @@ func ListBuiltinModels(ctx context.Context, command string, args []string, baseE
 		_ = os.RemoveAll(tmpHome)
 	}()
 
+	env := buildBuiltinCodexEnv(os.Environ(), baseEnv, tmpHome)
 	client := newClient(OpenOptions{
 		Command: command,
 		Args:    args,
-		Env:     buildBuiltinCodexEnv(os.Environ(), baseEnv, tmpHome),
+		Env:     env,
 	})
 	defer func() {
 		_ = client.Close()
@@ -125,6 +132,9 @@ func ListBuiltinModels(ctx context.Context, command string, args []string, baseE
 		return nil, err
 	}
 	models, _ := mapCodexModels(resp.Data)
+	if err := loadContextLimits(ctx, command, env, models); err != nil {
+		log.Printf("[codex/models] context limits unavailable: %v", err)
+	}
 	return models, nil
 }
 

@@ -133,6 +133,23 @@ func TestSessionCloseRequiresConfirmedUnload(t *testing.T) {
 	}
 }
 
+func TestContextLimitsRequireMatchingExpandableModel(t *testing.T) {
+	models := []agenttypes.ModelInfo{{ID: "fixed"}, {ID: "extended"}, {ID: "relay"}}
+	err := applyContextLimits([]byte(`{"models":[
+		{"slug":"extended","context_window":500000,"max_context_window":872000,"effective_context_window_percent":95},
+		{"slug":"fixed","context_window":272000,"max_context_window":272000}
+	]}`), models)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if models[0].MaxContext != 0 || models[2].MaxContext != 0 {
+		t.Fatalf("unexpected context choices: %+v", models)
+	}
+	if m := models[1]; m.DefaultContext != 500000 || m.MaxContext != 872000 || m.EffectiveContextPercent != 95 {
+		t.Fatalf("missing context choices: %+v", m)
+	}
+}
+
 func TestCodexListModelsParamsIncludesHiddenModels(t *testing.T) {
 	params := codexListModelsParams()
 	if params.IncludeHidden == nil {

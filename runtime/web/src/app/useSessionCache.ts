@@ -491,7 +491,7 @@ export function useSessionCache({
       effort?: string,
       fastService?: "" | "on" | "off",
       planMode?: boolean,
-      shell?: string,
+      contextLimit?: number,
     ) => {
       if (!rootID || !sessionKey || !agent) return;
       const hasPlanMode = typeof planMode === "boolean";
@@ -505,6 +505,7 @@ export function useSessionCache({
           mode: agentMode || "",
           effort: effort || "",
           fast_service: fastService || "",
+          ...(contextLimit !== undefined ? { context_limit: contextLimit } : {}),
           ...(hasPlanMode ? { plan_mode: planMode } : {}),
           updated_at: new Date().toISOString(),
         } as Session;
@@ -521,6 +522,7 @@ export function useSessionCache({
           mode: agentMode || "",
           effort: effort || "",
           fast_service: fastService || "",
+          ...(contextLimit !== undefined ? { context_limit: contextLimit } : {}),
           ...(hasPlanMode ? { plan_mode: planMode } : {}),
         } as SessionItem;
       });
@@ -533,6 +535,7 @@ export function useSessionCache({
           (current as any).mode !== (agentMode || "") ||
           (current as any).effort !== (effort || "") ||
           ((current as any).fast_service || "") !== (fastService || "") ||
+          (contextLimit !== undefined && current.context_limit !== contextLimit) ||
           (hasPlanMode && !!(current as any).plan_mode !== planMode))
       ) {
         setDrawerSessionForRoot(rootID, {
@@ -542,6 +545,7 @@ export function useSessionCache({
           mode: agentMode || "",
           effort: effort || "",
           fast_service: fastService || "",
+          ...(contextLimit !== undefined ? { context_limit: contextLimit } : {}),
           ...(hasPlanMode ? { plan_mode: planMode } : {}),
         } as Session);
       }

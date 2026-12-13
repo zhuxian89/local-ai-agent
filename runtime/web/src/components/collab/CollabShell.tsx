@@ -54,7 +54,6 @@ import {
   normalizeSlotAfterAgentChange,
   normalizeSlotForSubmission,
   resolveCollabModelInfo,
-  resolveEffectiveSlotEffort,
 } from "./collabModelDisplay";
 
 function showToast(message: string, severity: "info" | "error") {
@@ -754,6 +753,7 @@ export function CollabShell({
           model: sessionStep.model || "",
           effort: sessionStep.effort || "",
           fast_service: sessionStep.requirement?.fast_service,
+          context_limit: sessionStep.requirement?.context_limit,
           source: sessionStep.read_only ? "collab_review" : "collab_stage",
         });
       }
@@ -977,14 +977,15 @@ export function CollabShell({
       const resolvedMembers = draftMembers.map((slot) =>
         normalizeSlotForSubmission(slot, agents),
       );
+      const requirementModel = requirementSlot && normalizeSlotForSubmission(requirementSlot, agents);
       const created = await collabService.startQuickRun({
         ...(understand[draftMode] ? {
           understand_requirement: true,
-          requirement_model: requirementSlot && {
-            agent: requirementSlot.agent,
-            model: requirementSlot.model,
-            effort: resolveEffectiveSlotEffort(requirementSlot, agents),
-            fast_service: requirementSlot.fast_service,
+          requirement_model: requirementModel && {
+            agent: requirementModel.agent,
+            model: requirementModel.model,
+            effort: requirementModel.effort,
+            fast_service: requirementModel.fast_service,
           },
         } : {}),
         ...(draftMode === "group" ? { mode: draftMode, final_author_slot_id: meetingAuthor, max_rounds: meetingRounds, topic_mode: "multi" } : {}),

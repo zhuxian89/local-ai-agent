@@ -53,6 +53,18 @@ func (h *WSHandler) broadcastRelatedFileChange(change fs.RelatedFileEvent) {
 	h.broadcastWS(resp)
 }
 
+func sessionNameUpdated(rootID string, sess *session.Session) WSResponse {
+	return WSResponse{
+		Type: "session.meta.updated",
+		Payload: map[string]any{
+			"root_id": rootID,
+			"session": map[string]any{
+				"key": sess.Key, "name": sess.Name, "updated_at": sess.UpdatedAt,
+			},
+		},
+	}
+}
+
 func (h *WSHandler) broadcastSessionMetaUpdated(rootID string, sess *session.Session) {
 	if sess == nil {
 		h.broadcastWS(WSResponse{Type: "session.meta.updated"})
@@ -74,6 +86,7 @@ func (h *WSHandler) broadcastSessionMetaUpdated(rootID string, sess *session.Ses
 				"mode":                session.InferModeFromSession(sess),
 				"effort":              session.InferEffortFromSession(sess),
 				"fast_service":        session.InferFastServiceFromSession(sess),
+				"context_limit":       session.SessionContextLimit(sess),
 				"plan_mode":           sess.PlanMode,
 				"related_worktree":    sess.RelatedWorktree,
 				"pinned_at":           sess.PinnedAt,

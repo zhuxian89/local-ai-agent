@@ -29,6 +29,7 @@ export type SessionItem = {
   task_id?: string;
   mode?: string;
   effort?: string;
+  context_limit?: number;
   fast_service?: "" | "on" | "off";
   plan_mode?: boolean;
   scope?: string;
@@ -59,6 +60,7 @@ export type SessionItem = {
     model_display_name?: string;
     mode?: string;
     effort?: string;
+    context_limit?: number;
     fast_service?: "" | "on" | "off";
     context_window?: {
       totalTokens: number;
@@ -172,6 +174,7 @@ export function toSessionItem(
       normalizeFastService(
         latestExchangeText(session?.exchanges, "fast_service"),
       ),
+    context_limit: session?.context_limit ?? 0,
     plan_mode:
       typeof session?.plan_mode === "boolean" ? session.plan_mode : false,
     scope: typeof session?.scope === "string" ? session.scope : "",
@@ -232,6 +235,7 @@ export type Exchange = {
   model_display_name?: string;
   mode?: string;
   effort?: string;
+  context_limit?: number;
   fast_service?: "" | "on" | "off";
   content?: string;
   thought_id?: string;
@@ -254,6 +258,7 @@ export type PendingSend = {
   model?: string;
   agentMode?: string;
   effort?: string;
+  contextLimit?: number;
   fastService?: "" | "on" | "off";
   shell?: string;
   message: string;

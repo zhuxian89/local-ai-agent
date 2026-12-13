@@ -57,7 +57,6 @@ type sessionMessageJob struct {
 	TerminalCols    int
 	User            PendingUserMessage
 	ClientCtx       usecase.ClientContext
-	ExcludeClientID string
 	Queued          bool
 }
 

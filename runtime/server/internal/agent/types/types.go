@@ -116,6 +116,7 @@ type OpenSessionInput struct {
 	Mode                  string
 	Effort                string
 	FastService           string
+	ModelContextWindow    int
 	PlanMode              bool
 	ReadOnly              bool
 	Probe                 bool
@@ -266,12 +267,15 @@ type ExternalSessionDisplayProjector interface {
 }
 
 type ModelInfo struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Description   string   `json:"description,omitempty"`
-	Hidden        bool     `json:"hidden,omitempty"`
-	SupportEffort bool     `json:"supportEffort,omitempty"`
-	Efforts       []string `json:"efforts,omitempty"`
+	DefaultContext          int      `json:"defaultContext,omitempty"`
+	MaxContext              int      `json:"maxContext,omitempty"`
+	EffectiveContextPercent int      `json:"effectiveContextPercent,omitempty"`
+	ID                      string   `json:"id"`
+	Name                    string   `json:"name"`
+	Description             string   `json:"description,omitempty"`
+	Hidden                  bool     `json:"hidden,omitempty"`
+	SupportEffort           bool     `json:"supportEffort,omitempty"`
+	Efforts                 []string `json:"efforts,omitempty"`
 }
 
 type ModelList struct {

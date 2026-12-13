@@ -186,6 +186,12 @@ func exchangeModelDisplayNameFromContext(ctx context.Context) string {
 	return strings.TrimSpace(value)
 }
 
+type exchangeContextLimitKey struct{}
+
+func WithExchangeContextLimit(ctx context.Context, limit int) context.Context {
+	return context.WithValue(ctx, exchangeContextLimitKey{}, limit)
+}
+
 type exchangeMemberSlotContextKey struct{}
 
 func WithExchangeMemberSlot(ctx context.Context, slotID string) context.Context {
@@ -204,19 +210,36 @@ func exchangeMemberSlot(ctx context.Context) string {
 }
 
 func (m *Manager) AddExchangeForAgent(ctx context.Context, session *Session, role, content, agent, mode, effort, fastService string) error {
-	return m.addExchangeForAgentAt(ctx, session, role, content, agent, mode, effort, fastService, time.Time{})
+	return m.AddExchangeForAgentAt(ctx, session, role, content, agent, mode, effort, fastService, time.Time{})
 }
 
 func (m *Manager) AddExchangeForAgentAt(ctx context.Context, session *Session, role, content, agent, mode, effort, fastService string, timestamp time.Time) error {
-	return m.addExchangeForAgentAt(ctx, session, role, content, agent, mode, effort, fastService, timestamp)
+	var contextLimit int
+	if ctx != nil {
+		contextLimit, _ = ctx.Value(exchangeContextLimitKey{}).(int)
+	}
+	return m.AppendExchange(session, Exchange{
+		ContextLimit:     contextLimit,
+		Role:             role,
+		MemberSlotID:     exchangeMemberSlot(ctx),
+		Agent:            strings.TrimSpace(agent),
+		ModelDisplayName: exchangeModelDisplayNameFromContext(ctx),
+		Mode:             strings.TrimSpace(mode),
+		Effort:           strings.TrimSpace(effort),
+		ContextWindow:    cloneContextWindow(exchangeContextWindow(ctx)),
+		FastService:      fastService,
+		Content:          content,
+		Timestamp:        timestamp.UTC(),
+	})
 }
 
-func (m *Manager) addExchangeForAgentAt(ctx context.Context, session *Session, role, content, agent, mode, effort, fastService string, timestamp time.Time) error {
+// AppendExchange assigns a local sequence and preserves the model of a copied turn.
+func (m *Manager) AppendExchange(session *Session, record Exchange) error {
 	if session == nil || strings.TrimSpace(session.Key) == "" {
 		return errors.New("session required")
 	}
-	normalizedRole := strings.ToLower(strings.TrimSpace(role))
-	if strings.TrimSpace(content) == "" && normalizedRole != "agent" && normalizedRole != "assistant" {
+	normalizedRole := strings.ToLower(strings.TrimSpace(record.Role))
+	if strings.TrimSpace(record.Content) == "" && normalizedRole != "agent" && normalizedRole != "assistant" {
 		return nil
 	}
 	m.mu.Lock()
@@ -229,38 +252,25 @@ func (m *Manager) addExchangeForAgentAt(ctx context.Context, session *Session, r
 	if session.ClosedAt != nil {
 		session.ClosedAt = nil
 	}
-	resolvedAgent := strings.TrimSpace(agent)
-	nextSeq := len(session.Exchanges) + 1
-	ts := timestamp.UTC()
-	if ts.IsZero() {
-		ts = m.now().UTC()
+	record.Seq = len(session.Exchanges) + 1
+	if record.Model == "" {
+		record.Model = session.Model
 	}
-	record := Exchange{
-		Seq:              nextSeq,
-		Role:             role,
-		MemberSlotID:     exchangeMemberSlot(ctx),
-		Agent:            resolvedAgent,
-		Model:            session.Model,
-		ModelDisplayName: exchangeModelDisplayNameFromContext(ctx),
-		Mode:             strings.TrimSpace(mode),
-		Effort:           strings.TrimSpace(effort),
-		ContextWindow:    cloneContextWindow(exchangeContextWindow(ctx)),
-		FastService:      fastService,
-		Content:          content,
-		Timestamp:        ts,
+	if record.Timestamp.IsZero() {
+		record.Timestamp = m.now().UTC()
 	}
 	if err := m.appendExchange(session.Key, record); err != nil {
-		log.Printf("[session/store] append.error session=%s seq=%d role=%s agent=%s err=%v", session.Key, record.Seq, role, resolvedAgent, err)
+		log.Printf("[session/store] append.error session=%s seq=%d role=%s agent=%s err=%v", session.Key, record.Seq, record.Role, record.Agent, err)
 		return err
 	}
 	session.Exchanges = append(session.Exchanges, record)
 	session.UpdatedAt = record.Timestamp
-	if resolvedAgent != "" {
+	if record.Agent != "" {
 		if session.AgentCtxSeq == nil {
 			session.AgentCtxSeq = map[string]int{}
 		}
-		if _, ok := session.AgentCtxSeq[resolvedAgent]; !ok {
-			session.AgentCtxSeq[resolvedAgent] = 0
+		if _, ok := session.AgentCtxSeq[record.Agent]; !ok {
+			session.AgentCtxSeq[record.Agent] = 0
 		}
 	}
 	if err := m.upsertSessionMetaUnsafe(session); err != nil {

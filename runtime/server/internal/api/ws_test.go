@@ -403,6 +403,52 @@ func TestStreamHubUnfreezeQueueAllowsAutomaticPop(t *testing.T) {
 	}
 }
 
+func TestSessionNameUpdatedDoesNotResetTurnOptions(t *testing.T) {
+	sess := &session.Session{Key: "first", Name: "new name", Model: "previous"}
+	meta := sessionNameUpdated("root", sess).Payload["session"].(map[string]any)
+	if meta["key"] != sess.Key || meta["name"] != sess.Name || meta["updated_at"] != sess.UpdatedAt || len(meta) != 3 {
+		t.Fatalf("rename should only change the title and timestamp: %+v", meta)
+	}
+}
+
+func TestQueuedContextLimitSurvivesReconnectAndReset(t *testing.T) {
+	hub := NewStreamHub(nil)
+	hub.EnqueueSessionMessage("root", "s", "Session", QueuedUserMessage{
+		ID: "queued", PendingUserMessage: PendingUserMessage{Agent: "codex", Model: "extended", Mode: "read-only", Effort: "persistent", FastService: "off", ContextLimit: 872000, Content: "continue"},
+	})
+	next, _, ok := hub.PopQueuedSessionMessage("s", "")
+	if !ok {
+		t.Fatal("missing queued turn")
+	}
+	hub.broadcastStartedMessage("root", "s", "chat", "Session", next.PendingUserMessage, true)
+	pending := hub.GetPendingUserExchange("s")
+	if pending == nil || pending.Effort != "persistent" || pending.ContextLimit != 872000 {
+		t.Fatalf("pending turn lost settings: %+v", pending)
+	}
+	handler := &HTTPHandler{AppContext: &AppContext{streamHub: hub}}
+	current := &session.Session{Key: "s", Type: session.TypeChat, Model: "previous"}
+	response := func(turn *session.Exchange) map[string]any {
+		return handler.sessionResponse(context.Background(), "root", current, turn, agenttypes.ContextWindow{}, nil)
+	}
+	if _, ok := response(nil)["context_limit"]; ok {
+		t.Fatal("empty history delta must preserve cached setting")
+	}
+	current.Exchanges = []session.Exchange{{Role: "agent", Agent: "claude", Model: "previous", Mode: "default", Effort: "high", FastService: "on"}}
+	for _, got := range []map[string]any{response(pending), handler.sessionListResponse(current)} {
+		if got["agent"] != "codex" || got["model"] != "extended" || got["effort"] != "persistent" ||
+			got["mode"] != "read-only" || got["fast_service"] != "off" || got["context_limit"] != 872000 {
+			t.Fatalf("mixed pending and previous turn settings: %+v", got)
+		}
+	}
+	if got := response(&session.Exchange{Model: "regular"})["context_limit"]; got != 0 {
+		t.Fatalf("pending reset lost: %v", got)
+	}
+	current.Exchanges = []session.Exchange{*pending, {Role: "user"}}
+	if got := response(nil)["context_limit"]; got != 0 {
+		t.Fatalf("default not restored: %v", got)
+	}
+}
+
 func TestStreamHubSetPendingUserAtUsesProvidedTimestamp(t *testing.T) {
 	hub := NewStreamHub(nil)
 	want := time.Date(2026, 7, 29, 10, 0, 0, int(456*time.Millisecond), time.UTC)

@@ -140,6 +140,7 @@ func (s *AppContext) RunStageTurn(ctx context.Context, req collab.StageTurnReque
 		Mode:                   req.PermissionMode,
 		Effort:                 req.Effort,
 		FastService:            req.FastService,
+		ContextLimit:           req.ContextLimit,
 		PlanMode:               &planMode,
 		ReadOnly:               req.ReadOnly,
 		DeveloperInstructions:  req.DeveloperInstructions,
@@ -156,7 +157,11 @@ func (s *AppContext) RunStageTurn(ctx context.Context, req collab.StageTurnReque
 			if m := strings.TrimSpace(start.Model); m != "" {
 				resolvedModel = m
 			}
-			s.BroadcastSessionUserMessageAt(req.RootID, sessionKey, session.TypeChat, sessionName, req.Agent, start.Model, start.Mode, start.Effort, start.FastService, false, req.Prompt, userTimestamp, start.BaseExchangeSeq)
+			s.ClearTaskAuxFlagsForSession(req.RootID, sessionKey)
+			s.GetSessionStreamHub().broadcastStartedMessage(req.RootID, sessionKey, session.TypeChat, sessionName, PendingUserMessage{
+				Agent: req.Agent, Model: start.Model, Mode: start.Mode, Effort: start.Effort, FastService: start.FastService,
+				ContextLimit: req.ContextLimit, Content: req.Prompt, Timestamp: userTimestamp,
+			}, false, start.BaseExchangeSeq)
 		},
 		OnUpdate: func(update agenttypes.Event) {
 			updateTracker.Begin()

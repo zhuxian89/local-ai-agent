@@ -43,6 +43,12 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
       default_model_id: agent + "-1",
       models: [{ id: agent + "-1" }],
     }));
+    Object.assign(agents[0].models[0], {
+      supportEffort: true, efforts: ["high", "persistent"],
+      defaultContext: 272000, maxContext: 872000, effectiveContextPercent: 95,
+    });
+    const discussionAgent = phone ? "gemini" : "codex";
+    const submitted = [];
     const touch = () => new Date().toISOString();
     await page.route("https://req.test/**", async (route) => {
       const request = route.request(),
@@ -98,9 +104,13 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
           state = requirement.run.steps[0].requirement;
         assert.equal(body.revision, state.revision);
         requirement.run.updated_at = touch();
+        if (body.action === "message" || body.action === "generate") {
+          submitted.push([body.action, body.model, body.effort, body.context_limit]);
+          state.context_limit = body.context_limit;
+        }
         if (body.action === "message") {
           assert.match(body.text, /从原消息/);
-          assert.equal(body.agent, "gemini");
+          assert.equal(body.agent, discussionAgent);
           state.revision++;
         } else if (body.action === "generate") {
           state.document_revision = state.revision;
@@ -184,9 +194,14 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
     await check.check();
     await expect(picker).toContainText(meeting ? "codex-1" : "claude-1");
     await picker.getByRole("button").click();
-    await page.locator('[data-agent-row="gemini"] button').first().click();
-    await page.getByRole("button", { name: "gemini-1", exact: true }).click();
-    await expect(picker).toContainText("gemini-1");
+    await page.locator(`[data-agent-row="${discussionAgent}"] button`).first().click();
+    if (phone) {
+      await page.getByRole("button", { name: "gemini-1", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: /^思考强度/ }).click();
+      await page.getByRole("button", { name: "persistent", exact: true }).click();
+    }
+    await expect(picker).toContainText(discussionAgent + "-1");
     if (meeting) {
       await page.locator(".meeting-picker-person").nth(1).click();
       await expect(picker).toContainText("gemini-1");
@@ -194,8 +209,9 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
     await page.locator(".collab-setup-wrap textarea").fill("保留会话位置");
     await page.getByRole("button", { name: "开始需求理解" }).click();
     await expect(page.locator(".requirement-pane")).toBeVisible();
-    assert.equal(start.requirement_model.agent, "gemini");
-    assert.equal(start.requirement_model.model, "gemini-1");
+    assert.equal(start.requirement_model.agent, discussionAgent);
+    assert.equal(start.requirement_model.model, discussionAgent + "-1");
+    if (!phone) assert.equal(start.requirement_model.effort, "persistent");
     assert.deepEqual(start.members.map(({agent}) => agent), ["codex", "claude"]);
     assert.ok(start.members.every(member => !member.model));
     if (meeting) assert.equal(start.final_author_slot_id, start.members[1].slot_id);
@@ -209,6 +225,14 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
     }
     await expect(pane.getByText(/检测到工作区文件变更/)).toHaveCount(0);
     await expect(pane.getByText("此时还不会开始执行")).toBeVisible();
+    if (!phone) {
+      await pane.locator('[data-onboarding="agent-selector"] > button').click();
+      await page.getByRole("button", { name: /^思考强度/ }).click();
+      await page.getByRole("button", { name: "persistent", exact: true }).click();
+      await page.getByRole("button", { name: /^上下文/ }).click();
+      await page.getByRole("button", { name: "长上下文 · 828K" }).click();
+      await page.keyboard.press("Escape");
+    }
     await pane.getByRole("button", { name: "整理需求文档", exact: true }).click();
     const document = pane.getByRole("textbox", { name: "需求确认文档正文" });
     await expect(document).toHaveValue(doc);
@@ -222,6 +246,10 @@ test("需求理解：手机快速模式与会议使用双行输入框，需求�
     await expect(pane.getByRole("button", { name: "确认并开始" + name })).toBeDisabled();
     await pane.getByRole("button", { name: "重新整理" }).click();
     await expect(pane.getByText("需求确认文档 · 第 2 版")).toBeVisible();
+    if (!phone) {
+      assert.deepEqual(submitted, ["generate", "message", "generate"].map(action =>
+        [action, "codex-1", "persistent", 872000]));
+    }
     await document.fill(confirmed);
     await pane.getByRole("button", { name: "确认并开始" + name }).click();
     await expect(page.locator(".collab-pane-title").first()).toContainText("交接后的运行");

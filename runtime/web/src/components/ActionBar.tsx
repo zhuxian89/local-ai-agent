@@ -6,7 +6,7 @@ import { type SessionMode } from "./ModeSelector";
 import { ModeSelector } from "./ModeSelector";
 import { AgentSelector } from "./AgentSelector";
 import { PermissionSelector } from "./PermissionSelector";
-import { getAgentDefaults } from "../services/agentDefaults";
+import { getAgentDefaults, modelForSubmission } from "../services/agentDefaults";
 import { nativePermissionChoices } from "../services/nativePermissions";
 import { fetchAgents, fetchShells, probeAgent, restartAgent, type AgentStatus, type ShellStatus } from "../services/agents";
 import { refreshAgentModels } from "../services/agentModelRefresh";
@@ -90,6 +90,7 @@ export function ActionBar({
   const [agent, setAgent] = useState("");
   const [model, setModel] = useState("");
   const [agentMode, setAgentMode] = useState("");
+  const [contextLimit, setContextLimit] = useState(0);
   const [effort, setEffort] = useState("");
   const [fastService, setFastService] = useState<"" | "on" | "off">("");
   const [agents, setAgents] = useState<AgentStatus[]>([]);
@@ -183,6 +184,7 @@ export function ActionBar({
   useEffect(() => {
     const sessionKey = currentSession?.key || currentSession?.session_key || null;
     if (!currentSession) {
+      if (syncedSessionSignatureRef.current) setContextLimit(0);
       syncedSessionSignatureRef.current = "";
       return;
     }
@@ -193,7 +195,8 @@ export function ActionBar({
     const nextAgentMode = currentSession.mode || "";
     const nextEffort = currentSession.effort || "";
     const nextFastService = (currentSession.fast_service || "") as "" | "on" | "off";
-    const signature = `${sessionKey || ""}::${nextMode}::${nextAgent}::${nextModel}::${nextShell}::${nextAgentMode}::${nextEffort}::${nextFastService}`;
+    const nextContextLimit = currentSession.context_limit || 0;
+    const signature = `${sessionKey || ""}::${nextMode}::${nextAgent}::${nextModel}::${nextShell}::${nextAgentMode}::${nextEffort}::${nextFastService}::${nextContextLimit}`;
     if (syncedSessionSignatureRef.current === signature) {
       return;
     }
@@ -205,6 +208,7 @@ export function ActionBar({
     setAgentMode(nextAgentMode);
     setEffort(nextEffort);
     setFastService(nextFastService);
+    setContextLimit(nextContextLimit);
   }, [currentSession]);
 
   useEffect(() => {
@@ -258,27 +262,30 @@ export function ActionBar({
   const selectedDefaults = getAgentDefaults(selectedAgent, model);
   const permissionChoices = compactWorkbench && !readOnly ? nativePermissionChoices(selectedAgent) : [];
   const effectiveAgentMode = agentMode || selectedDefaults.mode || permissionChoices[0]?.id || "";
-  const selectedModelInfo =
-    (selectedAgent?.models ?? []).find((item) => item.id === model)
-    || (selectedAgent?.models ?? []).find(
-      (item) => item.id === (selectedAgent?.default_model_id || selectedAgent?.current_model_id),
-    );
+  const selectedModelId = model || selectedAgent?.default_model_id || selectedAgent?.current_model_id;
+  const selectedModelInfo = selectedAgent?.models?.find((item) => item.id === selectedModelId);
+  const effectiveContextLimit = mode !== "command" && selectedModelInfo?.maxContext === contextLimit ? contextLimit : 0;
   const availableEfforts = selectedModelInfo?.efforts ?? selectedAgent?.efforts ?? [];
   const supportsEffort =
     availableEfforts.length > 0 && !!selectedModelInfo?.supportEffort;
   const supportsServiceTier = !!selectedAgent?.supports_fast_service;
-  const effectiveEffort = effort || selectedDefaults.effort;
+  const effectiveEffort = availableEfforts.includes(effort) ? effort : selectedDefaults.effort;
   const effectiveFastService = fastService || selectedDefaults.fastService;
+  const submissionModel = modelForSubmission(selectedAgent, model, supportsEffort ? effectiveEffort : undefined, effectiveContextLimit);
   useEffect(() => {
-    if (agent) onModelSelectionChange?.({ agent, model, effort: supportsEffort ? effectiveEffort : undefined,
-      fast_service: supportsServiceTier ? effectiveFastService : undefined });
-  }, [agent, model, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, onModelSelectionChange]);
+    if (agent) onModelSelectionChange?.({
+      agent, model: submissionModel, effort: supportsEffort ? effectiveEffort : undefined,
+      fast_service: supportsServiceTier ? effectiveFastService : undefined,
+      context_limit: effectiveContextLimit,
+    });
+  }, [agent, submissionModel, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, effectiveContextLimit, onModelSelectionChange]);
   const planModeActive = (!!currentSession?.plan_mode || pendingPlanMode) && mode !== "command";
   const planSessionKey = currentSession?.key || currentSession?.session_key || "";
   const planRootId = currentSession?.root_id || currentRootId || "";
   const sessionHistoryKey = currentSession?.key || currentSession?.session_key || "";
 
   useEffect(() => {
+    if (!selectedAgent || selectedAgent.probe_pending) return;
     if (!supportsEffort) {
       if (effort) {
         setEffort("");
@@ -288,7 +295,7 @@ export function ActionBar({
     if (effort && !availableEfforts.includes(effort)) {
       setEffort(selectedDefaults.effort);
     }
-  }, [supportsEffort, effort, availableEfforts, selectedDefaults.effort]);
+  }, [selectedAgent, supportsEffort, effort, availableEfforts, selectedDefaults.effort]);
 
   useEffect(() => {
     if (!supportsServiceTier) {
@@ -568,11 +575,12 @@ export function ActionBar({
         payload,
         mode,
         mode === "command" ? "" : agent,
-        model || undefined,
+        submissionModel || undefined,
         effectiveAgentMode || undefined,
         supportsEffort ? effectiveEffort || undefined : undefined,
         supportsServiceTier ? effectiveFastService : undefined,
         mode === "command" ? shell || undefined : undefined,
+        effectiveContextLimit,
       );
       editorRef.current?.clear();
       setSerializedInput("");
@@ -603,7 +611,7 @@ export function ActionBar({
         requestAnimationFrame(() => editorRef.current?.focus());
       }
     }
-  }, [voiceBusy, serializedInput, pendingAttachments, isConnected, sending, mode, agent, currentRootId, planSessionKey, planRootId, onSetPlanMode, isMobile, model, effectiveAgentMode, onSendMessage, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, shell, t, compactWorkbench, selectedAgent?.installed]);
+  }, [voiceBusy, serializedInput, pendingAttachments, isConnected, sending, mode, agent, currentRootId, planSessionKey, planRootId, onSetPlanMode, isMobile, submissionModel, effectiveContextLimit, effectiveAgentMode, onSendMessage, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, shell, t, compactWorkbench, selectedAgent?.installed]);
 
   const handleCancel = useCallback(async () => {
     const sessionKey = currentSession?.key;
@@ -740,6 +748,7 @@ export function ActionBar({
     setAgentMode(defaults.mode);
     setEffort(defaults.effort);
     setFastService(defaults.fastService);
+    setContextLimit(0);
     syncedSessionSignatureRef.current = "";
   }, [agent, agents]);
 
@@ -1369,12 +1378,17 @@ export function ActionBar({
                     model={model}
                     mode={effectiveAgentMode}
                     effort={effectiveEffort}
+                    contextLimit={effectiveContextLimit}
+                    onContextLimitChange={setContextLimit}
                     agents={agents}
                     onAgentChange={(nextAgent, nextModel) => {
                       const nextStatus = agents.find((item) => item.name === nextAgent);
                       const defaults = getAgentDefaults(nextStatus, nextModel);
                       setAgent(nextAgent);
                       setModel(nextModel || defaults.model);
+                      const targetId = nextModel || nextStatus?.default_model_id || nextStatus?.current_model_id;
+                      const target = nextStatus?.models?.find(item => item.id === targetId);
+                      setContextLimit(nextAgent === agent && effectiveContextLimit ? target?.maxContext || 0 : 0);
                       if (nextAgent !== agent) {
                         setAgentMode(defaults.mode);
                         setEffort(defaults.effort);

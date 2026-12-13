@@ -16,6 +16,7 @@ const ModeRequirement = "requirement"
 
 // The run snapshot belongs to the destination. Only the step's model changes during the conversation.
 type RequirementState struct {
+	ContextLimit     int      `json:"context_limit,omitempty"`
 	FastService      string   `json:"fast_service,omitempty"`
 	Attachments      []string `json:"attachments,omitempty"`
 	Revision         int      `json:"revision"`
@@ -30,6 +31,7 @@ type RequirementState struct {
 }
 
 type RequirementAction struct {
+	ContextLimit     int          `json:"context_limit,omitempty"`
 	FastService      string       `json:"fast_service,omitempty"`
 	AlternateMembers []MemberSlot `json:"alternate_members,omitempty"`
 	Action           string       `json:"action"`
@@ -150,7 +152,7 @@ func (s *Service) requirementTurn(store *Store, id, rootID, prompt string, summa
 		var result StageTurnResult
 		result, err = s.runner.RunStageTurn(ctx, StageTurnRequest{
 			RootID: rootID, SessionKey: step.SessionKey, Agent: step.Agent, Model: step.Model,
-			Effort: step.Effort, FastService: step.Requirement.FastService, ReadOnly: true,
+			Effort: step.Effort, FastService: step.Requirement.FastService, ContextLimit: step.Requirement.ContextLimit, ReadOnly: true,
 			DeveloperInstructions: requirementInstructions, Prompt: prompt, StreamFilter: filter,
 		})
 		if result.ResolvedModel != "" {
@@ -292,6 +294,7 @@ func (s *Service) ActOnRequirement(ctx context.Context, rootID, id string, in Re
 		return s.handoffRequirement(ctx, store, root, &run, in)
 	}
 	if in.Agent != "" {
+		state.ContextLimit = in.ContextLimit
 		step.Agent, step.Model, step.Effort, state.FastService = in.Agent, in.Model, in.Effort, in.FastService
 	}
 	run.Status, step.Status, run.ErrorMessage = RunStatusRunning, StepStatusRunning, ""

@@ -154,7 +154,7 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 					return
 				}
 				log.Printf("[session-name] async.broadcast root=%s session=%s name=%q", rootID, sessionKey, updated.Name)
-				h.broadcastSessionMetaUpdated(rootID, updated)
+				h.broadcastWS(sessionNameUpdated(rootID, updated))
 			}(rootID, key, agentName, content)
 		}
 	} else if current, err := uc.GetSession(ctx, usecase.GetSessionInput{RootID: rootID, Key: key}); err == nil && current != nil {
@@ -188,14 +188,15 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 	}
 	clientCtx := parseClientContext(req.Payload, rootID)
 	userMessage := PendingUserMessage{
-		Agent:       agentName,
-		Model:       model,
-		Mode:        agentMode,
-		Effort:      effort,
-		FastService: fastService,
-		PlanMode:    planMode,
-		Content:     content,
-		Timestamp:   userTimestamp,
+		Agent:        agentName,
+		Model:        model,
+		Mode:         agentMode,
+		Effort:       effort,
+		FastService:  fastService,
+		ContextLimit: getInt(req.Payload, "context_limit"),
+		PlanMode:     planMode,
+		Content:      content,
+		Timestamp:    userTimestamp,
 	}
 	job := sessionMessageJob{
 		RootID:          rootID,
@@ -208,7 +209,6 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 		TerminalCols:    terminalCols,
 		User:            userMessage,
 		ClientCtx:       clientCtx,
-		ExcludeClientID: clientID,
 	}
 	if sessionType != session.TypeCommand {
 		queue, queued := streamHub.reserveOrQueueSessionMessage(rootID, key, sessionName, QueuedUserMessage{
@@ -399,6 +399,7 @@ func (h *WSHandler) runSessionMessage(job sessionMessageJob) {
 		Mode:            job.User.Mode,
 		Effort:          job.User.Effort,
 		FastService:     job.User.FastService,
+		ContextLimit:    job.User.ContextLimit,
 		PlanMode:        &job.User.PlanMode,
 		Shell:           job.Shell,
 		TerminalCols:    job.TerminalCols,
@@ -407,7 +408,9 @@ func (h *WSHandler) runSessionMessage(job sessionMessageJob) {
 		ClientCtx:       job.ClientCtx,
 		OnStart: func(start usecase.MessageStart) {
 			h.AppContext.ClearTaskAuxFlagsForSession(rootID, key)
-			streamHub.BroadcastSessionUserMessageAt(rootID, key, job.SessionType, job.SessionName, job.User.Agent, start.Model, start.Mode, start.Effort, start.FastService, job.User.PlanMode, job.User.Content, job.User.Timestamp, job.ExcludeClientID, job.Queued, start.BaseExchangeSeq)
+			user := job.User
+			user.Model, user.Mode, user.Effort, user.FastService = start.Model, start.Mode, start.Effort, start.FastService
+			streamHub.broadcastStartedMessage(rootID, key, job.SessionType, job.SessionName, user, job.Queued, start.BaseExchangeSeq)
 		},
 		OnUpdate: func(update agenttypes.Event) {
 			updateTracker.Begin()

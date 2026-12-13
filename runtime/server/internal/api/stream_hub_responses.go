@@ -2,7 +2,6 @@ package api
 
 import (
 	"strings"
-	"time"
 )
 
 func buildSessionStreamResponse(rootID, sessionKey string, event *StreamEvent) WSResponse {
@@ -58,22 +57,23 @@ func buildSlashCommandDoneResponse(rootID, sessionKey, command, requestID string
 	}
 }
 
-func buildSessionUserMessageResponse(rootID, sessionKey, sessionType, sessionName, agentName, model, mode, effort, fastService string, planMode bool, content string, timestamp time.Time, queued bool) WSResponse {
+func buildSessionUserMessageResponse(rootID, sessionKey, sessionType, sessionName string, msg *PendingUserMessage, queued bool) WSResponse {
 	queueState := "active"
 	if queued {
 		queueState = "dequeued"
 	}
 	sessionPayload := map[string]any{
-		"key":          sessionKey,
-		"type":         sessionType,
-		"agent":        agentName,
-		"model":        model,
-		"mode":         mode,
-		"effort":       effort,
-		"fast_service": fastService,
-		"plan_mode":    planMode,
-		"created_at":   timestamp,
-		"updated_at":   timestamp,
+		"key":           sessionKey,
+		"type":          sessionType,
+		"agent":         msg.Agent,
+		"model":         msg.Model,
+		"mode":          msg.Mode,
+		"effort":        msg.Effort,
+		"fast_service":  msg.FastService,
+		"context_limit": msg.ContextLimit,
+		"plan_mode":     msg.PlanMode,
+		"created_at":    msg.Timestamp,
+		"updated_at":    msg.Timestamp,
 	}
 	if strings.TrimSpace(sessionName) != "" {
 		sessionPayload["name"] = sessionName
@@ -85,16 +85,17 @@ func buildSessionUserMessageResponse(rootID, sessionKey, sessionType, sessionNam
 			"session_key": sessionKey,
 			"session":     sessionPayload,
 			"exchange": map[string]any{
-				"role":         "user",
-				"agent":        agentName,
-				"model":        model,
-				"mode":         mode,
-				"effort":       effort,
-				"fast_service": fastService,
-				"content":      content,
-				"timestamp":    timestamp,
-				"queued":       queued,
-				"queue_state":  queueState,
+				"role":          "user",
+				"agent":         msg.Agent,
+				"model":         msg.Model,
+				"mode":          msg.Mode,
+				"effort":        msg.Effort,
+				"fast_service":  msg.FastService,
+				"context_limit": msg.ContextLimit,
+				"content":       msg.Content,
+				"timestamp":     msg.Timestamp,
+				"queued":        queued,
+				"queue_state":   queueState,
 			},
 		},
 	}

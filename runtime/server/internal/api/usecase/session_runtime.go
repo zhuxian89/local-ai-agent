@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,17 +24,17 @@ func applyMessageRuntimeDefaultsFromStatus(
 	in.Model = ""
 	in.Effort = strings.TrimSpace(in.Effort)
 	in.FastService = strings.TrimSpace(in.FastService)
-	if status.Protocol == agent.ProtocolCodexSDK || status.Protocol == agent.ProtocolClaudeSDK || in.Agent == "codex" || in.Agent == "claude" {
-		// Cached discovery data and previous session preferences are not a
-		// user override for a new native CLI session.
-		return
-	}
-	if !statusOK {
+	native := status.Protocol == agent.ProtocolCodexSDK || status.Protocol == agent.ProtocolClaudeSDK || in.Agent == "codex" || in.Agent == "claude"
+	// A saved task can specify a model-specific option with the CLI default.
+	if !statusOK || (native && in.Effort != "persistent" && in.ContextLimit == 0) {
 		return
 	}
 	in.Model = strings.TrimSpace(status.DefaultModelID)
 	if in.Model == "" {
 		in.Model = strings.TrimSpace(status.CurrentModelID)
+	}
+	if native {
+		return
 	}
 	if in.Effort == "" {
 		in.Effort = strings.TrimSpace(status.DefaultEffort)
@@ -47,17 +48,21 @@ func (s *Service) applyMessageRuntimeDefaults(in *SendMessageInput) {
 	if in == nil || strings.TrimSpace(in.Model) != "" {
 		return
 	}
+	status, ok := s.runtimeAgentStatus(in.Agent)
+	applyMessageRuntimeDefaultsFromStatus(in, status, ok)
+}
+
+func (s *Service) runtimeAgentStatus(agentName string) (agent.Status, bool) {
 	if s == nil || s.Registry == nil || s.Registry.GetProber() == nil {
-		applyMessageRuntimeDefaultsFromStatus(in, agent.Status{}, false)
-		return
+		return agent.Status{}, false
 	}
-	status, ok := s.Registry.GetProber().GetStatus(strings.TrimSpace(in.Agent))
+	status, ok := s.Registry.GetProber().GetStatus(strings.TrimSpace(agentName))
 	if ok {
 		if prefs := s.Registry.GetPreferences(); prefs != nil {
 			status = prefs.ApplyAgentDefaults([]agent.Status{status})[0]
 		}
 	}
-	applyMessageRuntimeDefaultsFromStatus(in, status, ok)
+	return status, ok
 }
 
 func sendMessageUserTimestamp(in SendMessageInput, fallback time.Time) time.Time {
@@ -80,6 +85,7 @@ func (s *Service) ensureAgentSession(
 	mode string,
 	effort string,
 	fastService string,
+	contextLimit int,
 	readOnly bool,
 	explicitOptions bool,
 	rootAbs string,
@@ -114,9 +120,15 @@ func (s *Service) ensureAgentSession(
 		currentPlanMode = current.PlanMode
 	}
 	if existing, existingReadOnly, ok := pool.GetWithReadOnly(poolSessionKey); ok {
+		// The last exchange may belong to another agent sharing this conversation.
+		existingLimit := 0
+		if thread, ok := existing.(interface{ ThreadSettings() (string, int) }); ok {
+			currentEffort, existingLimit = thread.ThreadSettings()
+			currentModel = existing.CurrentModel()
+		}
 		resetToDefault := explicitOptions && ((currentModel != "" && nextModel == "") || (!readOnly && currentMode != "" && nextMode == ""))
 		if existingReadOnly == readOnly && !resetToDefault && !shouldReopenSessionForSetting(pool, agentName, currentEffort, nextEffort) &&
-			currentFastService == nextFastService {
+			currentFastService == nextFastService && existingLimit == contextLimit {
 			if current != nil && currentModel != nextModel {
 				log.Printf("[session/model] switch.detected session=%s agent=%s from=%q to=%q action=set_runtime_model", current.Key, agentName, currentModel, nextModel)
 				if err := existing.SetModel(ctx, nextModel); err != nil {
@@ -184,7 +196,7 @@ func (s *Service) ensureAgentSession(
 			}
 			return existing, currentSeq, nil
 		}
-		log.Printf("[session/settings] reopen.detected session=%s agent=%s effort_from=%q effort_to=%q fast_service_from=%q fast_service_to=%q read_only_from=%t read_only_to=%t action=resume_runtime_session", current.Key, agentName, currentEffort, nextEffort, currentFastService, nextFastService, existingReadOnly, readOnly)
+		log.Printf("[session/settings] reopen.detected session=%s agent=%s effort_from=%q effort_to=%q fast_service_from=%q fast_service_to=%q context_limit_from=%d context_limit_to=%d read_only_from=%t read_only_to=%t action=resume_runtime_session", current.Key, agentName, currentEffort, nextEffort, currentFastService, nextFastService, existingLimit, contextLimit, existingReadOnly, readOnly)
 		pool.Close(poolSessionKey)
 	}
 
@@ -200,6 +212,7 @@ func (s *Service) ensureAgentSession(
 		Mode:                  nextMode,
 		Effort:                nextEffort,
 		FastService:           nextFastService,
+		ModelContextWindow:    contextLimit,
 		PlanMode:              nextPlanMode,
 		ReadOnly:              readOnly,
 		RootPath:              rootAbs,
@@ -334,7 +347,8 @@ func resolveRuntimeEffort(_ string, current *session.Session, requested string) 
 	if effort := strings.TrimSpace(requested); effort != "" {
 		return effort
 	}
-	if effort := session.InferEffortFromSession(current); effort != "" {
+	// Persistent is opt-in for the selected model, even when the previous turn used it.
+	if effort := session.InferEffortFromSession(current); effort != "persistent" {
 		return effort
 	}
 	return ""
@@ -446,30 +460,32 @@ func ensureRuntimePermissionMode(ctx context.Context, current *session.Session, 
 	return nil
 }
 
-func (s *Service) validateAgentModel(agentName, model string) error {
+func (s *Service) validateAgentModel(agentName, model, effort string, contextLimit int) error {
 	agentName = strings.TrimSpace(agentName)
 	model = strings.TrimSpace(model)
-	if agentName == "" || model == "" || s.Registry == nil {
-		return nil
+	var status agent.Status
+	if agentName != "" && model != "" {
+		status, _ = s.runtimeAgentStatus(agentName)
 	}
-	prober := s.Registry.GetProber()
-	if prober == nil {
-		return nil
-	}
-	status, ok := prober.GetStatus(agentName)
-	if !ok {
-		return nil
-	}
-	if prefs := s.Registry.GetPreferences(); prefs != nil {
-		status = prefs.ApplyAgentDefaults([]agent.Status{status})[0]
-	}
-	if len(status.Models) == 0 {
-		return nil
-	}
-	for _, item := range status.Models {
+	return validateModelOptions(status.Models, agentName, model, effort, contextLimit)
+}
+
+func validateModelOptions(models []agenttypes.ModelInfo, agentName, model, effort string, contextLimit int) error {
+	var selected agenttypes.ModelInfo
+	for _, item := range models {
 		if strings.TrimSpace(item.ID) == model {
-			return nil
+			selected = item
+			break
 		}
 	}
-	return fmt.Errorf("model %q is not supported by agent %q", model, agentName)
+	if len(models) > 0 && selected.ID == "" {
+		return fmt.Errorf("model %q is not supported by agent %q", model, agentName)
+	}
+	if strings.TrimSpace(effort) == "persistent" && !slices.Contains(selected.Efforts, "persistent") {
+		return fmt.Errorf("persistent effort unavailable for model %q", model)
+	}
+	if contextLimit != 0 && (selected.MaxContext != contextLimit || selected.MaxContext <= selected.DefaultContext) {
+		return fmt.Errorf("context window %d unavailable for model %q", contextLimit, model)
+	}
+	return nil
 }

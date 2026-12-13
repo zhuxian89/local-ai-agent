@@ -22,6 +22,30 @@ func (c *captureWriteCloser) Close() error {
 	return nil
 }
 
+func TestThreadContextWindow(t *testing.T) {
+	for _, limit := range []int{0, 872000} {
+		args := CodexExecArgs{ModelContextWindow: limit}
+		for method, params := range map[string]map[string]any{
+			"start":  buildThreadStartParams(args),
+			"resume": buildThreadResumeParams("thread", args, ""),
+		} {
+			if limit == 0 {
+				if _, found := params["config"]; found {
+					t.Errorf("%s overrides native defaults: %v", method, params)
+				}
+			} else if !reflect.DeepEqual(params["config"], map[string]any{"model_context_window": limit}) {
+				t.Errorf("%s lost context limit: %v", method, params)
+			}
+		}
+	}
+	fork := buildThreadForkParams("thread", types.ThreadForkOptions{ThreadOptions: types.ThreadOptions{
+		ModelContextWindow: 872000, ModelReasoningEffort: "persistent",
+	}})
+	if !reflect.DeepEqual(fork["config"], map[string]any{"model_context_window": 872000, "model_reasoning_effort": "persistent"}) {
+		t.Errorf("fork lost settings: %v", fork)
+	}
+}
+
 func TestBuildThreadStartParamsIncludesPermissions(t *testing.T) {
 	params := buildThreadStartParams(CodexExecArgs{
 		Model:                 "test-model",
