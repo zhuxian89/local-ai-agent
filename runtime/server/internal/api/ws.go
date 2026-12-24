@@ -47,6 +47,7 @@ type StreamEvent struct {
 }
 
 type sessionMessageJob struct {
+	Browser         string
 	RootID          string
 	RuntimeRootPath string
 	Key             string
@@ -249,7 +250,7 @@ func (h *WSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.sendWSError(conn, clientID, "", "invalid_request", "invalid request")
 			continue
 		}
-		h.handleWSRequest(r.Context(), conn, clientID, req)
+		h.handleWSRequest(context.WithValue(r.Context(), deviceBrowserKey{}, deviceBrowser(r)), conn, clientID, req)
 	}
 }
 

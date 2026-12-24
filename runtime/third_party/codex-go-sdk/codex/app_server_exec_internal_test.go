@@ -22,6 +22,20 @@ func (c *captureWriteCloser) Close() error {
 	return nil
 }
 
+func TestDeviceMCPAppliesOnlyToOriginatingThread(t *testing.T) {
+	args := CodexExecArgs{DeviceMCPURL: "http://127.0.0.1:7777/fixture", ModelContextWindow: 872000}
+	for _, params := range []map[string]any{buildThreadStartParams(args), buildThreadResumeParams("previous", args, "")} {
+		config := params["config"].(map[string]any)
+		servers := config["mcp_servers"].(map[string]any)
+		if servers["mindfs_devices"].(map[string]any)["url"] != args.DeviceMCPURL || config["model_context_window"] != args.ModelContextWindow {
+			t.Fatalf("unexpected thread config: %#v", config)
+		}
+	}
+	if _, ok := buildThreadStartParams(CodexExecArgs{})["config"]; ok {
+		t.Fatal("device tools leaked into receiving thread")
+	}
+}
+
 func TestThreadContextWindow(t *testing.T) {
 	for _, limit := range []int{0, 872000} {
 		args := CodexExecArgs{ModelContextWindow: limit}

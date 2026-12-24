@@ -68,5 +68,8 @@ func (s *session) nativeOptions(opts OpenOptions) []claudeagent.Option {
 	if opts.ReadOnly {
 		options = append(options, claudeagent.WithDisallowedTools(readOnlyDisallowedTools()))
 	}
+	if opts.DeviceMCPURL != "" {
+		options = append(options, claudeagent.WithMCPServers(map[string]claudeagent.MCPServerConfig{"mindfs_devices": {Type: "http", URL: opts.DeviceMCPURL}}))
+	}
 	return options
 }

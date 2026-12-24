@@ -310,6 +310,13 @@ func (h *HTTPHandler) Routes() http.Handler {
 	r.Post("/api/git/worktrees", h.protectedEndpoint(h.handleGitWorktreeCreate))
 	r.Delete("/api/git/worktrees", h.protectedEndpoint(h.handleGitWorktreeRemove))
 	r.Post("/api/upload", h.handleUpload)
+	r.Post("/api/device-collaboration/check", h.protectedEndpoint(h.devices))
+	r.Get("/api/device-collaboration", h.protectedEndpoint(h.devices))
+	r.Get("/api/device-collaboration/settings", h.protectedEndpoint(h.deviceSettings))
+	r.Put("/api/device-collaboration/settings", h.protectedEndpoint(h.deviceSettings))
+	if h.AppContext != nil && h.AppContext.Devices != nil {
+		r.Post("/api/device-collaboration/receive", h.AppContext.Devices.Receive)
+	}
 	r.Get("/api/candidates", h.protectedEndpoint(h.handleCandidates))
 	r.Post("/api/prompts", h.protectedEndpoint(h.handlePromptSave))
 	r.Delete("/api/prompts", h.protectedEndpoint(h.handlePromptDelete))

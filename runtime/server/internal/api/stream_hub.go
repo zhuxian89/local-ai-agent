@@ -40,7 +40,8 @@ type PendingUserMessage struct {
 }
 
 type QueuedUserMessage struct {
-	ID string `json:"id"`
+	Browser string `json:"-"`
+	ID      string `json:"id"`
 	PendingUserMessage
 	ClientCtx usecase.ClientContext `json:"-"`
 }

@@ -16,6 +16,7 @@ import (
 )
 
 type OpenOptions struct {
+	DeviceMCPURL    string
 	AgentName       string
 	SessionKey      string
 	Model           string
@@ -55,12 +56,19 @@ func (r *Runtime) OpenSession(ctx context.Context, opts OpenOptions) (types.Sess
 		return nil, err
 	}
 
+	servers := []acpsdk.McpServer{}
+	if opts.DeviceMCPURL != "" {
+		if !proc.Capability().SupportsHTTPMCP {
+			return nil, errors.New("此 Agent 不支持设备协作所需的 HTTP MCP")
+		}
+		servers = append(servers, acpsdk.McpServer{Http: &acpsdk.McpServerHttpInline{Type: "http", Name: "mindfs_devices", Url: opts.DeviceMCPURL, Headers: []acpsdk.HttpHeader{}}})
+	}
 	if strings.TrimSpace(opts.ResumeSessionID) != "" {
-		if err := proc.ResumeSession(ctx, opts.SessionKey, opts.ResumeSessionID, opts.Cwd); err != nil {
+		if err := proc.ResumeSession(ctx, opts.SessionKey, opts.ResumeSessionID, opts.Cwd, servers); err != nil {
 			return nil, err
 		}
 	} else {
-		if err := proc.NewSession(ctx, opts.SessionKey, opts.RootPath); err != nil {
+		if err := proc.NewSession(ctx, opts.SessionKey, opts.RootPath, servers); err != nil {
 			return nil, err
 		}
 	}

@@ -187,6 +187,7 @@ type CodexOptions struct {
 
 // ThreadOptions represents options for a thread.
 type ThreadOptions struct {
+	DeviceMCPURL string
 	// Model is the model to use
 	Model string
 	// ModelProvider is the model provider to use.

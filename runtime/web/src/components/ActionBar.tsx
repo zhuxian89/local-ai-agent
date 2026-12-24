@@ -28,6 +28,8 @@ import { CompactUploadProgress } from "./CompactUploadProgress";
 import { deletePrompt, savePrompt } from "../services/prompts";
 import "./actionQueue.css";
 import { PendingAttachment, QueuedMessageInfo, ActionBarProps } from "./actionBarTypes";
+import { DevicePicker } from "./devices/DevicePicker";
+import { listDevices, checkDeviceMention } from "../services/deviceCollaboration";
 import { ShellSelector } from "./ShellSelector";
 import {
   getSelectionPreview,
@@ -85,7 +87,7 @@ export function ActionBar({
   sidebarsSwapped = false,
   remoteDevice,
 }: ActionBarProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [mode, setMode] = useState<SessionMode>("chat");
   const [agent, setAgent] = useState("");
   const [model, setModel] = useState("");
@@ -113,6 +115,10 @@ export function ActionBar({
     () => chatBlurPlaceholderKeys[Math.floor(Math.random() * chatBlurPlaceholderKeys.length)] || "action.placeholder.chat",
   );
   const [candidates, setCandidates] = useState<CandidateItem[]>([]);
+  const allowDevices = mode === "chat" && !readOnly && currentSession?.source !== "device_collaboration";
+  const [deviceError, setDeviceError] = useState("");
+  const [servers, setServers] = useState<CandidateItem[]>([]);
+  const searchDevices = allowDevices && activeToken?.type === "file";
   const [activeCandidateIndex, setActiveCandidateIndex] = useState(0);
   const [addingPrompt, setAddingPrompt] = useState(false);
   const [newPromptText, setNewPromptText] = useState("");
@@ -322,6 +328,25 @@ export function ActionBar({
   }, [mode, isFocused]);
 
   useEffect(() => {
+    if (!searchDevices) {
+      setServers([]);
+      return;
+    }
+    const controller = new AbortController();
+    listDevices(controller.signal).then(items => {
+      if (!controller.signal.aborted) {
+        setServers(items.map(d => ({
+          name: d.name, type: "device", disabled: !d.online,
+          description: d.online ? d.project : locale === "en-US" ? "Offline" : "离线",
+        })));
+      }
+    }).catch(err => {
+      if (!controller.signal.aborted) console.warn("Device suggestions unavailable", err.message);
+    });
+    return () => controller.abort();
+  }, [searchDevices, currentRootId, locale]);
+
+  useEffect(() => {
     if (!activeToken || !currentRootId || (activeToken.type === "slash" && mode !== "command" && !agent)) {
       candidateAbortRef.current?.abort();
       setCandidates([]);
@@ -332,7 +357,7 @@ export function ActionBar({
     candidateAbortRef.current?.abort();
     candidateAbortRef.current = controller;
     const timer = window.setTimeout(() => {
-      fetchCandidates({
+      const files = searchDevices && activeToken.query.includes(" ") ? Promise.resolve([]) : fetchCandidates({
         rootId: currentRootId,
         type: activeToken.type === "file"
           ? "file"
@@ -344,8 +369,9 @@ export function ActionBar({
         query: activeToken.query,
         agent: activeToken.type === "slash" && mode !== "command" ? agent : undefined,
         signal: controller.signal,
-      })
-        .then((items) => {
+      });
+      files.then((items) => {
+          if (controller.signal.aborted) return;
           const supportsPlanCommand =
             activeToken.type !== "slash" ||
             mode === "command" ||
@@ -360,7 +386,10 @@ export function ActionBar({
           const nextItems = activeToken.type === "command"
             ? filteredItems.filter((item) => item.name.trim() !== activeToken.query.trim())
             : filteredItems;
-          setCandidates(nextItems);
+          const matching = searchDevices
+            ? servers.filter(d => d.name.toLowerCase().startsWith(activeToken.query.toLowerCase()))
+            : [];
+          setCandidates([...matching, ...nextItems]);
           setActiveCandidateIndex(activeToken.type === "command" ? -1 : 0);
         })
         .catch((err) => {
@@ -374,7 +403,7 @@ export function ActionBar({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [activeToken, currentRootId, agent, mode, promptCandidateRefresh]);
+  }, [activeToken, currentRootId, agent, mode, promptCandidateRefresh, searchDevices, servers]);
 
   useEffect(() => {
     if (activeToken?.type === "prompt") {
@@ -429,6 +458,7 @@ export function ActionBar({
     activeToken: { type: "file" | "slash" | "prompt" | "command"; query: string } | null;
   }) => {
     setSerializedInput(payload.serializedText);
+    setDeviceError("");
     if (mode === "command") {
       const query = payload.displayText.trim();
       if (!query) {
@@ -455,7 +485,7 @@ export function ActionBar({
   }, [mode, syncEditorHeight]);
 
   const applyCandidate = useCallback((candidate: CandidateItem) => {
-    if (!activeToken) return;
+    if (!activeToken || candidate.disabled) return;
     setCandidates([]);
     setActiveCandidateIndex(0);
     if (candidate.type === "command") {
@@ -543,6 +573,16 @@ export function ActionBar({
       }
     }
     setSending(true);
+    setDeviceError("");
+    if (allowDevices && /(?:^|[\s(（\[，。！？,!?;；、：:）)\]])@\S/u.test(messageText)) {
+      try {
+        await checkDeviceMention(messageText);
+      } catch (error) {
+        setDeviceError((error as Error).message);
+        setSending(false);
+        return;
+      }
+    }
     setUploadProgress(null);
     setCandidates([]);
     setActiveCandidateIndex(0);
@@ -609,7 +649,7 @@ export function ActionBar({
         requestAnimationFrame(() => editorRef.current?.focus());
       }
     }
-  }, [voiceBusy, serializedInput, pendingAttachments, isConnected, sending, mode, agent, currentRootId, planSessionKey, planRootId, onSetPlanMode, isMobile, submissionModel, effectiveContextLimit, effectiveAgentMode, onSendMessage, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, shell, t, compactWorkbench, selectedAgent?.installed]);
+  }, [allowDevices, voiceBusy, serializedInput, pendingAttachments, isConnected, sending, mode, agent, currentRootId, planSessionKey, planRootId, onSetPlanMode, isMobile, submissionModel, effectiveContextLimit, effectiveAgentMode, onSendMessage, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, shell, t, compactWorkbench, selectedAgent?.installed]);
 
   const handleCancel = useCallback(async () => {
     const sessionKey = currentSession?.key;
@@ -811,7 +851,7 @@ export function ActionBar({
     : mode === "chat" && !isFocused
       ? t(blurPlaceholderKey)
       : t(modePlaceholderKeys[mode]);
-  const editorRightInset = compactWorkbench || isMultiLine ? 14 : mode === "command" ? (isMobile ? 92 : 116) : isMobile ? 124 : 148;
+  const editorRightInset = compactWorkbench || isMultiLine ? 14 : mode === "command" ? (isMobile ? 92 : 116) : (isMobile ? 124 : 148) + (allowDevices ? 30 : 0);
   const editorBottomInset = compactWorkbench ? 76 : isMultiLine ? 44 : 12;
   const editorMinHeight = compactWorkbench ? 104 : 44;
   const mobileFileSidebarButton = isMobile && !compactWorkbench && !remotePhone ? (
@@ -1060,6 +1100,7 @@ export function ActionBar({
               }}
             />
 
+            {deviceError && <div role="alert" style={{position:"absolute", bottom:"100%", padding:8, background:"var(--menu-bg)", color:"var(--text-primary)", zIndex:22}} onClick={() => setDeviceError("")}>{deviceError}</div>}
             {activeToken && (candidates.length > 0 || activeToken.type === "prompt") ? (
               <div
                 className="action-bar-candidates"
@@ -1094,7 +1135,7 @@ export function ActionBar({
                 ) : (
                   candidates.map((candidate, index) => (
                     <div
-                      key={`${candidate.type}:${candidate.name}`}
+                      key={`${candidate.type}:${candidate.name}:${index}`}
                       ref={(element) => {
                         candidateItemRefs.current[index] = element;
                       }}
@@ -1103,6 +1144,7 @@ export function ActionBar({
                         applyCandidate(candidate);
                       }}
                       role="option"
+                      aria-disabled={candidate.disabled || undefined}
                       aria-selected={index === activeCandidateIndex}
                       style={{
                         display: "flex",
@@ -1115,10 +1157,15 @@ export function ActionBar({
                         borderTop: index === 0 ? "none" : "1px solid var(--menu-divider)",
                         background: index === activeCandidateIndex ? "var(--menu-active-bg)" : "transparent",
                         color: "var(--text-primary)",
-                        cursor: "pointer",
+                        opacity: candidate.disabled ? 0.5 : 1,
+                        cursor: candidate.disabled ? "default" : "pointer",
                         textAlign: "left",
                       }}
                     >
+                      {candidates[0]?.type === "device" && candidates[index - 1]?.type !== candidate.type &&
+                        <small style={{ color: "var(--text-secondary)", marginBottom: 4 }}>
+                          {candidate.type === "device" ? (locale === "en-US" ? "Servers" : "服务器") : (locale === "en-US" ? "Files" : "文件")}
+                        </small>}
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", minWidth: 0 }}>
                         <span style={{
                           fontSize: "13px",
@@ -1130,7 +1177,7 @@ export function ActionBar({
                           textOverflow: candidate.type === "command" || candidate.type === "prompt" ? "ellipsis" : "clip",
                           whiteSpace: candidate.type === "command" || candidate.type === "prompt" ? "nowrap" : "normal",
                         }}>
-                          {candidate.type === "file" ? (mode === "command" ? candidate.name : `@${candidate.name}`) : candidate.type === "prompt" ? `#${candidate.name}` : candidate.type === "command" ? candidate.name : `/${candidate.name}`}
+                          {candidate.type === "device" ? "@" + candidate.name : candidate.type === "file" ? (mode === "command" ? candidate.name : `@${candidate.name}`) : candidate.type === "prompt" ? `#${candidate.name}` : candidate.type === "command" ? candidate.name : `/${candidate.name}`}
                         </span>
                         {candidate.type === "prompt" ? (
                           <button
@@ -1450,6 +1497,7 @@ export function ActionBar({
                   onChange={setAgentMode}
                 /> : null}
                 <div className="idea-input-action-controls" style={{ display: compactWorkbench ? undefined : "contents" }}>
+                {allowDevices && <DevicePicker key={currentRootId} agents={agents} prepare={() => editorRef.current?.prepareTextInsertion("device")} />}
                 <button
                 data-onboarding="attachment-action"
                 type="button"
@@ -1483,7 +1531,7 @@ export function ActionBar({
                 {ideaChromeHost ? <VoiceRecordingPopover
                   scope={`${currentRootId || ""}:${sessionHistoryKey}:${mode}`}
                   disabled={sending || mode === "command"}
-                  prepareInsertion={() => editorRef.current?.prepareVoiceInsertion()}
+                  prepareInsertion={() => editorRef.current?.prepareTextInsertion("voice")}
                   onBusyChange={setVoiceBusy}
                 /> : null}
                 <button

@@ -29,7 +29,12 @@ type StreamToolActivityObserver interface {
 	MarkToolActivity()
 }
 
+var ErrDeviceTargetBusy = errors.New("target_busy")
+
 type SendMessageInput struct {
+	DeviceMCPURL           string
+	DeviceHint             string
+	DeviceRequestID        string
 	ContextLimit           int
 	RootID                 string
 	RuntimeRootPath        string
@@ -94,8 +99,9 @@ type AnswerQuestionInput struct {
 }
 
 type CancelSessionTurnInput struct {
-	RootID string
-	Key    string
+	DeviceRequestID string
+	RootID          string
+	Key             string
 }
 
 const (
@@ -122,8 +128,9 @@ var (
 )
 
 type activeTurnState struct {
-	cancel  context.CancelFunc
-	session agenttypes.Session
+	deviceID string
+	cancel   context.CancelFunc
+	session  agenttypes.Session
 }
 
 func getSessionSendLock(sessionKey string) *sync.Mutex {
@@ -142,11 +149,14 @@ func activeTurnKey(rootID, sessionKey string) string {
 }
 
 func registerActiveTurn(rootID, sessionKey string, cancel context.CancelFunc) {
+	registerTurn(rootID, sessionKey, cancel, "")
+}
+func registerTurn(rootID, sessionKey string, cancel context.CancelFunc, deviceID string) {
 	if strings.TrimSpace(rootID) == "" || strings.TrimSpace(sessionKey) == "" || cancel == nil {
 		return
 	}
 	activeTurnsMu.Lock()
-	activeTurns[activeTurnKey(rootID, sessionKey)] = &activeTurnState{cancel: cancel}
+	activeTurns[activeTurnKey(rootID, sessionKey)] = &activeTurnState{cancel: cancel, deviceID: deviceID}
 	activeTurnsMu.Unlock()
 }
 
@@ -158,7 +168,7 @@ func setActiveTurnSession(rootID, sessionKey string, sess agenttypes.Session) {
 	key := activeTurnKey(rootID, sessionKey)
 	state := activeTurns[key]
 	if state != nil {
-		activeTurns[key] = &activeTurnState{cancel: state.cancel, session: sess}
+		activeTurns[key] = &activeTurnState{cancel: state.cancel, session: sess, deviceID: state.deviceID}
 	}
 	activeTurnsMu.Unlock()
 }
@@ -263,10 +273,16 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	}
 	userTimestamp := sendMessageUserTimestamp(in, time.Now().UTC())
 	sendLock := getSessionSendLock(in.Key)
-	sendLock.Lock()
+	if in.DeviceRequestID != "" {
+		if !sendLock.TryLock() {
+			return ErrDeviceTargetBusy
+		}
+	} else {
+		sendLock.Lock()
+	}
 	defer sendLock.Unlock()
 	turnCtx, turnCancel := context.WithCancel(ctx)
-	registerActiveTurn(in.RootID, in.Key, turnCancel)
+	registerTurn(in.RootID, in.Key, turnCancel, in.DeviceRequestID)
 	defer unregisterActiveTurn(in.RootID, in.Key)
 	if in.OnRegistered != nil {
 		if err := in.OnRegistered(); err != nil {
@@ -339,7 +355,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		// must not replace the user's configured developer instructions.
 		includeReplyTipsInUserMessage = false
 	}
-	sess, agentCtxSeq, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, in.Agent, in.Model, resolvedMode, in.Effort, in.FastService, in.ContextLimit, readOnly, in.ExplicitRuntimeOptions, rootAbs, developerInstructions, func() {
+	sess, agentCtxSeq, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, in.Agent, in.Model, resolvedMode, in.Effort, in.FastService, in.ContextLimit, readOnly, in.ExplicitRuntimeOptions, rootAbs, developerInstructions, in.DeviceMCPURL, func() {
 		if in.OnUpdate != nil {
 			in.OnUpdate(agenttypes.Event{
 				Type: agenttypes.EventTypeRecovery,
@@ -364,6 +380,9 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		IncludeReplyTipsInUserMessage:             includeReplyTipsInUserMessage,
 		SkipSwitchHint:                            in.SkipSwitchHint,
 	})
+	if in.DeviceHint != "" {
+		prompt = in.DeviceHint + "\n" + prompt
+	}
 	var responseText string
 	sawAssistantChunk := false
 	var lastContextWindow agenttypes.ContextWindow
@@ -572,8 +591,8 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		if isNonRecoverableAgentError(sendErr) {
 			log.Printf("[session] turn.send.non_recoverable root=%s session=%s agent=%s action=fail_without_recovery err=%v", in.RootID, current.Key, in.Agent, sendErr)
 			cancelRuntimeAfterNonRecoverableError(sess, agentPool, in.Agent, sendErr)
-		} else if !sawAssistantChunk {
-			log.Printf("[session] turn.send.no_response root=%s session=%s agent=%s action=fail_without_recovery", in.RootID, current.Key, in.Agent)
+		} else if !sawAssistantChunk || in.DeviceRequestID != "" || in.DeviceMCPURL != "" {
+			log.Printf("[session] turn.send.no_retry root=%s session=%s agent=%s action=fail_without_recovery", in.RootID, current.Key, in.Agent)
 		} else {
 			if in.OnUpdate != nil {
 				in.OnUpdate(agenttypes.Event{
@@ -663,7 +682,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		resolvedEffort = strings.TrimSpace(in.Effort)
 	}
 	resolvedFastService = resolveRuntimeFastService(in.Agent, current, in.FastService)
-	if prefs := s.Registry.GetPreferences(); prefs != nil && !session.IsCollabSource(current.Source) {
+	if prefs := s.Registry.GetPreferences(); prefs != nil && !session.IsCollabSource(current.Source) && current.Source != session.SourceDevice {
 		if changed, err := prefs.UpdateAgentDefaultsIfChanged(in.Agent, resolvedModel, resolvedEffort, resolvedFastService); err != nil {
 			log.Printf("[preferences] agent_defaults.update.error agent=%s err=%v", strings.TrimSpace(in.Agent), err)
 		} else if changed {
@@ -771,7 +790,7 @@ func (s *Service) RunTransientSlashCommand(ctx context.Context, in RunTransientS
 	root := manager.Root()
 	rootAbs, _ := root.RootDir()
 	readOnly := session.IsReadOnlySession(current)
-	sess, _, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, agentName, in.Model, in.Mode, in.Effort, in.FastService, session.SessionContextLimit(current), readOnly, false, rootAbs, "", nil)
+	sess, _, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, agentName, in.Model, in.Mode, in.Effort, in.FastService, session.SessionContextLimit(current), readOnly, false, rootAbs, "", "", nil)
 	if err != nil {
 		return err
 	}
@@ -963,6 +982,10 @@ func (s *Service) CancelSessionTurn(ctx context.Context, in CancelSessionTurnInp
 	}
 	activeTurnsMu.Lock()
 	active := activeTurns[activeTurnKey(in.RootID, current.Key)]
+	if in.DeviceRequestID != "" && (active == nil || active.deviceID != in.DeviceRequestID) {
+		activeTurnsMu.Unlock()
+		return nil
+	}
 	if active == nil || active.session == nil {
 		if active != nil {
 			active.cancel()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 修正要求文档只保留作者确认的内容。讨论里被否定、纠正的说法，以及对话过程，都不能被写进去。
@@ -125,5 +126,16 @@ func TestConfirmReReviewHandsTheConfirmedRequirementToTheReview(t *testing.T) {
 	after, err := svc.GetRunDetail(ctx, "root", "review-run")
 	if err != nil || after.Run.Round != 2 {
 		t.Fatalf("原运行应该开出新一轮审核: round=%d err=%v", after.Run.Round, err)
+	}
+	// 第二轮启动后还会写入交接文件。等它退出再清理临时项目。
+	svc.mu.Lock()
+	worker := svc.workers[workerKey("root", "review-run")]
+	svc.mu.Unlock()
+	if worker != nil {
+		select {
+		case <-worker.done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("第二轮审核未退出")
+		}
 	}
 }

@@ -219,6 +219,7 @@ func buildThreadForkParams(sourceThreadID string, options types.ThreadForkOption
 		Model:                 strings.TrimSpace(options.Model),
 		ModelProvider:         strings.TrimSpace(options.ModelProvider),
 		FastService:           options.FastService,
+		DeviceMCPURL:          options.DeviceMCPURL,
 		ModelContextWindow:    options.ModelContextWindow,
 		WorkingDirectory:      strings.TrimSpace(options.WorkingDirectory),
 		DeveloperInstructions: strings.TrimSpace(options.DeveloperInstructions),

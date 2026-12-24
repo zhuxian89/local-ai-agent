@@ -26,7 +26,8 @@ const (
 
 // CodexExecArgs represents the arguments for executing a codex command.
 type CodexExecArgs struct {
-	Input string
+	DeviceMCPURL string
+	Input        string
 	// InputItems preserves structured input for transports that support it.
 	InputItems []types.UserInput
 

@@ -1,3 +1,4 @@
+import { DeviceRows } from "./devices/DeviceRows";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { buildSessionRows, isChildSessionsVisible, type SessionRow } from "./sessionHierarchy";
@@ -330,7 +331,7 @@ export function SessionList({
           ) : null
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            {visibleSessions.map((row) => {
+            <DeviceRows rows={visibleSessions} search={searchResultsMode} render={(row) => {
               if (row.type !== "session") return <ChildGroupRow key={`${row.parent.key}:${row.type}:${row.type === "child-group" ? row.group : "more"}`} row={row}
                 loading={!!loadingChildren[row.parent.key]} onClick={() => void handleChildToggle(row)} />;
               const session = row.session;
@@ -353,7 +354,7 @@ export function SessionList({
                   onHandoffPack={onHandoffPack}
                 />
               );
-            })}
+            }} />
             {hasMore ? (
               <button
                 type="button"

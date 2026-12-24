@@ -16,6 +16,7 @@ import (
 )
 
 type OpenOptions struct {
+	DeviceMCPURL          string
 	AgentName             string
 	SessionKey            string
 	Model                 string
@@ -52,6 +53,7 @@ func (r *Runtime) OpenSession(_ context.Context, opts OpenOptions) (types.Sessio
 	client := r.getOrCreateClient(opts)
 	var sess *session
 	threadOptions := codexsdk.ThreadOptions{
+		DeviceMCPURL:          opts.DeviceMCPURL,
 		Model:                 strings.TrimSpace(opts.Model),
 		ModelReasoningEffort:  codexsdk.ModelReasoningEffort(strings.TrimSpace(opts.Effort)),
 		FastService:           strings.TrimSpace(opts.FastService),

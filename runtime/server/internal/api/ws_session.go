@@ -6,6 +6,7 @@ import (
 	"log"
 	agenttypes "mindfs/server/internal/agent/types"
 	"mindfs/server/internal/api/usecase"
+	"mindfs/server/internal/device"
 	"mindfs/server/internal/session"
 	"strconv"
 	"strings"
@@ -198,7 +199,9 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 		Content:      content,
 		Timestamp:    userTimestamp,
 	}
+	browser, _ := ctx.Value(deviceBrowserKey{}).(string)
 	job := sessionMessageJob{
+		Browser:         browser,
 		RootID:          rootID,
 		RuntimeRootPath: runtimeRootPath,
 		Key:             key,
@@ -212,6 +215,7 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 	}
 	if sessionType != session.TypeCommand {
 		queue, queued := streamHub.reserveOrQueueSessionMessage(rootID, key, sessionName, QueuedUserMessage{
+			Browser:            browser,
 			ID:                 requestID,
 			PendingUserMessage: userMessage,
 			ClientCtx:          clientCtx,
@@ -390,7 +394,19 @@ func (h *WSHandler) runSessionMessage(job sessionMessageJob) {
 		return tracker
 	}
 
-	err := uc.SendMessage(msgCtx, usecase.SendMessageInput{
+	deviceTurn, err := h.AppContext.beginDeviceTurn(msgCtx, job)
+	if err != nil {
+		h.AppContext.BroadcastSessionError(rootID, key, err.Error())
+		h.AppContext.BroadcastSessionDone(rootID, key, requestID)
+		h.startNextQueuedSessionMessage(rootID, key)
+		return
+	}
+	var deviceURL, hint string
+	if deviceTurn != nil {
+		deviceURL, hint = deviceTurn.URL, deviceTurn.Hint
+	}
+	err = uc.SendMessage(msgCtx, usecase.SendMessageInput{
+		DeviceMCPURL: deviceURL, DeviceHint: hint,
 		RootID:          rootID,
 		RuntimeRootPath: job.RuntimeRootPath,
 		Key:             key,
@@ -448,6 +464,9 @@ func (h *WSHandler) runSessionMessage(job sessionMessageJob) {
 			tracker.End()
 		},
 	})
+	if deviceTurn != nil {
+		deviceTurn.Close()
+	}
 	if err != nil {
 		log.Printf("[ws] session.message.error root=%s session=%s request=%s err=%v", rootID, key, requestID, err)
 		h.AppContext.BroadcastSessionError(rootID, key, err.Error())
@@ -482,6 +501,7 @@ func (h *WSHandler) startNextQueuedSessionMessage(rootID, key string) {
 		runtimeRootPath = sessionRuntimeRootPath(current)
 	}
 	go h.runSessionMessage(sessionMessageJob{
+		Browser:         item.Browser,
 		RootID:          rootID,
 		RequestID:       item.ID,
 		RuntimeRootPath: runtimeRootPath,
@@ -537,6 +557,16 @@ func (h *WSHandler) handleSessionCancel(ctx context.Context, conn *websocket.Con
 		h.sendWSError(conn, clientID, req.ID, "invalid_request", "root_id and session_key required")
 		return
 	}
+	var stopDevices func() error
+	if d := h.AppContext.Devices; d != nil {
+		browser, _ := ctx.Value(deviceBrowserKey{}).(string)
+		var err error
+		stopDevices, err = d.PrepareStop(ctx, browser, device.Chat{Root: rootID, Key: key})
+		if err != nil {
+			h.sendWSError(conn, clientID, req.ID, "session.cancel_failed", err.Error())
+			return
+		}
+	}
 	log.Printf("[ws] session.cancel root=%s session=%s request=%s", rootID, key, req.ID)
 
 	streamHub := h.AppContext.GetSessionStreamHub()
@@ -546,10 +576,14 @@ func (h *WSHandler) handleSessionCancel(ctx context.Context, conn *websocket.Con
 	}
 
 	uc := &usecase.Service{Registry: h.AppContext}
-	if err := uc.CancelSessionTurn(ctx, usecase.CancelSessionTurnInput{
-		RootID: rootID,
-		Key:    key,
-	}); err != nil {
+	err := uc.CancelSessionTurn(ctx, usecase.CancelSessionTurnInput{RootID: rootID, Key: key})
+	if stopDevices != nil {
+		if stopErr := stopDevices(); stopErr != nil && err == nil {
+			h.sendWSError(conn, clientID, req.ID, "session.cancel_failed", stopErr.Error())
+			return
+		}
+	}
+	if err != nil {
 		if queue, changed := streamHub.UnfreezeQueuedSessionMessages(key); changed {
 			streamHub.BroadcastSessionQueueUpdated(rootID, key, queue)
 		}
@@ -575,7 +609,7 @@ func (h *WSHandler) handleSessionQueueRemove(_ context.Context, conn *websocket.
 	}
 }
 
-func (h *WSHandler) handleSessionQueueUpdate(_ context.Context, conn *websocket.Conn, clientID string, req WSRequest) {
+func (h *WSHandler) handleSessionQueueUpdate(ctx context.Context, conn *websocket.Conn, clientID string, req WSRequest) {
 	rootID := getString(req.Payload, "root_id")
 	key := getString(req.Payload, "session_key")
 	queueID := strings.TrimSpace(getString(req.Payload, "queue_id"))
@@ -585,7 +619,8 @@ func (h *WSHandler) handleSessionQueueUpdate(_ context.Context, conn *websocket.
 		return
 	}
 	streamHub := h.AppContext.GetSessionStreamHub()
-	queue := streamHub.UpdateQueuedSessionMessage(key, queueID, content)
+	browser, _ := ctx.Value(deviceBrowserKey{}).(string)
+	queue := streamHub.UpdateQueuedSessionMessage(key, queueID, content, browser)
 	streamHub.BroadcastSessionQueueUpdated(rootID, key, queue)
 	if req.ID != "" {
 		h.sendWSAccepted(conn, clientID, req.ID, rootID, key)

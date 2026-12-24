@@ -9,6 +9,7 @@ import (
 	"mindfs/server/internal/api/usecase"
 	"mindfs/server/internal/barknotify"
 	"mindfs/server/internal/collab"
+	"mindfs/server/internal/device"
 	"mindfs/server/internal/e2ee"
 	"mindfs/server/internal/fs"
 	"mindfs/server/internal/githubimport"
@@ -38,6 +39,7 @@ type RootContext struct {
 var ErrProjectLocked = errors.New("project registration is controlled by IDEA")
 
 type AppContext struct {
+	Devices *device.Service
 	// Set by the IDE host before any session or scheduler starts.
 	ProjectLocked bool
 	Dirs          *fs.Registry

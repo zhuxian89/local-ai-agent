@@ -1,0 +1,14 @@
+.device-trigger { display:flex; align-items:center; justify-content:center; flex:none; width:28px; height:28px; padding:0; border:0; border-radius:8px; background:transparent; color:var(--text-secondary); cursor:pointer }
+.device-trigger:hover, .devices-panel button:not(:disabled):hover { background:var(--menu-active-bg); color:var(--text-primary) }
+.devices-overlay { position:fixed; inset:0; z-index:950 }
+.devices-panel { position:fixed; width:min(324px,calc(100vw - 16px)); max-height:min(380px,60dvh); overflow:auto; box-sizing:border-box; padding:8px; border:1px solid var(--menu-border); color:var(--text-primary); background:var(--menu-bg); border-radius:14px; box-shadow:0 10px 36px #0003; font-size:13px }
+.devices-panel button,.devices-panel select { cursor:pointer; color:inherit; background:transparent; border:0; border-radius:8px; padding:8px 10px; font:inherit; max-width:100% }
+.devices-panel select { max-width:65%; background:var(--menu-active-bg) }
+.devices-panel button:disabled { cursor:default; opacity:.55 }
+.devices-row { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; min-height:40px; padding:2px 10px; box-sizing:border-box; overflow-wrap:anywhere }
+.devices-panel small,.devices-panel [role=alert] { display:block; color:var(--text-secondary); line-height:1.5; padding:6px 10px; font-size:12px }
+.devices-panel .device-settings { width:100%; margin-top:6px; color:var(--accent-color); background:var(--menu-active-bg) }
+.device-group summary { display:flex; cursor:pointer; align-items:center; gap:6px; color:var(--text-secondary); padding:9px 6px; font-size:12px }
+.device-group summary::before { content:"▸" }
+.device-group[open] summary::before { transform:rotate(90deg) }
+.device-group summary small { margin-left:auto }

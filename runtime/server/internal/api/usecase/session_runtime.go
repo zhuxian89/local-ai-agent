@@ -90,6 +90,7 @@ func (s *Service) ensureAgentSession(
 	explicitOptions bool,
 	rootAbs string,
 	developerInstructions string,
+	deviceURL string,
 	onResumeFallback func(),
 ) (agenttypes.Session, *int, error) {
 	poolSessionKey := agentPoolSessionKey(current.Key, agentName)
@@ -127,7 +128,7 @@ func (s *Service) ensureAgentSession(
 			currentModel = existing.CurrentModel()
 		}
 		resetToDefault := explicitOptions && ((currentModel != "" && nextModel == "") || (!readOnly && currentMode != "" && nextMode == ""))
-		if existingReadOnly == readOnly && !resetToDefault && !shouldReopenSessionForSetting(pool, agentName, currentEffort, nextEffort) &&
+		if pool.DeviceMCPURL(poolSessionKey) == deviceURL && existingReadOnly == readOnly && !resetToDefault && !shouldReopenSessionForSetting(pool, agentName, currentEffort, nextEffort) &&
 			currentFastService == nextFastService && existingLimit == contextLimit {
 			if current != nil && currentModel != nextModel {
 				log.Printf("[session/model] switch.detected session=%s agent=%s from=%q to=%q action=set_runtime_model", current.Key, agentName, currentModel, nextModel)
@@ -206,6 +207,7 @@ func (s *Service) ensureAgentSession(
 	}
 
 	openInput := agenttypes.OpenSessionInput{
+		DeviceMCPURL:          deviceURL,
 		SessionKey:            poolSessionKey,
 		AgentName:             agentName,
 		Model:                 nextModel,

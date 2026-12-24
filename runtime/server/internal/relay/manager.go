@@ -535,6 +535,14 @@ func defaultNodeName() string {
 	return name
 }
 
+func DeviceEndpoint(endpoint string) string {
+	base := endpointBaseURL(endpoint)
+	if base == "" {
+		return ""
+	}
+	return base + "/api/device-collaboration"
+}
+
 func endpointBaseURL(endpoint string) string {
 	u, err := url.Parse(strings.TrimSpace(endpoint))
 	if err != nil {

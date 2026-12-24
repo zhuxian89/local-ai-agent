@@ -30,7 +30,7 @@ import {
 } from "lexical";
 
 type TokenType = "file" | "skill";
-type CandidateType = TokenType | "slash_command" | "prompt" | "command";
+type CandidateType = TokenType | "device" | "slash_command" | "prompt" | "command";
 type ActiveTokenType = "file" | "slash" | "prompt" | "command";
 
 type ActiveToken = {
@@ -45,7 +45,7 @@ export type TokenEditorHandle = {
   getSerializedText: () => string;
   clear: () => void;
   setText: (value: string, resetHistory?: boolean) => void;
-  prepareVoiceInsertion: () => (text: string) => void;
+  prepareTextInsertion: (kind: "voice" | "device") => (text: string) => void;
   insertCandidate: (type: CandidateType, value: string) => void;
 };
 
@@ -309,6 +309,9 @@ function getActiveTokenFromSelection(): ActiveToken | null {
 
 function parseActiveToken(displayText: string, cursorPos: number): ActiveToken | null {
   const cursor = Math.max(0, Math.min(cursorPos, displayText.length));
+  // A completed mention ends with a space. A later word can still extend a device name.
+  const prefix = displayText.slice(0, cursor).match(/(?:^|[\s(（，])@([^\s@,，。！？]+(?: [^\s@,，。！？]+)+)$/u);
+  if (prefix) return { type: "file", query: prefix[1] };
   let start = cursor - 1;
   while (start >= 0) {
     const ch = displayText[start];
@@ -317,7 +320,7 @@ function parseActiveToken(displayText: string, cursorPos: number): ActiveToken |
       const isBoundary =
         prev === "" ||
         /\s/.test(prev) ||
-        prev === "(" ||
+        prev === "（" || prev === "，" || prev === "(" ||
         prev === "[" ||
         prev === "{" ||
         prev === '"' ||
@@ -349,7 +352,7 @@ function expectedActiveTokenType(candidateType: CandidateType): ActiveTokenType 
   if (candidateType === "command") {
     return "command";
   }
-  if (candidateType === "file") {
+  if (candidateType === "file" || candidateType === "device") {
     return "file";
   }
   if (candidateType === "prompt") {
@@ -698,7 +701,7 @@ const TokenEditor = forwardRef<TokenEditorHandle, TokenEditorProps>(function Tok
       }, resetHistory ? { onUpdate: () => editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined) } : undefined);
       rootRef.current?.focus({ preventScroll: true });
     },
-    prepareVoiceInsertion() {
+    prepareTextInsertion(kind) {
       const editor = editorRef.current;
       const snapshot = editor?.getEditorState();
       const bookmark = snapshot?.read(() => $getSelection()?.clone());
@@ -708,6 +711,16 @@ const TokenEditor = forwardRef<TokenEditorHandle, TokenEditorProps>(function Tok
         editor.update(() => {
           if ($isRangeSelection(bookmark) && $getNodeByKey(bookmark.anchor.key) && $getNodeByKey(bookmark.focus.key) && $getRoot().getTextContent() === originalText) $setSelection(bookmark.clone());
           else $getRoot().selectEnd();
+          const selection = $getSelection();
+          if (kind === "device" && $isRangeSelection(selection) && selection.isCollapsed()) {
+            const node = selection.anchor.getNode();
+            if ($isTextNode(node) && !$isTokenNode(node)) {
+              const before = node.getTextContent().slice(0, selection.anchor.offset);
+              const pending = before.match(/(?:^|[\s(（，])(@[^\s@]*)$/u);
+              if (pending) selection.anchor.set(node.getKey(), before.length - pending[1].length, "text");
+              else if (before && !/[\s(（\[，。！？,!?;；、：:）)\]]$/u.test(before)) text = " " + text;
+            }
+          }
           $insertPlainTextAtSelection(text);
         });
         requestAnimationFrame(() => rootRef.current?.focus({ preventScroll: true }));
@@ -758,7 +771,9 @@ const TokenEditor = forwardRef<TokenEditorHandle, TokenEditorProps>(function Tok
         const suffix = text.slice(end);
         const replacementNodes = [];
         if (prefix) replacementNodes.push($createTextNode(prefix));
-        if (type === "slash_command") {
+        if (type === "device") {
+          replacementNodes.push($createTextNode("@" + value));
+        } else if (type === "slash_command") {
           replacementNodes.push($createTextNode(`/${value}`));
         } else if (type === "prompt") {
           replacementNodes.push($createTextNode(value));

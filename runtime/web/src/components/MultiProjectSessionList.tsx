@@ -1,3 +1,4 @@
+import { DeviceRows } from "./devices/DeviceRows";
 import { useEffect, useMemo, useState } from "react";
 import { buildSessionRows, isChildSessionsVisible, type SessionRow } from "./sessionHierarchy";
 import { useI18n } from "../i18n";
@@ -286,7 +287,7 @@ export function MultiProjectSessionList({
                       aria-pressed={pinned} onClick={() => togglePinnedProject(group.rootId)}><PinIcon pinned={pinned} /></button>
                   </div>
                   <div className="workspace-project-sessions" hidden={!!collapsedProjects[group.rootId]}>
-                    {rows.map((row) => {
+                    <DeviceRows rows={rows} render={(row) => {
                       if (row.type !== "session") return <ChildGroupRow key={`${row.parent.key}:${row.type}:${row.type === "child-group" ? row.group : "more"}`} row={row}
                         loading={!!loadingChildren[childStateKey(row.parent, group.rootId)]} onClick={() => void handleChildToggle(row, group.sessions, group.rootId)} />;
                       const session = row.session;
@@ -310,7 +311,7 @@ export function MultiProjectSessionList({
                           onHandoffPack={onHandoffPack}
                         />
                       );
-                    })}
+                    }} />
                     {group.totalCount > MULTI_PROJECT_VISIBLE_LIMIT ? (
                       <ToggleRowButton
                         loading={projectLoading}

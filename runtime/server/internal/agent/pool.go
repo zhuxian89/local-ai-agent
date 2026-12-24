@@ -31,15 +31,16 @@ type Pool struct {
 }
 
 type sessionEntry struct {
-	agentName  string
-	sessionKey string
-	protocol   Protocol
-	session    agenttypes.Session
-	readOnly   bool
-	lastUsedAt time.Time
-	activeUses int
-	closing    bool
-	closeDone  chan struct{}
+	agentName    string
+	sessionKey   string
+	protocol     Protocol
+	session      agenttypes.Session
+	deviceMCPURL string
+	readOnly     bool
+	lastUsedAt   time.Time
+	activeUses   int
+	closing      bool
+	closeDone    chan struct{}
 }
 
 // NewPool creates a new agent pool.
@@ -147,12 +148,13 @@ retryExisting:
 		return existing, nil
 	}
 	p.sessions[in.SessionKey] = &sessionEntry{
-		agentName:  in.AgentName,
-		sessionKey: in.SessionKey,
-		protocol:   protocol,
-		session:    sess,
-		readOnly:   in.ReadOnly,
-		lastUsedAt: time.Now(),
+		agentName:    in.AgentName,
+		sessionKey:   in.SessionKey,
+		protocol:     protocol,
+		session:      sess,
+		readOnly:     in.ReadOnly,
+		deviceMCPURL: in.DeviceMCPURL,
+		lastUsedAt:   time.Now(),
 	}
 	p.mu.Unlock()
 	return sess, nil
@@ -252,6 +254,7 @@ func (p *Pool) openSession(ctx context.Context, protocol Protocol, def Definitio
 	switch protocol {
 	case ProtocolClaudeSDK:
 		return p.claude.OpenSession(ctx, claude.OpenOptions{
+			DeviceMCPURL:          in.DeviceMCPURL,
 			AgentName:             in.AgentName,
 			SessionKey:            in.SessionKey,
 			Model:                 in.Model,
@@ -275,6 +278,7 @@ func (p *Pool) openSession(ctx context.Context, protocol Protocol, def Definitio
 			codexUserOrdinal = &value
 		}
 		return p.codex.OpenSession(ctx, codex.OpenOptions{
+			DeviceMCPURL:          in.DeviceMCPURL,
 			AgentName:             in.AgentName,
 			SessionKey:            in.SessionKey,
 			Model:                 in.Model,
@@ -298,6 +302,7 @@ func (p *Pool) openSession(ctx context.Context, protocol Protocol, def Definitio
 		fallthrough
 	default:
 		return p.acp.OpenSession(ctx, acp.OpenOptions{
+			DeviceMCPURL:    in.DeviceMCPURL,
 			AgentName:       in.AgentName,
 			SessionKey:      in.SessionKey,
 			Model:           in.Model,
@@ -564,6 +569,15 @@ func (p *Pool) applyRuntimeEnvOverridesLocked(cfg Config) Config {
 func (p *Pool) Get(sessionKey string) (agenttypes.Session, bool) {
 	sess, _, ok := p.GetWithReadOnly(sessionKey)
 	return sess, ok
+}
+
+func (p *Pool) DeviceMCPURL(key string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if e := p.sessions[key]; e != nil {
+		return e.deviceMCPURL
+	}
+	return ""
 }
 
 func (p *Pool) GetWithReadOnly(sessionKey string) (agenttypes.Session, bool, bool) {

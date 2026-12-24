@@ -40,6 +40,7 @@ type claudeTaskInfo struct {
 }
 
 type OpenOptions struct {
+	DeviceMCPURL          string
 	AgentName             string
 	SessionKey            string
 	Model                 string

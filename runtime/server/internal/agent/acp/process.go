@@ -60,6 +60,7 @@ type CapabilitySnapshot struct {
 	PromptSupportsContext bool
 	SupportsSessionClose  bool
 	SupportsSessionResume bool
+	SupportsHTTPMCP       bool
 }
 
 type stderrHintState struct {
@@ -582,13 +583,14 @@ func (p *Process) Initialize(ctx context.Context) error {
 		PromptSupportsImage:   resp.AgentCapabilities.PromptCapabilities.Image,
 		PromptSupportsContext: resp.AgentCapabilities.PromptCapabilities.EmbeddedContext,
 		SupportsSessionClose:  resp.AgentCapabilities.SessionCapabilities.Close != nil,
+		SupportsHTTPMCP:       resp.AgentCapabilities.McpCapabilities.Http,
 		SupportsSessionResume: resp.AgentCapabilities.LoadSession,
 	}
 	return nil
 }
 
 // NewSession creates a new ACP session for the given MindFS session key.
-func (p *Process) NewSession(ctx context.Context, sessionKey, cwd string) error {
+func (p *Process) NewSession(ctx context.Context, sessionKey, cwd string, servers []acp.McpServer) error {
 	p.mu.Lock()
 	if _, ok := p.sessions[sessionKey]; ok {
 		p.mu.Unlock()
@@ -598,7 +600,7 @@ func (p *Process) NewSession(ctx context.Context, sessionKey, cwd string) error 
 
 	resp, err := acp.SendRequest[acp.NewSessionResponse](p.conn, ctx, acp.AgentMethodSessionNew, acp.NewSessionRequest{
 		Cwd:        cwd,
-		McpServers: []acp.McpServer{},
+		McpServers: servers,
 	})
 	if err != nil {
 		return err
@@ -630,7 +632,7 @@ func (p *Process) NewSession(ctx context.Context, sessionKey, cwd string) error 
 	return nil
 }
 
-func (p *Process) ResumeSession(ctx context.Context, sessionKey, sessionID, cwd string) error {
+func (p *Process) ResumeSession(ctx context.Context, sessionKey, sessionID, cwd string, servers []acp.McpServer) error {
 	p.mu.Lock()
 	if _, ok := p.sessions[sessionKey]; ok {
 		p.mu.Unlock()
@@ -640,7 +642,7 @@ func (p *Process) ResumeSession(ctx context.Context, sessionKey, sessionID, cwd 
 
 	resp, err := acp.SendRequest[acp.ResumeSessionResponse](p.conn, ctx, acp.AgentMethodSessionResume, acp.ResumeSessionRequest{
 		Cwd:        cwd,
-		McpServers: []acp.McpServer{},
+		McpServers: servers,
 		SessionId:  acp.SessionId(strings.TrimSpace(sessionID)),
 	})
 	if err != nil {

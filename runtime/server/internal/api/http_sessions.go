@@ -758,6 +758,12 @@ func (h *HTTPHandler) handleSessionDelete(w http.ResponseWriter, r *http.Request
 		respondError(w, http.StatusNotFound, err)
 		return
 	}
+	if devices := h.AppContext.Devices; devices != nil {
+		if err := devices.Forget(r.Context(), rootID, key); err != nil {
+			respondError(w, 500, err)
+			return
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

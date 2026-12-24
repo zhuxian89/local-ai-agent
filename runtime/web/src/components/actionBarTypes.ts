@@ -6,6 +6,7 @@ export type DraftRequest =
   | { id: number; content: string; handoffRoot: string; consume: () => void };
 
 export type SessionInfo = {
+  source?: string;
   key: string;
   session_key?: string;
   root_id?: string;

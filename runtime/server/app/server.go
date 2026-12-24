@@ -213,6 +213,11 @@ func Start(ctx context.Context, addr string, opts StartOptions) error {
 		Notify:  notifyscript.NewService(notifyscript.Config{Script: opts.NotifyScript}),
 		Bark:    barkService,
 	}
+	wsHandler := &api.WSHandler{AppContext: services}
+	if err = wsHandler.InitDevices(ctx); err != nil {
+		return fmt.Errorf("device collaboration: %w", err)
+	}
+	defer services.Devices.Close()
 	services.Scheduled = scheduled.NewService(services, services)
 	services.Scheduled.Start(ctx)
 	taskTemplates, err := kanban.NewTemplateStore()
@@ -237,7 +242,6 @@ func Start(ctx context.Context, addr string, opts StartOptions) error {
 		Version:    opts.Version,
 		Standalone: opts.SharedCore,
 	}
-	wsHandler := &api.WSHandler{AppContext: services}
 
 	mux := http.NewServeMux()
 	mux.Handle("/", httpHandler.Routes())
@@ -318,6 +322,13 @@ func Start(ctx context.Context, addr string, opts StartOptions) error {
 				sharedControl, controlErr = newRemoteHostControl(control, hostDir, opts.ProjectRoot, "http://"+relayAddr)
 				if controlErr == nil {
 					management = sharedControl
+					services.Devices.Route = func() string {
+						route := sharedControl.route.Load().(remoteProjectRoute)
+						if !route.Active {
+							return ""
+						}
+						return route.ID
+					}
 					remoteHandler = sharedControl.middleware(mux)
 				}
 			}

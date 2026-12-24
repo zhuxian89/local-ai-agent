@@ -12,6 +12,7 @@ const (
 	TypeView    = "view"
 	TypeCommand = "command"
 
+	SourceDevice       = "device_collaboration"
 	SourceCollabStage  = "collab_stage"
 	SourceCollabReview = "collab_review"
 )

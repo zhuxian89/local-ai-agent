@@ -110,6 +110,7 @@ type ContextWindow struct {
 }
 
 type OpenSessionInput struct {
+	DeviceMCPURL          string
 	SessionKey            string
 	AgentName             string
 	Model                 string

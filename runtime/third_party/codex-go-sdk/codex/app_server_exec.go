@@ -1684,6 +1684,14 @@ func appendThreadContextParams(params map[string]interface{}, args CodexExecArgs
 	if args.ModelContextWindow > 0 {
 		params["config"] = map[string]any{"model_context_window": args.ModelContextWindow}
 	}
+	if args.DeviceMCPURL != "" {
+		cfg, ok := params["config"].(map[string]any)
+		if !ok {
+			cfg = map[string]any{}
+			params["config"] = cfg
+		}
+		cfg["mcp_servers"] = map[string]any{"mindfs_devices": map[string]any{"url": args.DeviceMCPURL, "tool_timeout_sec": 60}}
+	}
 	if args.Model != "" {
 		params["model"] = args.Model
 	}

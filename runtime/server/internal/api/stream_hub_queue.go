@@ -75,7 +75,7 @@ func (h *StreamHub) RemoveQueuedSessionMessage(sessionKey, queueID string) []Que
 	return cloneQueue(state.Queue)
 }
 
-func (h *StreamHub) UpdateQueuedSessionMessage(sessionKey, queueID, content string) []QueuedUserMessage {
+func (h *StreamHub) UpdateQueuedSessionMessage(sessionKey, queueID, content, browser string) []QueuedUserMessage {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	state := h.pendingSessions[sessionKey]
@@ -85,6 +85,7 @@ func (h *StreamHub) UpdateQueuedSessionMessage(sessionKey, queueID, content stri
 	for i := range state.Queue {
 		if state.Queue[i].ID == queueID {
 			state.Queue[i].Content = content
+			state.Queue[i].Browser = browser
 			break
 		}
 	}

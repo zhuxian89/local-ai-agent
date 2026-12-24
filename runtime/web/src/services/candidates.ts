@@ -2,12 +2,13 @@ import { appURL } from "./base";
 import { protectedJSON } from "./api";
 
 export type CandidateType = "file" | "skill" | "prompt" | "command";
-export type CandidateItemType = CandidateType | "slash_command";
+export type CandidateItemType = CandidateType | "slash_command" | "device";
 
 export type CandidateItem = {
   type: CandidateItemType;
   name: string;
   description?: string;
+  disabled?: boolean;
 };
 
 export async function fetchCandidates(params: {
