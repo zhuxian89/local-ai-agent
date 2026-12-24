@@ -4,8 +4,8 @@ name: Release standalone
 #   - draft (default): stops at a verified DRAFT pre-release.
 #   - prerelease: fast-forwards main (if run from standalone-<version>), publishes the pre-release, anonymously
 #     re-downloads all assets byte-for-byte, and verifies public downloads on Linux + Windows PowerShell 5.1.
-#   - formal: runs everything in `prerelease` (requires `targets=all`), switches scripts/standalone/version.txt,
-#     promotes the release, waits for raw.githubusercontent.com cache convergence, verifies default online install,
+#   - formal: runs everything in `prerelease` (requires `targets=all`), promotes the release,
+#     switches scripts/standalone/version.txt, waits for raw.githubusercontent.com cache convergence, verifies default online install,
 #     and snapshots + withdraws older standalone-* releases while preserving Git tags and the plugin Latest release.
 on:
   workflow_dispatch:
@@ -255,7 +255,12 @@ jobs:
   draft:
     # Runs when every verification that applies to the chosen platforms passed (the others are skipped, not failed).
     needs: [plan, package, verify-linux-install, verify-linux-systemd, verify-macos-install, verify-windows]
-    if: ${{ !cancelled() && !failure() }}
+    # An unassigned hosted runner can finish as cancelled without cancelling the workflow.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.package.result == 'success'
+          && (needs.plan.outputs.linux_amd64 != 'true' || (needs.verify-linux-install.result == 'success' && needs.verify-linux-systemd.result == 'success'))
+          && (needs.plan.outputs.macos_arm64 != 'true' || needs.verify-macos-install.result == 'success')
+          && (needs.plan.outputs.windows_amd64 != 'true' || needs.verify-windows.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -309,7 +314,7 @@ jobs:
 
   publish:
     needs: [plan, draft]
-    if: ${{ needs.plan.outputs.mode == 'prerelease' || needs.plan.outputs.mode == 'formal' }}
+    if: ${{ needs.draft.result == 'success' && (needs.plan.outputs.mode == 'prerelease' || needs.plan.outputs.mode == 'formal') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -405,7 +410,9 @@ jobs:
 
   promote-formal:
     needs: [plan, publish, verify-windows-public-download]
-    if: ${{ !cancelled() && !failure() && needs.plan.outputs.mode == 'formal' }}
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.mode == 'formal'
+          && needs.publish.result == 'success' && needs.verify-windows-public-download.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -425,6 +432,17 @@ jobs:
         with:
           name: standalone-${{ inputs.version }}
           path: assets
+      - name: Promote standalone-v$VERSION to formal release (keeping Latest on the plugin)
+        run: |
+          test "$(gh release view "standalone-v$VERSION" --json isDraft --jq .isDraft)" = false
+          test "$(git rev-parse "refs/tags/standalone-v$VERSION^{commit}")" = "$GITHUB_SHA"
+          if [ "$NOTES_SOURCE" = input ]; then printf '%s\n' "$CHANGES" > changes.md; else cp "$NOTES_SOURCE" changes.md; fi
+          node scripts/standalone/release-notes.mjs --version "$VERSION" --targets all --formal --changes-file changes.md > notes.md
+          gh release edit "standalone-v$VERSION" --prerelease=false --latest=false --title "独立后台 $VERSION" --notes-file notes.md
+          latest_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          case "$latest_tag" in
+            standalone-v*) echo "::error::Standalone release unexpectedly became Latest ($latest_tag)"; exit 1 ;;
+          esac
       - name: Switch scripts/standalone/version.txt on main
         run: |
           printf '%s\n' "$VERSION" > scripts/standalone/version.txt
@@ -434,15 +452,6 @@ jobs:
           git commit -m "将独立后台 $VERSION 设为默认安装版本"
           git pull --rebase origin main
           git push origin HEAD:main
-      - name: Promote standalone-v$VERSION to formal release (keeping Latest on the plugin)
-        run: |
-          if [ "$NOTES_SOURCE" = input ]; then printf '%s\n' "$CHANGES" > changes.md; else cp "$NOTES_SOURCE" changes.md; fi
-          node scripts/standalone/release-notes.mjs --version "$VERSION" --targets all --formal --changes-file changes.md > notes.md
-          gh release edit "standalone-v$VERSION" --prerelease=false --latest=false --title "独立后台 $VERSION" --notes-file notes.md
-          latest_tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          case "$latest_tag" in
-            standalone-v*) echo "::error::Standalone release unexpectedly became Latest ($latest_tag)"; exit 1 ;;
-          esac
       - name: Wait for raw.githubusercontent.com version.txt convergence and verify default online install
         run: |
           node scripts/standalone/wait-online-version.mjs "$VERSION"
