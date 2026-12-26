@@ -24,10 +24,11 @@ type Store struct {
 }
 
 type UserPreferences struct {
-	Agents                          map[string]AgentDefaults `json:"agents,omitempty"`
-	SessionNaming                   SessionNamingDefaults    `json:"session_naming,omitempty"`
-	IdleSessionResourceReleaseHours int                      `json:"idle_session_resource_release_hours,omitempty"`
-	NewProjectMetaLocation          string                   `json:"new_project_meta_location,omitempty"`
+	Tools                           map[string]map[string]PersonalTool `json:"personal_tools,omitempty"`
+	Agents                          map[string]AgentDefaults           `json:"agents,omitempty"`
+	SessionNaming                   SessionNamingDefaults              `json:"session_naming,omitempty"`
+	IdleSessionResourceReleaseHours int                                `json:"idle_session_resource_release_hours,omitempty"`
+	NewProjectMetaLocation          string                             `json:"new_project_meta_location,omitempty"`
 }
 
 func (s *Store) NewProjectMetaLocation() string {

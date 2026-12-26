@@ -20,6 +20,7 @@ import { copyText } from "../services/clipboard";
 import { useI18n } from "../i18n";
 import { formatSessionDuration } from "../services/sessionDuration";
 import { DeviceMessage } from "./devices/DeviceMessage";
+import { ReplyTools } from "./personal/entries";
 import { useDeviceActivities, placeActivities } from "../hooks/useDeviceActivities";
 import type { DeviceActivity } from "../services/deviceCollaboration";
 import { SessionActivity } from "./SessionActivity";
@@ -1002,6 +1003,17 @@ function SessionViewerInner({
                     </svg>
                   )}
                 </button>
+                {session?.type !== "command" && Number(item.seq) > 0 && (
+                  <ReplyTools root={rootId || ""} sessionKey={sessionKey || ""} seq={Number(item.seq)}
+                    content={assistantMarkdownContent} rows={devices.rows} busy={localBusy}
+                    question={() => {
+                      for (let n = idx - 1; n >= 0; n--) {
+                        const input = timeline[n];
+                        if (input.type === "user_text" && !input.hidden) return input.content;
+                      }
+                      return "";
+                    }}/>
+                )}
                 {canForkAgentMessage ? (
                   <button
                     type="button"

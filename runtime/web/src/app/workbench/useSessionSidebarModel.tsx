@@ -109,5 +109,5 @@ export function useSessionSidebarModel({ appFoundationApi, workbenchLayoutApi, c
       ? selectedSession.key || selectedSession.session_key
       : "";
 
-  return { activeSessionTabKey, currentOpenSessionTabs, filterPhoneSessions, getPhoneFacts, phoneGroups, sessionWithRoot };
+  return { activeSessionTabKey, currentOpenSessionTabs, currentPhoneSessions, filterPhoneSessions, getPhoneFacts, phoneGroups, sessionWithRoot };
 }

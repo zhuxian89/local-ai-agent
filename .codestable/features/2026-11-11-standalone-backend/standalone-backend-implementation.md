@@ -1,3 +1,11 @@
+## 独立后台 0.1.89-standalone.5
+
+- 复核发现临时网关首次重启后仍复用旧 Core。只停止隔离目录的网关和 Core，再启动测试配置。模拟 ACP 进程通过真实 HTTP 分析接口生成 80% 内存阈值并保存，刷新后重开正常。浏览器提交到草稿，未经用户操作不发送。Go 32 包、四包全量竞态、467 项网页测试和 WebKit 定向 8 项通过。日志在 build/reports/personal-tools-standalone5。服务、临时项目与真实安装隔离，无真实模型或物理多机验收。
+
+- 本地全量 Go 测试 32 包通过，四个相关包全量竞态通过。前端类型检查及生产构建通过（305 文件）。首轮浏览器夹具覆盖三种宽度。独立进程真实页面已读到版本、负载、临时 Git 文件，保存和重载、反馈草稿正常。第二次使用 ACP 测试替身，选择 fixture 超时，尚未验证 AI 修改。
+
+- 2026-12-26 在 b9773ca 上保留设备消息修复 773787e。经现有 Relay 协作鉴权读取各设备的运行版本、上次自更新目标和系统采样，未调用远端模型。偏好保存到现有 preferences.json。隔离运行 kanban 全包、TestTaskStoreSnapshotMigration 竞态、device / api / preferences 定向竞态通过。
+
 ## Relay 故障时的普通消息（2026-12-26）
 
 - 新增 TestDeviceMentionsDuringRelayOutage。修复前，临时 Relay 返回 503、502 或断开时，普通注解和包名在发送预检及会话启动两处都返回错误。测试只使用临时目录、模拟凭据和本地 HTTP 服务。

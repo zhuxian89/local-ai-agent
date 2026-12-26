@@ -15,9 +15,10 @@ import (
 )
 
 type agentConnectionRequest struct {
-	Agent   string `json:"agent"`
-	Model   string `json:"model"`
-	Message string `json:"message"`
+	readOnly bool
+	Agent    string `json:"agent"`
+	Model    string `json:"model"`
+	Message  string `json:"message"`
 }
 
 type agentConnectionEvent struct {
@@ -56,7 +57,7 @@ func (h *HTTPHandler) openConnectionSession(ctx context.Context, req agentConnec
 	}
 	sess, err := pool.GetOrCreate(ctx, agenttypes.OpenSessionInput{
 		SessionKey: "connection-test", AgentName: def.Name, RootPath: root,
-		Model: strings.TrimSpace(req.Model), Mode: mode, Probe: true,
+		Model: strings.TrimSpace(req.Model), Mode: mode, Probe: true, ReadOnly: req.readOnly,
 	})
 	if err != nil {
 		cleanup()
@@ -151,6 +152,11 @@ func (h *HTTPHandler) handleAgentConnectionTest(w http.ResponseWriter, r *http.R
 }
 
 func runAgentConnectionTest(ctx context.Context, sess agenttypes.Session, message string, emit func(agentConnectionEvent)) error {
+	_, err := runAgentText(ctx, sess, message, emit)
+	return err
+}
+
+func runAgentText(ctx context.Context, sess agenttypes.Session, message string, emit func(agentConnectionEvent)) (string, error) {
 	var mu sync.Mutex
 	var output strings.Builder
 	done := make(chan struct{}, 1)
@@ -160,7 +166,9 @@ func runAgentConnectionTest(ctx context.Context, sess agenttypes.Session, messag
 				mu.Lock()
 				output.WriteString(chunk.Content)
 				mu.Unlock()
-				emit(agentConnectionEvent{Type: "chunk", Text: chunk.Content})
+				if emit != nil {
+					emit(agentConnectionEvent{Type: "chunk", Text: chunk.Content})
+				}
 			}
 		}
 		if ev.Type == agenttypes.EventTypeMessageDone {
@@ -175,17 +183,18 @@ func runAgentConnectionTest(ctx context.Context, sess agenttypes.Session, messag
 	})
 	defer sess.OnUpdate(nil)
 	if err := sess.SendMessage(ctx, message); err != nil {
-		return err
+		return "", err
 	}
 	select {
 	case <-done:
 	case <-ctx.Done():
-		return ctx.Err()
+		return "", ctx.Err()
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if strings.TrimSpace(output.String()) == "" {
-		return errors.New("agent completed without a text response")
+	text := strings.TrimSpace(output.String())
+	if text == "" {
+		return "", errors.New("agent completed without a text response")
 	}
-	return nil
+	return text, nil
 }

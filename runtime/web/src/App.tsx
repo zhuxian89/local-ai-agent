@@ -23,6 +23,7 @@ import {
 } from "./services/ideaBridge";
 import { RemoteAccessDialog, RemoteQRDialog } from "./components/remote/RemoteAccessDialog";
 import { SystemMonitor } from "./components/SystemMonitor";
+import { PersonalWorkspace } from "./components/personal/PersonalWorkspace";
 import { SidebarServiceFooter } from "./components/SidebarServiceFooter";
 import { useAppFoundation } from "./app/workbench/useAppFoundation";
 import { useSessionList } from "./app/workbench/useSessionList";
@@ -230,6 +231,23 @@ export function App(props: AppProps) {
     null,
   );
 
+  function startDraft(root: string, content: string) {
+    if (root !== currentRootId) {
+      selectSessionProject(root);
+      projectTreeApi.setSelectedDir(root);
+      projectTreeApi.setSelectedDirKey(root);
+      projectTreeApi.setMainEntries(projectTreeApi.entriesByPath[projectTreeApi.treeCacheKey(root, ".")] || []);
+      projectTreeApi.setMainDirectoryError("");
+    }
+    handleNewSession();
+    handleClearFileContext();
+    fileViewerStateApi.setFile(null);
+    gitApi.setGitDiff(null);
+    setEditDraftRequest({ id: 0, content, handoffRoot: root, consume: () => setEditDraftRequest(null) });
+    if (isMobile || isIdeaRuntime) setIsRightOpen(false);
+    if (isMobile) setIsLeftOpen(false);
+  }
+
   return (
     <>
       {collabOpen ? (
@@ -313,6 +331,10 @@ export function App(props: AppProps) {
         />
         </CollabActivityContext.Provider>
       ) : (
+      <PersonalWorkspace enabled={isStandaloneRuntime} root={currentRootId || ""} projects={collabProjects}
+        agents={availableAgents} sessions={sessionSidebarModelApi.currentPhoneSessions}
+        facts={getPhoneFacts} jump={item => { void handleSelectSession(item); if (isMobile) setIsLeftOpen(false); }}
+        draft={text => startDraft(currentRootId || "", text)}>
       <AppShell
         ideaWorkbench={
           isIdeaRuntime
@@ -700,6 +722,7 @@ export function App(props: AppProps) {
           </BottomSheet>
         }
       />
+      </PersonalWorkspace>
       )}
 
       {bootstrapState.phase === "error" ? (
@@ -720,21 +743,7 @@ export function App(props: AppProps) {
         onClose={() => setScheduledAgentDialogOpen(false)}
       />
 
-      <HandoffPackDialog session={handoffSession} onClose={() => setHandoffSession(null)} onStart={(root, content) => {
-        if (root !== currentRootId) {
-          selectSessionProject(root);
-          projectTreeApi.setSelectedDir(root);
-          projectTreeApi.setSelectedDirKey(root);
-          projectTreeApi.setMainEntries(projectTreeApi.entriesByPath[projectTreeApi.treeCacheKey(root, ".")] || []);
-          projectTreeApi.setMainDirectoryError("");
-        }
-        handleNewSession();
-        handleClearFileContext();
-        fileViewerStateApi.setFile(null);
-        gitApi.setGitDiff(null);
-        setEditDraftRequest({ id: 0, content, handoffRoot: root, consume: () => setEditDraftRequest(null) });
-        if (isMobile || isIdeaRuntime) setIsRightOpen(false);
-      }} />
+      <HandoffPackDialog session={handoffSession} onClose={() => setHandoffSession(null)} onStart={startDraft} />
       <ToastContainer />
       {standaloneRemoteOpen ? (
         isRelayNodePage()

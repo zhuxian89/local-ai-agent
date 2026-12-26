@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { PersonalContext } from "../personal/entries";
+import { reportEvents } from "../personal/model";
 import type { DeviceActivity } from "../../services/deviceCollaboration";
 import { ActivityEmoji } from "../ActivityEmoji";
 import { deviceName, deviceStatus, deviceTime, type StatusLabel } from "./deviceStatus";
@@ -104,6 +107,7 @@ export function DeviceStatusBar({
   connected: boolean;
   onLocate: (id: string) => void;
 }) {
+  const personal = useContext(PersonalContext);
   const columns: Column[] = devices.map((row) => {
     const info: StatusLabel =
       connected || row.finished
@@ -123,7 +127,15 @@ export function DeviceStatusBar({
   const kind =
     columns.find((col) => col.kind === "work") || columns.find((col) => col.kind === "wait") || columns[0];
   return (
-    <div data-session-activity data-activity-kind={kind.kind} className="session-activity dc-bar">
+    <div data-session-activity data-activity-kind={kind.kind} className="session-activity dc-bar"
+      onContextMenu={personal ? event => {
+        event.preventDefault();
+        personal.open({ page: "feedback", report: {
+          area: en ? "Device status bar" : "设备协作状态栏",
+          events: reportEvents(devices, en),
+          state: [local?.label, ...devices.map(row => deviceStatus(row, en).label)].filter(Boolean).join(" · ")
+        } });
+      } : undefined}>
       {columns.map((col, index) => (
         <StatusColumn key={col === local ? "local" : devices[index - (local ? 1 : 0)].target} col={col} en={en} />
       ))}

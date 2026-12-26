@@ -78,6 +78,10 @@ func (h *HTTPHandler) devices(w http.ResponseWriter, r *http.Request) {
 		respondJSON(w, 200, struct{}{})
 		return
 	}
+	if q.Has("overview") {
+		h.computers(w, r)
+		return
+	}
 	if q.Has("activity") {
 		items, err := h.AppContext.Devices.Activities(r.Context(), deviceBrowser(r), chat, q.Get("request_id"))
 		if err != nil {

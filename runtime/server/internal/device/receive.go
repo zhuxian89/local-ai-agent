@@ -32,6 +32,7 @@ type Envelope struct {
 }
 
 type Result struct {
+	Computer *Computer       `json:"computer,omitempty"`
 	Status   string          `json:"status"`
 	ID       string          `json:"request_id,omitempty"`
 	Reply    string          `json:"reply,omitempty"`
@@ -86,6 +87,16 @@ func (s *Service) Receive(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) receive(ctx context.Context, node string, cfg Settings, env Envelope) (res Result, err error) {
 	p := env.Payload
+	if p.Op == "overview" {
+		if s.ReadComputer == nil {
+			return Result{}, errors.New("当前后台未提供电脑状态")
+		}
+		reading := s.ReadComputer()
+		if reading.Stats != nil {
+			reading.Stats.Host = ""
+		}
+		return Result{Status: "overview", Computer: reading}, nil
+	}
 	source, _ := json.Marshal([]string{env.Source, p.Chat.Root, p.Chat.Key})
 	if p.Op == "match" {
 		root, match, err := s.resolveProject(ctx, node, string(source), cfg.Root, p)

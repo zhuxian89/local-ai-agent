@@ -212,6 +212,14 @@ func (u *Updater) Start(version string) (Status, error) {
 // Status judges the recorded update against what is running now. After a successful update the
 // new process reports done; after a failed one the installer has restored this version and its
 // exit code says what went wrong.
+// LastTarget reads the last requested version without advancing installer state.
+func (u *Updater) LastTarget() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	r, _ := u.load()
+	return r.Target
+}
+
 func (u *Updater) Status() Status {
 	u.mu.Lock()
 	defer u.mu.Unlock()

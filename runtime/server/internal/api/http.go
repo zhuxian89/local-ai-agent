@@ -316,6 +316,7 @@ func (h *HTTPHandler) Routes() http.Handler {
 	r.Get("/api/device-collaboration/settings", h.protectedEndpoint(h.deviceSettings))
 	r.Put("/api/device-collaboration/settings", h.protectedEndpoint(h.deviceSettings))
 	if h.AppContext != nil && h.AppContext.Devices != nil {
+		h.AppContext.Devices.ReadComputer = h.computer
 		r.Post("/api/device-collaboration/receive", h.AppContext.Devices.Receive)
 	}
 	r.Get("/api/candidates", h.protectedEndpoint(h.handleCandidates))
@@ -395,6 +396,11 @@ func (h *HTTPHandler) Routes() http.Handler {
 	r.Get("/api/local_dirs", h.protectedEndpoint(h.handleLocalDirs))
 	r.Get("/api/relay/status", h.handleRelayStatus)
 	r.Get("/api/system/stats", h.protectedEndpoint(h.handleSystemStats))
+	if h.Standalone {
+		r.Get("/api/personal-tools", h.protectedEndpoint(h.personalTools))
+		r.Put("/api/personal-tools", h.protectedEndpoint(h.personalTools))
+		r.Post("/api/personal-tools/analyze", h.protectedEndpoint(h.personalAnalysis))
+	}
 	r.Get("/api/standalone/update", h.protectedEndpoint(h.handleStandaloneUpdateStatus))
 	r.Get("/api/standalone/latest", h.protectedEndpoint(h.handleStandaloneLatest))
 	r.Post("/api/standalone/update", h.protectedEndpoint(h.handleStandaloneUpdateStart))

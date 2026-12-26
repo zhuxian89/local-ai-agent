@@ -45,26 +45,27 @@ type Settings struct {
 }
 
 type Service struct {
-	db        *sql.DB
-	ctx       context.Context
-	store     *relay.CredentialsStore
-	bridge    Bridge
-	Roots     func() []fs.RootInfo
-	Notify    func(Chat, string)
-	OnFinish  func(Chat, string, Activity)
-	Answer    func(context.Context, string, string, string, string, map[string]string) error
-	cancel    context.CancelFunc
-	watchMu   sync.Mutex
-	watchers  map[string]context.CancelFunc
-	Route     func() string
-	Manager   func(string) (*session.Manager, error)
-	Run       func(context.Context, Job) Result
-	Cancel    func(context.Context, string, string, string) error
-	receiveMu sync.Mutex
-	configMu  sync.Mutex
-	mu        sync.Mutex
-	live      map[string]*execution
-	turns     map[Chat]*Turn
+	db           *sql.DB
+	ctx          context.Context
+	store        *relay.CredentialsStore
+	bridge       Bridge
+	Roots        func() []fs.RootInfo
+	Notify       func(Chat, string)
+	OnFinish     func(Chat, string, Activity)
+	Answer       func(context.Context, string, string, string, string, map[string]string) error
+	cancel       context.CancelFunc
+	watchMu      sync.Mutex
+	watchers     map[string]context.CancelFunc
+	Route        func() string
+	ReadComputer func() *Computer
+	Manager      func(string) (*session.Manager, error)
+	Run          func(context.Context, Job) Result
+	Cancel       func(context.Context, string, string, string) error
+	receiveMu    sync.Mutex
+	configMu     sync.Mutex
+	mu           sync.Mutex
+	live         map[string]*execution
+	turns        map[Chat]*Turn
 
 	// Only names, never routing or authorization data. Protected by mu.
 	lastList struct {

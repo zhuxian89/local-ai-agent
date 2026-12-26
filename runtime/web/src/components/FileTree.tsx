@@ -1,4 +1,5 @@
 import "./workspaceSidebar.css";
+import { ProjectTools } from "./personal/entries";
 import React from "react";
 import { StandaloneProjects } from "./StandaloneProjects";
 import { isIDEManagedProject } from "../services/ideaBridge";
@@ -114,6 +115,7 @@ export function FileTree({
   }
   return (
     <div className="workspace-projects" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <ProjectTools />
       <FileTreeAgentConfigDialog agentConfigFlowApi={agentConfigFlowApi} agentConfigurationViewApi={agentConfigurationViewApi} fileTreeMenusApi={fileTreeMenusApi} />
       {showGlowSettings ? <GlowSettingsDialog title={glowTitle} open={glowDialogOpen} onClose={closeGlowDialog} /> : null}
       {!isIDEManagedProject ? <div className="workspace-projects-title"><span>{t("fileTree.projects")}</span><StandaloneProjects compact onAdded={onProjectAdded} /></div> : null}
