@@ -1,3 +1,318 @@
+## 协作缺陷修复与模块整理（2026-12-26）
+
+- 以 84f7390 及当前未提交工作区为起点。临时会话重现撤回 B 后仍选 B、计划模式从开变关和 HTTP 快照缺少 hidden。浏览器中消息目录和二次回信引用显示内部提示。临时 SQLite 只读时 PauseRun 成功返回 running 但广播 waiting_user。模拟已占用后台目录时 smoke-runtime 争用 backend.lock。
+
+- 修复后先验证。自动续写仅在会话队列中暂存回信，轮到续写才取已保存配置。撤回、冻结、合并、连续 5 轮上限、快照、只读库暂停失败和模板重试均有回归。api、api/usecase、device 定向和 collab 全包通过 -race。TypeScript 与生产构建通过，305 个资源。38 项浏览器及组件测试通过。占用模拟宿主目录的 backend.lock 后，smoke-runtime --http-only 已使用独立目录并通过。
+
+- 服务拆分为创建、裁决、执行及进度管理。cmpdecl 对比修复后 373 个 Go 声明和非导入源码行，差异均为 0。collab、device、api 和 api/usecase 的 -race、服务端 vet、看板及旧库迁移 -race 通过。前端 201 条顶层语句没有循环依赖，调整副作用顺序的语句对没有共享可变引用。初次生成 hook 后 TS18047 共 5 处，原因是 isRequirement 离开了 selectedRun 作用域。
+
+- isRequirement 留在读取 selectedRun 的组件内。初次整理参数时漏读 onExit、projects 和 onSelectProject，补齐后类型检查通过。webcmp 在格式化前核对了导入、类型、模板弹窗回调和布局重置处理，4 处 JSX 提取保留原行为。Vite 输出 305 项资源，CSS 与拆分前生产构建逐字节一致。后端 32 个测试包通过。首次网页全量中 activity-reactions 和 approval-activity 等测试未配置 esbuild 输出路径，导致 deviceActivity.css 无法随组件打包。
+
+- 4 个活动测试为 esbuild 显式指定内存输出名并按扩展名读取 JS，原有断言保留，27 项通过。第一次网页全量的 workspace-sidebars-browser.test.mjs 在重新打开文件树菜单时超时，原样单独复跑通过，未调整超时时间。两种后台入口均已在 macOS、Windows、Linux 的 arm64 与 amd64 下交叉编译。
+
+- 完整冒烟首次停在旧权限名称 Standard，更新后在另一脚本遇到同类 Full access 标签。按 nativePermissions.ts 的实际选项改为 default、full-access 和 bypassPermissions，保留发送参数与选中状态断言。隔离目录重跑完整冒烟 12 项通过。另补会话搜索忽略隐藏提示的回归，命中内容同时出现在内部提示与回答时定位到可见回答。
+
+### 最终复核
+
+- 本轮协作源码、回归测试和脚本已提交至本地 main（`a0f5dd6`）。
+- 后端通过 `node scripts/test-runtime.mjs`（32 个含测试的包）、`go vet ./server/...`、api、api/usecase、session、collab、device 五包竞态测试，以及看板全包和 `TestTaskStoreSnapshotMigration` 竞态验证。两种入口在六个目标下共编译 12 个程序。
+- 前端通过类型检查和生产构建，拆分前后 CSS 文件一致。完整重跑 463 项通过、0 跳过。额外用 WebKit 验证回信卡片、自动收起和隐藏提示，共 4 项通过。协作目录 39 个 TS/TSX 文件之间没有发现本地静态运行时导入环。
+- 自带冒烟在占用模拟宿主锁的临时环境运行，使用临时编译的内置后台和生产 Web 构建。浏览器及模拟 Agent 消息共 12 项通过。插件与独立后台发版脚本的 19 项测试通过。验证摘要保存在 `build/reports/collab-maintenance-20261226/`。
+- 本轮未执行真实设备与线上模型联调，未生成或发布新安装包。
+
+## 独立后台 0.1.89-standalone.1 预发布
+
+2026-12-25，已在 GitHub 预发布 0.1.89-standalone.1，支持 Windows、macOS 和 Linux 的 x64 与 ARM64。按用户要求跳过本次发版验证，正式默认版本仍为 0.1.88。 [GitHub 预发布](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.89-standalone.1)。标签指向基础提交 84f7390，构建时叠加 0.1.89-local.1 记录的 28 个 runtime 文件，复用该版生产网页资源，使用 --skip-web 并行构建六个平台。未提交工作区改动。看板与协作旧库迁移此前在同一源码快照通过，本轮未重跑，Windows 包未经 PowerShell 5.1 实机验证。打包日志、发布说明及上传回执在 build/reports/standalone-0.1.89-standalone.1-preview/。
+
+## 独立后台 0.1.89-local.1 预览包
+
+2026-12-25，从 84f7390 导出源码，叠加 runtime 下 17 个变更文件及 11 个新增文件，逐个核对 1144 个文件。构建在项目外的临时目录完成，未创建发布提交。见 build/reports/standalone-0.1.89-local.1-preview 下的 runtime-changes.txt 和 snapshot.sha256。临时配置下看板全量、看板与协作旧库迁移 race、selfupdate 通过，见 migration.log。第一次在根目录用 --dir 调到 pnpm 10，无法读取双文档锁文件。进入 runtime/web 后用仓库指定的 pnpm 12.4.1 和冻结锁文件安装通过，类型检查与生产构建通过。
+
+四个自解压包的架构、SHA-256、内嵌归档、安装脚本和每包 305 个网页文件通过静态验证。使用无 Git 元数据的本地源码快照，跳过正式发布的 vcs.modified 检查，详见 static.log 和 build-info.log。通用包按系统与 CPU 选取原装脚本，校验 SHA-256 后执行。macOS arm64 和 Rosetta x64 隔离首装通过。升级验证第一次在测试脚本的 http 局部变量命名处中止，已注销隔离服务并修正脚本，见 upgrade-mac.log。
+
+upgrade-mac-2.log 记录 Apple 芯片 Mac 运行公开 0.1.88 后用通用脚本无参数升级。通过原地址读取新版本和 305 个网页资源，安装目录和数据目录各保留测试文件。单平台脚本同包再装通过，故意移走 NOTICE.md 后安装失败，旧程序和文件完好，服务恢复。verify-selector.log 记录四种平台模拟选择、参数透传、字节比对、损坏包和未知 CPU 拒绝。web-smoke.log 记录版本、协作和更新相关 24 项测试通过。
+
+最终通用包见 build/standalone/0.1.89-local.1/agent-preview-0.1.89-local.1.sh。已去除会触发 Linux 解压告警的 macOS 扩展属性，文件内容、权限不变。Apple 芯片 Mac、Rosetta x64 和两个 Debian systemd 隔离环境完成从公开 0.1.88 覆盖升级、同包重装及缺文件恢复。记录位于 build/reports/standalone-0.1.89-local.1-preview 下的 repack.log、static-final.log、upgrade-macos-*-final.log、linux-*-install-final.log 和 delivered.log。Windows 未制包。
+
+## 跨设备异步协作
+
+2026-12-25，turn.go 的 32 秒等待加两次续等会让用户手动继续。Relay 已转发完整 payload，保留外层默认项目校验，在接收后台按来源关联选择实际目录。
+
+设备派发和取信分开。新建 device_activity 存储来源轮次与回答，原绑定和请求 ID 沿用。go build ./server/internal/api 及设备、API、会话三个包初次定向 race 通过，回执见 build/reports/device-status-20261225/first.txt。
+
+前端首轮类型检查、设备选择与单机计时 7 项测试通过。记录在 build/reports/device-status-20261225/ts.txt 和 web-first.txt。
+
+device 包竞态测试通过，含临时 Git 仓库匹配、跨项目绑定、旧版协作库两次打开、MCP 到接收端、转答问题和独立停止。Relay 转发与模型执行使用测试替身。见 build/reports/device-status-20261225/async.txt。
+
+临时 Go overlay 令接收端等待 101 秒。97 秒时只有一次派发、状态运行中、最近更新锚点未动，回答提问后约 103 秒完成。Chrome 上聊天组件在 320、375、1120 宽度通过延迟回信、草稿保持、独立停止与转答。首轮测试页面的外壳高度覆盖了截图位置，需校正夹具后再看。见 build/reports/device-status-20261225/long-task.txt 和 web-layout.txt。
+
+首次 Go server 全量通过。每次查回执改为定位绑定项目，已收回信在本机按会话读取。修复后 4 个相关包定向竞态通过。补充重连后提醒刷新、统一提问顺序。类型检查及生产构建通过。记录 go-all-first.txt、review-race.txt、web-build.txt。
+
+12 月 25 日首次用本地 Relay、三个节点和模拟模型联调。Linux 节点预览返回离线与默认项目，测试在提交前失败。正在检查身份绑定、转发和测试环境。
+
+联调夹具缺少节点启动前必需的 /health，补齐后真实 Relay 与 3 个本地连接器建立 WebSocket 和 yamux，模拟模型。Linux 大小写同名、Windows 默认回落、并发派发、单停 Windows、Linux 回信、变更入口后追问沿用原项目和会话、校验账号及失效身份均通过。前端全量通过 463 项，零跳过。见 real-relay2.txt、web-all.txt 和 web-layout2.txt。
+
+long-task2.txt 再次通过 102.62 秒长任务。新增 25 组后续问答，向上翻阅后收到远端回信，320 像素的可见行位置断言失败，375 和 1120 通过，见 reading.txt。
+
+reading2.txt 定位到测试在初始自动滚到底之前开始向上滚，基线行在视口外。等待末条进入视口，再断言中间行可见。reading3.txt 和 reading-wk.txt 三个宽度均通过，回信前后位置变化小于 1 像素。
+
+增加项目不唯一时的用户选择。新请求未得到选择前不运行模型，选定后按原 ID 重新核对，拒绝越界及过期选项。校验 Chrome 上的选择、默认项目提示与长会话，设备包竞态通过。见 devices4.txt、reading4.txt。
+
+失效浏览器收到 403 后释放查询，新窗口通过账号校验后可继续获取同一请求。device 竞态连续两轮通过。Chrome 与 WebKit 在 320、375、1120 宽度通过三列、单设备深色、定位、回答、切换会话、草稿和阅读位置测试。记录 devices5.txt、layout-final.txt、wk-final.txt。
+
+复核补充父目录同名的候选标识和旧窗口选择冲突检查，取消流程改为确认后再通知聊天。go-all-final.txt 记录 32 个含测试的包通过。race-vet-final.txt 记录 4 包定向竞态、kanban 及旧库迁移竞态通过，定向 go vet 成功。web-build-final.txt 记录类型检查与构建成功。real-relay3.txt 再次确认本机临时 Relay 上两个目标并行、独立停止、登录过期拒绝和默认项目变更后追问复用，模型使用测试替身。
+
+最终复测 long-task3.txt 用 101 秒执行延时，第 97 秒仍运行，派发一次且最近进度时间不变，转答后自动收回信。web-all-final.txt 记录 463 项全通过，零跳过。生产构建 305 个文件。同步跨设备协作需求、设计、验收清单与实施记录，两个清单 YAML 均可解析。尚未用实际三台设备和真实模型在生产环境联调，未发包。
+
+新增 TestDeviceExpiredNodeDoesNotRestartWatch 在原实现上失败，见 invalid-identity.txt。本机身份读取缓存不用重新校验浏览器，一旦收到全量刷新就会按失效的原绑定再次发起查询。
+
+本机设备绑定失效时只通知该请求状态并停止查询，网页登录过期时仍通知已登录的新窗口恢复取信。invalid-identity-recheck.txt 中两组回归连续三轮通过。最终修复后重跑后端 32 包、四包定向竞态、静态检查、kanban 全量与迁移竞态、本地 Relay 三节点，均通过。记录 go-all-last.txt、race-vet-last.txt、real-relay-last.txt。
+
+## 独立后台 0.1.88
+
+2026-12-24，基线 bc103ae，Relay c2ea18b。审查期间发现未绑定或旧 Relay 影响普通带 @ 的文本、点选设备时已有文字无分隔、等待远端取消可能错过原轮次等问题。修订后重新运行回归和发布门禁。
+
+修复旧 Relay 与未绑定环境影响普通 @ 文本、已有文字后点名缺分隔符、停止时等待网络导致误停、接收端手动追问队列未继续、转发未发送与回执丢失混淆。新增点选测试首次直接清空编辑器后无法匹配候选，改为实际发送再输入，触屏、桌面和插件布局验证通过。Go 后端 32 包、设备与 usecase 定向 race、kanban 全量及旧库迁移 race 通过。Relay 12 包与 app、store 定向竞态通过，本地提交 `fccee66` 交给部署方。独立后台候选 `eb54ec0`，已启动[六平台完整正式发布](https://github.com/zhuxian89/local-ai-agent/actions/runs/51606012072)，未跳过全量测试。0.1.87 的发布元数据已在 build/reports/standalone-0.1.88-review 保存。
+
+运行 51606012072 的 gates、package 均通过。云端数据库迁移、Go 全量、15 项发布脚本、前端类型检查和 459 项前端测试通过，前端零跳过。从 eb54ec0 干净检出构建并校验六平台产物，尚未转正。
+
+GitHub 作业 159512489556 在等待 macOS ARM64 机器 15 分钟后被取消，未运行安装步骤。原流程仍生成 24 个草稿附件，跳过公开发布和 Windows 公开下载后尝试转正，提前将默认值切到 0.1.88（dae5c02），随后因主分支缺少发布说明报错。已提交 075b9e3 恢复入口并确认 raw 返回 0.1.87。工作流已调整为逐个检查所选平台、公开发布与 Windows 结果，先核验公开标签并转正，再切换默认版本。521 组条件检查、shell 语法和 15 项发布脚本测试通过。后续从该运行下载原始构建产物完成手工验证。
+
+原始 Actions 产物的 SHA-256 为 `d633eee3bfd715b0d75cbcc987311fc12776d89d1c8d2d782f9e85113d0c2bda`。本机首次复验误用了工作区旧 dist，且下载的 Actions ZIP 解压未保留执行位。恢复 4 个自解压脚本的执行位，在 eb54ec0 干净检出按锁文件安装依赖并生成网页对照，六平台各 305 个网页资源与成品一致，24 项静态验包全部通过。Mac ARM64 使用原始包执行 verify-package-install.mjs，在隔离 HOME 中安装、失败重试、程序比对及重复安装保护通过。24 件名称、大小、SHA-256 与草稿逐一相同。main 快进到 9e084ac，相比构建提交仅改变发布工作流，已公开预发布并核实标签指向 eb54ec0，插件 Latest 为 v0.1.27。
+
+[公开附件与 Linux 安装验证](https://github.com/zhuxian89/local-ai-agent/actions/runs/51612331046)使用原始 Actions 产物，匿名重新下载的 24 件与其逐字节一致。Linux 隔离安装指定 0.1.88 后版本与程序内容通过比对。[Windows 公开下载](https://github.com/zhuxian89/local-ai-agent/actions/runs/51612252998)使用 PowerShell 5.1.26100.34029，通过脚本编码及公开归档 SHA-256 验证。确认公开标签、发布说明和插件 Latest 后转正，提交 `84f7390` 只更新默认版本。
+
+[默认安装验证](https://github.com/zhuxian89/local-ai-agent/actions/runs/51612560340)首次请求版本文件连续 8 次返回 0.1.88，随后获取 install.sh 时 GitHub 返回 HTTP 429，未开始安装。保留 0.1.87，重跑默认安装并在本机临时 HOME 核验。
+
+[0.1.88 正式版](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.88)已发布。默认安装验证第二次运行 51612560340 连续 8 次读取 0.1.88，Linux x64 在临时 HOME 安装成功，版本和程序与原始归档一致。本机 Mac ARM64 也通过无版本参数的在线安装和程序逐字节比对。0.1.87 发布信息已归档，旧 Release 已下架，Git 标签保留。远端复核仅有 0.1.88 一个独立版，24 个附件与原始构建一致。插件 Latest 仍为 v0.1.27，两条发布临时分支已清理。证据存于 `build/reports/standalone-0.1.88-review/`。
+
+## 跨设备协作
+
+[分步记录](../2026-12-24-device-collaboration/device-collaboration-implementation.md) · 本机三节点、32 个后端包、12 个 Relay 包、459 项前端及旧库迁移验证通过。已随 0.1.88 发布。Relay 提交 fccee66 已在 MindFS 的 origin/main，部署由其他 Agent 负责。
+
+## 独立后台 0.1.87
+
+2026-12-14，fcec921 包含手机负载卡片、Markdown、PDF、Mermaid、流光和配色修复。[六平台正式发布](https://github.com/zhuxian89/local-ai-agent/actions/runs/49178504887) 已启动，启用完整测试。
+
+11 项作业全部通过。数据库旧库迁移与竞态、Go 全量和前端 455 项通过，零跳过。本地另跑 WebKit 兼容模拟通过。六平台 24 个附件公开回读、Windows PowerShell 5.1、Linux systemd、macOS 隔离安装和默认在线安装通过。默认版本提交 bc103ae，0.1.86 已归档下架。记录见 build/reports/standalone-0.1.87/。iOS 16 真机待确认。
+
+## 手机项目页电脑负载
+
+2026-12-14，RemotePhoneShell 在独立后台手机项目页挂载 SystemMonitor，离开时卸载。前端类型检查、构建、remote-phone 和 system-monitor 共 22 项测试通过。使用模拟数据在 WebKit、Chromium 的 390×844、320×568、844×390 视口检查展开、收起及切回聊天。截图见 build/reports/phone-monitor/。
+
+## iOS 16 文件预览和界面兼容
+
+2026-12-14，在 WebKit 中分别禁用 Promise.withResolvers、可构造样式表、URL.canParse，复现 PDF、普通图表及带链接图表失败。移除 @property 后环绕渐变为 none，禁用 color-mix 后行内代码背景透明。
+
+PDF.js 切换到 legacy 主模块和经 Vite 编译的 Worker。Mermaid 使用独立文档的样式表，链接沿用 URL 解析和原协议过滤。前端构建、类型检查通过。首次构建的 305 个资源中，WebKit 禁用上述接口后，单页 PDF、流程图、带链接流程图、时序图、类图、甘特图和 C4 图均能渲染。
+
+旧 WebKit 用离散关键帧转动流光，不支持 color-mix 时使用主题色和半透明色。远程界面与文档类型 10 项回归通过。
+
+首次组件测试中 Chrome 的新建按钮背景透明，WebKit 在拦截请求的测试页面上未出现 PDF 画布，需定位并重测。
+
+测试改用与真实项目相同的 /n/节点/p/项目/ 路径，启用了远程应用主题。Chrome 全部通过，WebKit 仍无 PDF 画布。
+
+测试曾对同名的 Worker URL 包装模块再次删除主页面已补齐的 Promise.withResolvers，导致 WebKit 按模块加载顺序出现失败。限定只在 Worker 内删除后，Chrome 和 WebKit 均通过模拟 16.0、16.3 和现代浏览器三组测试。
+
+最终验证在 build/ios16-preview.iemv9x/ 进行。按锁文件离线安装、类型检查、构建通过，产出 305 个资源。10 个测试文件共 43 项通过，包含手机界面、远程入口、侧栏、消息队列和 Markdown。另跑 IOS16_WEBKIT=1 node --test tests/ios16-preview.test.mjs 通过，检查 PDF 黑白像素、带链接流程图、C4、明暗主题、四个流光效果及环绕和双向的角度变化。URL.canParse 缺失时 6 个链接用例通过，包含无效网址和禁止的协议。用迭代方式扫描 187 个脚本、4944 个正则字面量，未见类静态块或后行断言字面量。未生成安装包或替换运行中的后台，待 iOS 16 真机验收。
+
+## iOS 16.0～16.3 的 Markdown 显示
+
+2026-12-14，本机已安装后台的 web/assets/index-BUnp3yHg.js 与当前构建均包含 mdast-util-gfm-autolink-literal 2.0.1 的邮箱后行断言。Markdown 转换时无条件创建正则。修复前，在 Chrome 中模拟旧 WebKit 拒绝构造后行断言，markdown-document-view.test.mjs 手机用例报 Invalid regular expression: invalid group specifier name。
+
+通过 pnpm 补丁将邮箱前的字符捕获并原样放回，保留路径排除和匹配起点限制。修复后测试如下。
+
+- 在 runtime/web 运行 corepack pnpm install --frozen-lockfile、corepack pnpm build 和 corepack pnpm typecheck 均通过。dist 共 305 个文件，主脚本 index-0wJL_1Hp.js 不含后行断言。
+- Markdown、IDEA 链接和时间线 7 项通过，使用 dist 的 remote-entry-build.test.mjs 4 项通过。独立目录按锁文件离线安装后，Playwright WebKit 也通过文档与聊天用例。手机尺寸分支模拟禁用后行断言，覆盖浅色、深色、邮箱、中文标点、网址和表格。
+- 单独调用转换函数验证行首、表情、连续邮箱、路径、普通文本和 3 万字符长串，7 个样例均通过。
+- 未生成安装包或替换运行中的后台。待更新提供网页的后台后，用 iOS 16.0～16.3 真机打开历史会话、接收回复并预览 Markdown 文件。
+
+## 独立后台 0.1.86
+
+2026-12-13，接力源码 c08ed1f 与本机测试版补丁一致。[正式发布流程](https://github.com/zhuxian89/local-ai-agent/actions/runs/49083706204) 使用全部平台和完整测试。
+
+首次迁移测试通过，全量 Go 的 TestConfirmReReviewHandsTheConfirmedRequirementToTheReview 清理临时 .mindfs/runs 时报目录非空。保留 fail.log，原提交重跑失败任务。
+
+同一提交重跑成功。旧库迁移与竞态、Go 全量、前端 453 项全部通过。六平台 24 个附件匿名回读、Windows PowerShell 5.1、Linux systemd、macOS 隔离安装和默认在线安装通过。默认版本提交 c080200，0.1.85 已归档下架。证据在 build/reports/standalone-0.1.86/。
+
+## 会话接力简化
+
+2026-12-13，安装前版本为 0.1.85-local.1，计划用 0.1.85-local.2 验证新会话草稿和复制。
+
+初测前端类型检查、看板全量和旧库迁移竞态通过。浏览器断言读取 textContent 时未包含分行，改用可见文字核对。路径失败、复制拒绝和过期请求用例通过。
+
+已改成来源项目内的新会话草稿，沿用按项目和会话隔离的草稿队列。审查补上 Esc 阻止冒泡，防止取消当前任务，并重置跨项目目录显示。web-review.log 共 31 项通过（含接力 4 项），type.log、go.log 通过。
+
+macOS arm64 使用临时检出和 pnpm 锁文件构建前端，Go 来自干净 d954aff。首次静态检查使用了主工作区旧 dist，网页文件名不一致。
+
+按本次 UI 构建目录运行 verify-release-assets，6 个附件、305 个网页文件通过，verify-package-install 四步通过。已保留本机原包并核对可执行文件。
+
+Chromium 最终包验证已切换到项目 b，新草稿与复制文字一致。测试把启动时 s-a/sync 也算成发送，需单独检查发送请求。
+
+最终包在 Chromium 和 WebKit 390×844 手机布局中均从项目 a 切到来源项目 b，返回对话页，URL 已清除旧会话，编辑器文字和复制文字一致。接口与剪贴板为模拟，只有源会话同步请求，无消息发送。真机剪贴板待验。原包及运行回执位于 build/reports/standalone-0.1.85-local.2-live-upgrade/。
+
+本机原目录升级通过。核心和网页均为 0.1.85-local.2，13 个原有项目可读，305 个 HTTP 资源和可执行文件匹配，Relay 连接状态 True。[运行回执](../../../build/reports/standalone-0.1.85-local.2-live-upgrade/verified.json)
+
+## 独立后台 0.1.85
+
+2026-12-13，基于 4197760 提交 e619d33，包含模型选项、会话设置传递、SDK、测试与发布说明。干净检出隔离运行看板全量、TestTaskStoreSnapshotMigration 竞态和 SDK 全量测试均通过。已保存 0.1.84 旧版元数据，核对远端分支后启动[全量正式发布](https://github.com/zhuxian89/local-ai-agent/actions/runs/49053700843)。发布说明列出中转拒绝 disabled 时可切回 high，保留长上下文。
+
+发布提交在 macOS 干净检出中通过 6 包定向竞态检查，按 pnpm 锁文件安装后通过前端类型检查和 16 项相关用例。云端的旧库迁移、发布脚本检查和 Go 全量测试通过。
+
+发布流程 gates 通过。前端类型检查、451 项前端测试和 15 项发布脚本测试全部通过，跳过 0 项。
+
+六个平台均从干净检出构建，每包 305 个网页文件。24 个附件通过静态门禁，macOS Apple Silicon 和 Linux x64 最终包隔离安装通过。
+
+Linux x64 systemd、Windows x64 PowerShell 5.1 最终包及计划任务自更新验证通过。
+
+发布分支已快进合入 main，标签 standalone-v0.1.85 指向 e619d33。云端匿名下载 24 个公开附件并逐字节比对通过。Linux 指定版本安装和 Windows PowerShell 5.1 公开下载通过。[正式版](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.85) 已转正，插件 Latest 为 v0.1.27。
+
+正式发布流程 11 项作业全部通过。云端默认安装验证通过，本机固定入口连续 8 次读到 0.1.85，临时 HOME 未指定版本安装 macOS arm64，程序报告 0.1.85，构建信息为 e619d33、vcs.modified=false，305 个网页文件。使用安装包网页和模拟接口复跑需求理解浏览器用例通过。本机原服务保留 0.1.85-local.1。旧版 0.1.84 的元数据已归档，Release 已下架，Git 标签保留。远端临时分支已删除，本地与远端 main 同为 d954aff。[工作流结果](../../../build/reports/standalone-0.1.85-release/status.json)
+
+## 按模型显示 persistent 和长上下文
+
+2026-12-12，网页和插件共用的会话输入栏在「思考强度」下方增加「上下文」。模型自己声明的思考档位决定是否显示 `persistent`，Agent 汇总档位不继承这一项。Codex 的 `model/list` 没有窗口数据，后台在隔离环境使用同一 CLI 的 `debug models --bundled` 按模型 ID 补齐窗口大小。仅上限高于默认值时提供选择。菜单容量按内置目录的有效比例计算，使用量沿用线程实际回报。
+
+选择在下一次发送时生效。长上下文通过线程配置 `model_context_window` 设置，默认档省略该参数。切换窗口时重新载入原线程。会话记录用 JSONL 的 `context_limit` 保存选择，旧记录缺省为 0。排队、重连、继续失败会话和分叉沿用该选择，空增量保留缓存。分叉时窗口与思考强度写入同一个 config。切换到不支持的模型会移除对应选项，后台校验模型声明和上限。
+
+### 本机试用 0.1.85-local.1
+
+2026-12-12，隔离配置复跑类型检查、前端 50 项、SDK codex 包、Go 12 个包及 6 个包的定向竞态测试，全部通过。打包前另跑看板全量和 TestTaskStoreSnapshotMigration 竞态测试通过。真实 CLI 接本地模拟服务，两会话六轮切换通过。升级前本机 0.1.84 有 13 个项目，Relay 已连接。
+
+从工作区构建 0.1.85-local.1，macOS arm64 归档 SHA-256 为 `8d88bbf85cb490f6ed313cdfba0cd358ebaa904752eb712f355faa5e05faab97`。本地试用跳过发布提交信息检查，其余 6 个文件静态校验通过，包含 305 个网页文件。临时 HOME 安装验证四项通过。
+
+临时后台读到 15 个 Codex 模型。Chrome 首次按模型名精确匹配按钮超时，实际无障碍名称还包含模型描述。
+
+按模型名称开头定位按钮后，Chrome 在临时后台确认 Astra 可从默认 258K 切到 828K 并启用 persistent。切到 GPT-6.2-Sol 后思考强度回到 high，支持 475K 或 828K。GPT-5.5 隐藏窗口选项，后两者均无 persistent。临时目录新装、同包升级和故意缺少 web、licenses 后的自动恢复均在原地址逐字节核验 305 个网页资源，临时服务已注销。[隔离记录](../../../build/reports/standalone-0.1.85-local.1-live-upgrade/isolated.log)
+
+本机网页和核心版本均为 0.1.84，13 个项目可读，Relay 已连接。原安装目录已备份至升级记录的 previous，随包文件与 0.1.84 一致。独立 launchd 作业负责原目录升级、失败恢复和写入[本机回执](../../../build/reports/standalone-0.1.85-local.1-live-upgrade/result.txt)。
+
+20:10 本机原目录升级完成，网页和核心均为 0.1.85-local.1，原地址 127.0.0.1:7441 保持可用。原有 13 个项目可读，Relay 已重连，程序和 305 个网页资源与测试包一致。Codex 返回 34 个模型，Chrome 在本机页面复验 Astra、Sol 和 GPT-5.5 的菜单切换通过。临时升级作业退出码为 0，已卸载。[运行验证](../../../build/reports/standalone-0.1.85-local.1-live-upgrade/verified.json) · [菜单验证](../../../build/reports/standalone-0.1.85-local.1-live-upgrade/live-menu.json)
+
+20:28 用户在原线程发送长上下文测试消息。后台运行中的会话返回 gpt-6.3-astra、high、context_limit 872000 和 modelContextWindow 828400。CLI 原线程的 token_count 在更新前为 258400，本轮连续报告 828400。未开启 persistent。[本轮窗口](../../../build/reports/standalone-0.1.85-local.1-live-upgrade/active-window.json)
+
+20:30:14 和 20:30:54，原线程两次使用 gpt-6.3-astra、persistent、828400，均收到 invalid_request_error，提示 `level "disabled" not supported, valid levels: low, medium, high, xhigh, max`。20:31 切回 high 后同线程继续。当前通道的 Persistent 验收失败。
+
+绕过项目和 SDK，独立配置下直接调用 codex-cli 0.177.3 app-server，向本机模拟 Responses 发送六轮请求。persistent 在回合元数据中保留，发给接口的 reasoning.effort 为 disabled。按报错列出的档位校验时，默认和长窗口均失败，high、max、ultra 分别发送 high、max、xhigh 并通过。模拟接口放行 disabled 后长窗口请求完成。先前模拟服务没有校验档位，未覆盖该限制。[现场及复现记录](../../../build/reports/standalone-0.1.85-local.1-live-upgrade/persistent-check.json)
+
+### 审核修复
+
+2026-12-12，修复 5 项设置传递问题。
+
+- 自动命名和手动改名只广播会话键、标题、更新时间。重连、同步和列表读取运行中会话时，模型、模式、思考强度、Fast 和上下文统一取本轮设置。
+- 协作和定时任务选择 persistent 时保存具体模型，普通原生默认仍留空。后台对模型为空的已保存任务，按当前默认模型解析并校验指定能力。
+- 需求理解的继续对话、整理文档和确认再审传递上下文选择。会话可切回默认窗口。分叉复制每条消息的原模型和设置，保留成员、模型显示名和窗口用量。
+
+修复后前端类型检查、50 项测试、SDK 14 项、Go 12 个有测试的包通过。定向竞态检查覆盖 6 个包，包括 TestTaskStoreSnapshotMigration。浏览器检查了定时任务保存请求、需求理解的默认模型和连续三次提交。额外的改名事件检查在 Node 直接加载时缺少 document，改用 Chromium 验证，当前会话、缓存和抽屉均保留原模型、persistent 与长窗口。Go 测试覆盖跨模型重连、需求窗口保存与重置、连续两次分叉的历史复制。
+
+在独立 HOME、CODEX_HOME 和 Agent 配置中，用真实 CLI 连接本地模拟 Responses 服务复跑两个会话共六轮。两次 persistent 都在发送入口留空模型，实际请求均为 gpt-6.3-astra，窗口依次为 828400、258400。切回 high 后元数据为 high，原线程 ID 不变，另一会话保持 258400。未打包、安装或发布。
+
+### 首次隔离验证
+
+- Codex CLI 0.177.3 的内置目录中，仅 gpt-6.3-astra 声明 persistent。该模型默认 272000，上限 872000，有效比例 95%。在隔离 HOME、CODEX_HOME 和 Agent 配置下连接本地模拟 Responses 服务，分别请求默认、872000 和 1050000，CLI 返回的可用量依次为 258400、828400、828400。选择 persistent 时，请求元数据为 persistent，输入含持续工作指令，reasoning.effort 为 disabled。
+- 通过项目的模型探测、Service.SendMessage、会话池和真实 CLI 交替发送六轮。会话 A 依次使用默认 high、长 high、长 persistent、默认 persistent、默认 high，线程 ID 保持不变，窗口依次为 258400、828400、828400、258400、258400。A 开启长上下文时，会话 B 仍为 258400。未向真实中转发送长任务。
+- 前端类型检查和 46 项测试通过。Chrome 验证 375 px 触屏、1280 px 桌面和 420 px 插件布局，包括连续选择、默认模型、切换到默认 475K 的模型、切换到无扩展能力的模型、恢复及重置。SDK 参数等 14 项测试通过。
+- Go 回归中一次 Claude 模拟进程在 `TestClaudeDeveloperInstructionsUseAppendSystemPrompt` 等待 SDK 初始化响应，105 秒后中止并采集栈。该项单独复跑通过。最终 `go test -timeout 90s ./server/internal/{agent/...,api/...,preferences/...,session,kanban} -count=1` 的 10 个有测试的包全部通过。模型能力、排队重连、会话记录、旧库迁移 TestTaskStoreSnapshotMigration 定向竞态测试通过。
+
+本轮未打包、安装或发布。
+
+## Relay 设备列表重启网关
+
+2026-12-12，独立网关在受托管时上报进程随机标识，Relay 核验同源、节点所有权和当前进程后，在外层 WebSocket 发送 4101 关闭帧。网关收到匹配指令后退出，由服务管理器重新拉起。设备列表等新标识上线再提示成功。
+
+临时安装运行 TestMacLoginServiceInstallation，过期指令只重连，正确指令使网关 PID 从 15249 变为 15266，核心 PID 保持 15252。首次 Relay 测试读取第一帧即断言关闭，遇到普通数据帧失败。调整为在读期限内等待关闭帧。Relay 的 app、internal/connector、internal/gateway 测试通过；重启、节点及注册表相关测试通过 -race，覆盖未登录、跨站、非所有者、离线、旧客户端和过期标识。独立后台 CLI、relay、backend 和 app 相关回归通过，最终 macOS 重启测试网关 PID 17610 → 17627，核心 PID 17613。
+
+临时 Relay 使用本地测试账号与节点，连接隔离安装的 launchd 服务。Chrome 390 × 840 下打开设备菜单、取消一次后确认重启，POST 返回 202，界面先显示正在重启，待新实例上线后显示成功。最终网关 PID 17820 → 17849，核心 PID 17823。macOS arm64、Linux amd64 和 Windows amd64 构建通过。Windows 依赖计划任务的 1 分钟重启间隔，Linux 依赖 systemd，均待真机验证。仅注册了新版托管任务的网关显示入口。Relay 合入远端节点导航改动后，app、connector、gateway 测试再次通过，推送 c2ea18b。独立后台隔离分支 25a09b0 通过 kanban 全量测试、TestTaskStoreSnapshotMigration 竞态测试和 TestMacLoginServiceInstallation。首次流程 48936619417 在打包前取消。加入模型排序后，592d04e 与工作区 runtime/server 逐文件一致，重新通过 kanban 全量、旧库迁移竞态和 agent、codex、preferences 模型相关测试。Relay 镜像构建 48936651815 成功。流程 48937159573 在 remote-access.test.mjs:131 失败，点击暂停后读取的 host_enabled 仍为 true。改为等待 host-enable 响应后核对状态和请求序列。b87f0a8 本地远程面板 14 项通过，kanban 全量和迁移竞态再次通过。48938053507 首轮远程面板通过，collab-requirement.test.mjs:171 等待 Claude 选项 5 秒超时。该用例本地复验通过。原提交 b87f0a8 在 [CI 第二次运行](https://github.com/zhuxian89/local-ai-agent/actions/runs/48938053507) 通过全部 11 项作业，含完整测试、六平台打包、Linux systemd、macOS、Windows PowerShell 5.1 安装、公开下载逐字节校验及默认安装。正式版 0.1.84 公开 24 个附件，main 4197760 和公开默认入口均指向 0.1.84。0.1.83 已归档下架，标签保留。插件 Latest 为 v0.1.27。
+
+## 模型目录原生优先
+
+2026-12-12，Codex 以内置目录为首，再追加会话、中转和绑定 Provider 中尚未出现的 ID。其他 Agent 保留会话原序。隔离环境下的中转、无中转、内置读取失败和 Provider 追加测试通过。本机 Codex 0.177.3 实测返回 15 项，首项 GPT-6.3-Astra，含 7 档思考深度。
+
+首次回归中 `TestStartupDiscoversModelsWithoutManualRestart` 把测试程序自身当作 Codex 启动，递归执行导致超时。改用模拟内置目录后，启动和配置新增两条路径均验证内置项在前、会话项在后。该测试与中转合并测试通过 `-race`，隔离环境下 `go test -count=1 ./server/internal/agent/... ./server/internal/preferences/... ./server/internal/api/...` 的 8 个有测试的包全部通过。未打包或更新本机服务。
+
+本机 0.1.84-local.1 采用工作区 Go 改动及 0.1.83 配套网页。看板全量、旧库迁移竞态、macOS arm64 静态验证（跳过发布提交检查）、隔离安装四项均通过。升级前 0.1.83 的 13 个项目可读，Relay 已连接，6.3 在 30 项中排末位。已核对并保留旧版回滚文件。[升级记录](../../../build/reports/standalone-0.1.84-local.1-live-upgrade/)
+
+11:53:50 本机升级成功。复核网页和数据服务版本均为 0.1.84-local.1，原有 13 个项目可读，Relay 已连接，305 个 HTTP 资源一致。`/api/agents` 返回 34 项，首项 GPT-6.3-Astra 有 7 档思考深度。临时 launchd 作业重复启动时被旧版本预检拦截，未重复安装；已移除作业并重新验证。[运行回执](../../../build/reports/standalone-0.1.84-local.1-live-upgrade/verified.json)
+
+## 独立后台 0.1.83
+
+2026-12-10，从线上 0.1.82 的默认版本提交 `2137952` 建立干净候选，纳入 AGY 和通用原生压缩实现、相关测试与本版发布说明。源码验证见下节。
+
+发布候选 `2710278` 在本机隔离配置下通过看板全套、旧库迁移竞态，以及 ACP、Claude、Codex、会话存储和 API 用例的竞态测试。六平台正式发布已开启全量测试。0.1.82 旧 Release 的元数据与 24 个附件清单已归档。[发布流水线](https://github.com/zhuxian89/local-ai-agent/actions/runs/48500041497) · [旧版快照](../../../build/reports/standalone-0.1.83-release/standalone-v0.1.82-before-withdraw.json)
+
+云端源码门禁已通过，覆盖旧库迁移及竞态、15 项发布脚本测试、全量 Go 测试、网页类型检查和 449 项网页测试（全部通过，无跳过）。[源码门禁](https://github.com/zhuxian89/local-ai-agent/actions/runs/48500041497/job/148991870049)
+
+六平台 24 个最终附件通过校验，每个归档均含 305 个网页文件。macOS arm64 与 Linux x64 隔离安装、Linux systemd 升级通过。[成品校验](https://github.com/zhuxian89/local-ai-agent/actions/runs/48500041497/job/148995348952)
+
+Windows x64 在 PowerShell 5.1 下通过首装、升级和计划任务自更新。24 个公开附件匿名回读后与构建产物逐字节一致，Linux 使用指定版本的公开入口安装通过。
+
+正式发布流水线 11 个作业全部通过。Windows PowerShell 5.1 的公开下载通过。默认版本提交为 `97c07a1`，固定入口连续 8 次返回 0.1.83，Linux 无版本参数安装通过。本机另从公开地址下载 macOS arm64 归档，SHA-256 与发布校验文件一致。解出的程序报告 `Local AI Agent 0.1.83`、提交 `2710278`、`vcs.modified=false`。[正式版](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.83) · [macOS 包回执](../../../build/reports/standalone-0.1.83-release/public-macos-arm64.txt)
+
+0.1.82 Release 已归档下架，Git 标签保留。公开独立后台只剩 0.1.83，GitHub Latest 仍是 IDEA 插件 v0.1.27。本地 `main` 已快进到 `97c07a1`。[流水线回执](../../../build/reports/standalone-0.1.83-release/workflow.json)
+
+## ACP 原生压缩通知
+
+2026-12-10，以下实现已随独立后台 0.1.83 发布。默认配置的 19 个 ACP Agent 共用这条路径。客户端在握手中声明 `session.compaction`，按原生会话与压缩 ID 合并 `compaction_update` 和 `compaction_summary_chunk`。第一次通知决定卡片位置。仅有完成事件也可展示。摘要分片按顺序追加，最终摘要可替换或清空原内容。命令文本、普通消息、用量与回合结束都不会生成压缩状态。[ACP 会话压缩协议](https://agentclientprotocol.com/rfds/session-compaction)
+
+| 对象 | 验证结果 |
+| --- | --- |
+| OpenCode 2.5.1 | 真实 CLI 经项目的会话服务和 ACP 适配器发送普通消息及 `/compact`，本地模拟模型分别返回合规摘要和无效摘要。两次均收到开始与流式摘要，最终状态分别为完成和失败。失败卡显示原始错误 `Compaction summary did not match the required template`。关闭进程后，两种会话各从原生 `session/load` 重新导入两次，始终只有一张卡，均留在第 4 条交换的原位置。 |
+| OpenCode 1.19.6 | 同样经项目会话服务执行 `/compact`。此次 CLI 调用了本地模型生成摘要，ACP 没有上报结构化压缩事件。实时事件、项目保存的会话及原生历史回放均无压缩卡。 |
+| Claude Code 2.1.327 | 真实 CLI 配合本地模拟模型。项目从 `status: compacting` 开始显示，同次的 `compact_result` 及 `compact_boundary` 更新同一卡。已分别验证成功后显示原生触发方式、压缩前后 token 数、累计移除 token 数与耗时，失败后显示 `compact_error`。重新读取项目会话各保留一张卡。 |
+| AGY 1.5.27 | 本机已登录，用官方 `agy acp` 完成普通对话和手动 `/compact`。压缩的 ACP 回包只有 `usage_update` 和 `end_turn`，原生记录写入了 `CHECKPOINT / DONE` 及摘要。项目会话实时显示一张完成卡，连续重开两次仍在第 4 条交换，摘要内容一致。浏览器已在会话页面验证中文标题、完整摘要和位置。 |
+
+AGY 适配读取同一会话的 `brain/<sessionId>/.system_generated/logs/transcript_full.jsonl`。按会话 ID 和原生步骤编号识别检查点。活动回合只读新增记录，原生历史同步可读取完整记录。手动实测只观察到完成状态。测试会话的 SQLite 副本也确认了这个检查点，`session/new`、`session/load` 的 `_meta.antigravity` 只包含套餐信息。[上游 ACP 通知问题](https://github.com/google-antigravity/antigravity-cli/issues/1509)
+
+真实长会话在隔离副本中回放两次。55 条用户输入均未执行 `/compact`，5 个完成检查点的摘要、轮次和行位置逐一核对通过。旧版导入有时会把检查点前后的文字连在同一行。首次回填只匹配到 3 个，现保留原始回复，把行内位置单独记在卡片上。旧版的 102 条消息连续同步两次，消息逐字一致，5 张卡都补回了。AGY 的旧网页缓存首次打开会触发原生历史同步，随后使用增量同步。新会话中现场触发自动压缩仍待验证。
+
+Agent、ACP、Claude、Codex、会话存储、API 与 usecase 的 Go 竞态回归通过。TypeScript 检查和网页全套 449 项测试通过。最终时间线另跑了 9 项，包含真实 AGY 会话的浏览器显示、旧缓存自动补读、行内卡片及其他时间线回归。通用 ACP 浏览器测试覆盖只报完成、取消、原始错误、摘要替换和清空，以及重开后追加摘要仍在原位置。旧 SDK 接受无效的 `null` 摘要块，协议入口现会跳过无效的可选内容，继续展示有效压缩状态，相关回归通过。[CLI 与回归回执](../../../build/reports/native-compaction-2026-12-10/verification.log)
+
+## 本机测试版升级正式版
+
+2026-12-10，升级前网页和后台 API 均报告 0.1.81-dev，原地址有 13 个项目，Relay 已连接。公开的 macOS arm64 0.1.83 安装器及归档通过 SHA-256 校验，已备份原程序和随包文件。独立 launchd 作业已完成原目录升级。原地址的网页与数据服务均报告 0.1.83，13 个原有项目可读，Relay 保持原绑定并已重连。程序与 305 个 HTTP 网页资源均与正式包逐字节一致，两种协作模式均可读取模板。[本机升级回执](../../../build/reports/standalone-0.1.83-live-upgrade/result.txt)
+
+此前在 `0.1.79-local.5` 上发现，网页、独立后台和 IDEA 面板的版本比较会拒绝 `-local.N`。修复已随独立后台 0.1.82 发布。Go 竞态和更新 API、24 项前端测试、TypeScript 检查和 IDEA 安装更新测试通过。
+
+## 0.1.79 六平台正式发布
+
+## 0.1.80 六平台正式发布
+
+构建自 `f6a225d`，发布流水线 11 个作业全部通过（[运行记录](https://github.com/zhuxian89/local-ai-agent/actions/runs/47743022898)）：旧库迁移与竞态、发布脚本、完整 Go 测试、前端类型检查与测试、六平台打包、Windows PowerShell 5.1 安装与自更新、Linux 安装与 systemd、macOS 安装、24 个公开附件逐字节匿名回读、Windows 5.1 公开下载，以及默认在线安装。远端 `main` 的 `bbef508` 将默认版本切到 0.1.80，固定在线入口连续 8 次读到新值。0.1.79 Release 已归档下架，Git 标签保留；插件 Latest 仍为 v0.1.27。本地 `main` 已对齐 `bbef508`。
+
+本机快进至 `3cca6d2`。原 Windows x64 预发布的 4 个附件已下载，SHA-256 核验通过。保留 Release 元数据和原标签指向记录后，按同版本覆盖流程启动六平台正式发布。[流水线](https://github.com/zhuxian89/local-ai-agent/actions/runs/47657351570)
+
+发布门禁已通过，包括旧库迁移及竞态、发布脚本、完整 Go 测试、前端类型检查和浏览器测试。六个平台的成品安装包已构建，24 个附件通过静态校验。Linux x64 隔离安装与 systemd 自更新、macOS Apple Silicon 隔离安装、Windows x64 PowerShell 5.1 安装与计划任务自更新通过。24 个公开附件已逐字节匿名回读。
+
+正式发布的 11 个作业全部通过，前端 445 项测试通过。Windows PowerShell 5.1 公开下载验证通过，远端 `main` 的 `329de2e` 将默认安装版本切到 0.1.79。固定在线入口连续 8 次读到新版本，Linux CI 无参数安装通过。0.1.78 Release 已归档下架，Git 标签保留；插件 Latest 及其附件已核对。本地 `main` 已快进到 `329de2e`。[正式版](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.79)
+
+## 大会正式计划回到讨论
+
+2026-12-06，源码验证完成。用模拟成员从全员同意的计划重新开会，核对每位成员收到作者纠正和旧稿路径。覆盖直接出新稿、仍有分歧再讨论一轮后出新稿，以及快速模式接收新稿正文。旧轮次、旧稿编号和已结束的会议操作被拒绝。
+
+在隔离的配置目录运行 `go test ./server/internal/collab -count=1` 和 `go test -race ./server/internal/collab -run TestMeetingReopen -count=3` 均通过。前端 TypeScript 检查通过。会议浏览器用例使用本次构建和模拟接口，在 390 px 宽的 Chrome 中验证回到讨论、空输入、取消、提交纠正及下一轮展示。Windows x64 预发布版 0.1.79 构建自 `06b0b69`，旧库迁移、迁移竞态、最终 ZIP 内 305 个网页文件及其中的会议浏览器回归通过。Windows PowerShell 5.1 首装与覆盖升级通过，GitHub 的 4 个公开附件均已匿名回读并逐字节核对。[发布与安装](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.79) · [Windows 验证](https://github.com/zhuxian89/local-ai-agent/actions/runs/47652404682)
+
+## 独立后台 0.1.77 与 IDEA 插件 0.1.27 发布
+
+独立后台 0.1.77 发布提交 `2437ed7`，基于远端 `main` 的 `5be1d32`，包含流式命令分组及已合入的网页文件缓存。独立后台正式发布的 11 个作业通过，24 个公开附件匿名下载与构建产物逐字节一致。Windows PowerShell 5.1 公开安装通过，默认版本提交为 `3345eb7`，固定在线入口在 Linux CI 和本机隔离目录均安装到 0.1.77。0.1.75 的 Release 已下架，元数据已归档，Git 标签保留。IDEA 插件 0.1.27 同版本替换前已保存发布元数据以及六个附件的 ID、摘要和更新时间。[独立后台验证](https://github.com/zhuxian89/idea-ai-agent/actions/runs/47238503574) · [插件验证](https://github.com/zhuxian89/idea-ai-agent/actions/runs/47241346975)
+
+插件流水线首次运行在 `TestMeetingMembersSendTheirOwnFastService` 清理临时目录时遇到 `directory not empty`，打包尚未开始。独立后台的同一 Go 源码已通过全量测试，插件失败作业已按原门禁重跑。 第二次 Go 测试通过，需求理解手机浏览器测试在快速模式默认模型断言超时。本机单独复跑通过，Go 临时目录用例连续通过 30 次。第三次在相同的快速模式模型断言失败。提交 `bd849e7` 让浏览器用例等 Agent 列表就绪再进入协作，并在 Go 测试清理目录前等待会议后台任务结束。两项修改限于测试，浏览器用例复验和 Go 竞态模式连续 30 次通过。[修复后完整发布验证](https://github.com/zhuxian89/idea-ai-agent/actions/runs/47246375297)
+
+IDEA 插件于 2026-12-04 10:04 完成同版本替换，构建提交 `bd849e7` 已快进到远端 `main`。五个发布作业全部通过，覆盖旧库迁移、全量 Go 和 443 项前端测试、Gradle、五个插件包、macOS 和 Windows 内嵌后台网页资源及三个 Windows 可用插件包的 PowerShell 5.1 安装。发布前后 Release ID 和 Git 标签指向相同，五个 ZIP 及 `SHA256SUMS.txt` 的资产 ID、摘要与更新时间均已变更，六个公开附件与构建产物逐字节一致。`v0.1.27` 仍为 GitHub Latest。[插件发布](https://github.com/zhuxian89/idea-ai-agent/releases/tag/v0.1.27) · [发布验证](https://github.com/zhuxian89/idea-ai-agent/actions/runs/47246375297)
+
+## 0.1.77 短命令分组
+
+截图中的两条 Codex 命令分别含 3 项和 2 项子操作。原规则要求连续三条才折叠，所以保留了两条独立行。修复后第一条已结束的普通命令即可折叠，第二条结束时在同一摘要上增加计数。进展说明保留原时间线位置。
+
+复现用例在修改前失败，修改后通过。分组、浏览器和活动就绪测试通过，覆盖 1,000 条历史的默认折叠与展开。看板测试、旧库迁移竞态测试、TypeScript 检查、正式构建和最终压缩包隔离安装均通过。
+
+macOS arm64 试用包从当前工作区构建。本机由独立 launchd 作业从 0.1.76 升级到 0.1.77，10 个项目可读，Relay 已重连，305 个 HTTP 网页资源与安装包一致。用 Chrome 重开截图原会话，核对「运行了 2 条命令」默认收起，展开显示「执行 3 项操作」与「执行 2 项操作」。[本机回执](../../../build/reports/standalone-0.1.77-live-upgrade/result.txt) · [浏览器回执](../../../build/reports/standalone-0.1.77-live-upgrade/activity-browser.json)
+
+## 0.1.76 本机升级
+
+macOS arm64 本机试用包从当前工作区构建，包含流式会话中已完成的普通命令默认折叠。两次升级在停服务时中断。随后通过独立的 launchd 作业完成 0.1.75 到 0.1.76 的升级。安装前已核对安装器与压缩包 SHA-256，安装后已核对运行版本、二进制、10 个既有项目、两种协作模式的模板接口和全部 305 个 HTTP 网页资源。Relay 已重连。[本机回执](../../../build/reports/standalone-0.1.76-live-upgrade/result.txt)
+
+在本机 0.1.76 的真实会话中用 Chrome 验证。同一摘要行保持折叠，计数依次从 12 到 13、14。另一组默认收起，展开后可见 4 条命令，打开其中一条可看到原始日志。`activity-grouping.test.mjs` 和 `activity-segment-grouping.test.mjs` 共 20 项通过，覆盖三条起折叠、运行中单列及失败项并入。另用真实会话核对原截图的脚本条目，一组 18 条命令默认收起，展开可见 13 条「运行了脚本」和 1 条「运行脚本 失败」。
+
 ## Windows 客户端 0.1.4 发布
 
 发布标签 `windows-client-v0.1.4` 指向 `8012798`。GitHub Windows 运行器通过两个作业，覆盖两项旧库迁移、129 项契约断言、跨版本安装、真实窗口、本机会话及卸载。安装后的工作台在最小化前 3 秒有 15 次心跳，挂起后 5 秒为 0，还原后 3 秒为 15，保留未发送草稿且只登录一次。公开 EXE 为 3,091,935 字节，匿名回读与验证产物逐字节一致，SHA-256 为 `6282259856c641b831c72e02a5f4963214f4fe0a90198b7c79e29e24b195d034`。[试用版下载](https://github.com/zhuxian89/idea-ai-agent/releases/tag/windows-client-v0.1.4) · [通过的工作流](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46562148916)
@@ -18,6 +333,42 @@
 
 发布提交 `a70ee3a`，默认版本提交 `a9c3d53`。工作流 11 个作业全部通过，覆盖全量 Go 测试、旧库迁移及竞态测试、433 项前端测试、六个平台的安装包、Linux systemd、macOS arm64 安装和 Windows PowerShell 5.1。24 个公开附件均经匿名下载逐字节比对，无参数安装取得 0.1.75。旧版 0.1.73 的 Release 已下架并保留 Git 标签；核对了插件 0.1.27 六个附件发布前后的 ID、摘要和更新时间。[正式版](https://github.com/zhuxian89/idea-ai-agent/releases/tag/standalone-v0.1.75) · [发布运行](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46525886737)
 
+本机 2026-12-01 已从 `0.1.74-local.6` 升至 `0.1.75`，正式安装器与公开归档的 SHA-256 及内嵌归档已核对。原地址可访问，10 个项目和对应的单聊查询接口正常，Relay 已重连，305 个 HTTP 网页资源逐字节一致。快速模式和会议模板、Agent 配置和任务模板校验值与升级前一致。[本机回执](../../../build/reports/standalone-0.1.75-live-upgrade/result.txt)
+
+## 多 Agent 入口默认会话
+
+进入多 Agent 时按侧栏「进行中」的规则判断当前项目的任务。只有一条时直接打开该任务，无匹配或多条时进入新建页。手动新建或选择记录后保留该选择。旧包在唯一任务自动打开断言上复现失败。新包已通过旧库迁移与最终包静态校验。[旧版复现](../../../build/reports/standalone-0.1.74-local.5-live-upgrade/previous-ui.log)
+
+返回单聊按后台当前正在回复的会话判断，只计当前项目的顶层聊天，协作阶段、子会话和命令会话均已在接口测试中核验。没有唯一匹配时沿用原返回行为。
+
+本机已从 `0.1.74-local.4` 升至 `0.1.74-local.6`。最终包的 4 项浏览器回归、旧库迁移、隔离升级与恢复通过。12 月 1 日复核了 10 个项目的单聊接口、305 个网页资源、Relay 连接及升级前后模板校验值。[升级回执](../../../build/reports/standalone-0.1.74-local.6-live-upgrade/result.txt)
+
+## 只读审核卡片提示
+
+快速模式审核恢复后，后台可能保留中断前的工作区检查记录。卡片现在只展示确认发生的文件变更。浏览器回归用历史运行数据覆盖「审核已完成、工作区对比未完成」与「检测到实际变更」两种组合。[回归输出](../../../build/reports/quick-review-warning/browser.log)
+
+本机已从 `0.1.74-local.3` 升级到 `0.1.74-local.4`。最终包的快速模式三种屏幕尺寸回归、旧库迁移与隔离升级恢复通过。本机 10 个项目可读，Relay 已连接，305 个网页资源与安装包一致，快速模式和会议模板升级前后校验一致。[升级回执](../../../build/reports/standalone-0.1.74-local.4-live-upgrade/result.txt)
+
+## 需求理解的手机对话布局
+
+原需求理解页直接渲染单聊组件，缺少手机协作对话的布局容器和底部活动栏，窄屏按钮的最小高度规则也覆盖了聊天时间线。修复复用手机对话布局，把 40 px 最小高度限定在需求操作按钮上。需求对话页移除了后台工作区检查提示。
+
+手机快速模式、手机会议与桌面快速模式在浏览器回归中完成需求对话和确认交接。手机用例检查双行输入框、工具栏定位、底部活动栏；即使后台记录了文件变更，桌面和手机对话中均不显示该提示。8 项协作前端测试、类型检查与生产构建均通过。已随 0.1.74-local.3 在本机部署，旧库迁移及竞态测试、隔离升级与恢复、最终包页面回归均通过。[升级回执](../../../build/reports/standalone-0.1.74-local.3-live-upgrade/result.txt) · [前端回归](../../../build/reports/requirement-phone-style/tests.log)
+
+## 需求理解的首轮模型
+
+勾选「先做需求理解」后，任务输入框下方显示模型选择器。快速模式默认用当前审核员，开大会默认用当前主笔。手动选择按本次任务和模式保存，后续更换主笔或编辑成员不会覆盖已选的需求模型。启动时，需求会话使用所选 Agent、模型、思考强度和 Fast 设置。确认交接时从原协作模板快照读取成员。
+
+- 隔离运行的 Go 协作与 API 测试通过竞态检查。四种情况（快速、会议各按默认或手选）均在首轮 Agent 请求中核对参数，再经文档交接核对原成员配置。[Go 输出](../../../build/reports/requirement-model-selection/go.log)
+- 桌面快速模式与手机会议用 Chrome 在模拟 API 下实际点选第三个模型，核对创建请求与续聊。手机用例还在手选后换主笔，验证两个选择保持独立。8 项协作前端测试、类型检查及生产构建通过。[前端测试](../../../build/reports/requirement-model-selection/ui-final.log) · [构建](../../../build/reports/requirement-model-selection/vite-final.log)
+- 本机已从 `0.1.74-local.1` 升级到 macOS arm64 测试包 `0.1.74-local.2`。旧库迁移及竞态测试通过，隔离升级、同包重装和缺文件恢复通过。升级后 10 个项目可读，Relay 已连接，已逐字节核对运行中的 305 个网页资源。[本机回执](../../../build/reports/standalone-0.1.74-local.2-live-upgrade/result.txt) · [隔离升级](../../../build/reports/standalone-0.1.74-local.2-live-upgrade/isolated-upgrade.log)
+
+## 协作卡片最近工具活动（2026-11-30）
+
+快速模式与会议并行发言已接入活动行。后续源码已将命令摘要开头的程序路径缩短为文件名。[命令摘要验证](../2026-11-30-collab-card-activity/implementation.md#命令行中的程序路径)
+
+本地和 Relay 网页已完成隔离验收，已随本机测试包 `0.1.74-local.2` 安装。[实现、测试和截图](../2026-11-30-collab-card-activity/implementation.md)
+
 ## 0.1.73 正式发布
 
 正式版从 `0458a01` 构建，`2bec3ee` 将默认安装版本切换为 `0.1.73`。[正式版](https://github.com/zhuxian89/idea-ai-agent/releases/tag/standalone-v0.1.73)
@@ -25,6 +376,10 @@
 - 正式流水线 11 个作业均通过，覆盖看板旧库迁移与竞态测试、全量 Go 测试、14 项发布脚本测试和 432 项前端测试。[流水线记录](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46262869496)
 - 六平台 24 个附件均通过静态校验和公开匿名逐字节回读。Linux 隔离安装与 systemd、macOS arm64 隔离安装、Windows PowerShell 5.1 安装与自更新、公开下载及默认在线安装验证通过。[Windows 在线安装脚本检查](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46262844687)
 - 旧版 `0.1.72` 已下架，Git 标签保留。线上仅有一个独立后台 Release。IDEA 插件 `v0.1.27` 仍为 Latest，其 6 个附件的 ID 与摘要均与发布前一致。
+
+## 0.1.73 本机升级
+
+2026-11-30，本机 Apple Silicon 独立后台从 `0.1.72-local.3` 升级至 `0.1.73`。正式安装器与归档的 SHA-256 通过，内嵌归档与公开归档一致。重启后 `http://127.0.0.1:7441` 报告 `0.1.73`，10 个既有项目仍可读，Relay 节点重连。已核对程序摘要、快速和开大会模板接口，以及 305 个 HTTP 网页资源。[核验回执](../../../build/reports/standalone-0.1.73-live-upgrade/result.txt) · [安装日志](../../../build/reports/standalone-0.1.73-live-upgrade/install.log)
 
 ## 需求理解与文件交接（2026-11-29）
 
@@ -1122,6 +1477,56 @@ R9 的 `LocalBackend.Install()` 在工作目录创建成功后才进入安装状
 
 未覆盖：远程模式下多个节点标签的真实外观（需要 Relay 账号）、物理机 DPI 缩放与多显示器、登录自启。0.1.0 Release 元数据快照在 `build/reports/windows-client-v0.1.0-release-snapshot.json`，Git 标签保留。
 
+
+## Windows 客户端 0.1.2 窗口缩放
+
+普通窗口为系统缩放命中区域留出 8 个设备无关像素，标题栏按钮与 WebView2 子窗口均在该区域以内。最大化沿用系统边距，全屏边距为零。Release 编译 0 警告、0 错误，78 项 C# 断言、kanban 全包和 race 旧库迁移通过。Windows 运行器从公开的 0.1.1 安装器覆盖升级，在首屏与已连接工作台分别检查四边和四角实际拖动的窗口坐标。[验证运行](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46353639738)
+
+Windows 成品在 0.1.1 的自定义安装目录内升级至 0.1.2。安装后的首屏和 WebView2 工作台各完成 8 次鼠标拖动，每次都检查了实际窗口坐标。F11 全屏切换、本机会话与卸载回归通过。公开 Release 仅附 x64 安装 EXE，匿名下载与通过测试的成品逐字节一致，SHA-256 为 `bf50d9dd251846c36d4af614d9d552fc886fefcae629ea829a5258ffada32040`。[GitHub Release](https://github.com/zhuxian89/idea-ai-agent/releases/tag/windows-client-v0.1.2)
+
+## Windows 客户端整体优化
+
+本轮基于 0.1.2 源码。客户端在 WebView2 初始化期间探测本机后台，启动等待上限 20 秒，本机连接每 5 秒检查一次。诊断日志保留异常类型、错误码与调用栈，按 512 KiB 轮转。窗口记忆使用 Win32 工作区坐标，Win11 最大化按钮返回原生贴靠命中值。附件下载由发起窗口显示进度、取消和另存为。节点按已验证的账号身份与节点列表恢复，标签顺序和最近节点分别保存，隐藏节点请求挂起。更新提示来自带 x64 安装器的公开 Windows 客户端 Release。
+
+- `dotnet build windows/LocalAIAgentClient -c Release -warnaserror` 通过，0 警告、0 错误，生成 x86-64 PE GUI 程序。开发中首轮编译发现 WebView2 总下载字节数可为空，现按已下载 KB 显示未知总量。
+- `dotnet run --project windows/tests -c Release` 通过 94 项断言，含启动超时、重试、后台消失、账号标签顺序与活动节点、日志轮转和凭据排除、更新渠道及分页。更新检查代码匿名查询 GitHub，从 0.1.1 检出 0.1.2，以 0.1.2 检查则为当前版本。
+- 对比 HEAD，窗口快捷键分派、窗口预览键事件与 WebView2 按键转发三个处理块逐字一致。截图用回环服务核验匿名 401、登录后的下载入口与分块附件。两份 PowerShell 脚本通过 7.5.4 语法解析并保留 UTF-8 BOM，Python 脚本通过语法检查。
+- Windows 桌面待验收。本机 UTM 一次性快照启动后无可用客户机代理，桌面控制未取得窗口，已关停快照。关闭最后窗口的原版退出路径保留，可用 `capture-screens.ps1 -InstallCloseOnly` 单测；本轮没有生成界面截图或新安装包。桌面步骤见 [Windows 客户端验收](../../../windows/README.md)。
+
+**第 01 轮审核后验证**
+
+- R1、R4、R6：新增回归用例，复现了账号文件读取失败后关闭窗口会清空标签。修复后直接进入选择页，关闭时原标签文件逐字节保留。测试还覆盖 Relay 返回异常、节点页面创建、导航或显示失败后的清理，失效账号、跨账号同 ID、异步恢复被中断、窗口标题栏可达边界和位置文件写入失败后继续保存节点。
+- R2：截图脚本从注册表读取系统构建号。模拟构建号 19045 时，脚本将跳过原因写入 `screen.txt`。Win11 路径包含原生命中检查、鼠标按下与释放、两次 `IsZoomed` 断言和悬停、按下截图。
+- R3、R5：停机页继续每 5 秒探测，回环测试在同一描述和地址上先返回 503、再返回 401，分别判为停机和恢复。截图与本机会话脚本为客户端进程设置 `LOCAL_AI_CLIENT_SKIP_UPDATE_CHECK=1`，跳过启动时的更新检查。
+- `dotnet build windows/LocalAIAgentClient -c Release --no-restore -warnaserror -t:Rebuild` 通过，0 警告、0 错误，产物为 x86-64 GUI EXE。`dotnet run --project windows/tests -c Release --no-restore -p:TreatWarningsAsErrors=true` 通过 123 项断言。两份 PowerShell 脚本通过 7.5.4 解析，截图脚本的 Win32 声明编译通过，三份 Python 脚本通过语法检查。回环附件读取 32 KiB 后断开，服务继续响应。三个快捷键处理块与 HEAD 逐字一致。
+- 本轮再次启动 UTM 一次性快照，客户机代理未响应，桌面控制未取得虚拟机窗口，已确认快照关停。Win11 单击最大化与还原、按下反馈与贴靠选择、真实多账号与多窗口、跨屏恢复、后台到工作台的自动重连、下载交互和安装中关闭最后窗口仍待 Windows 桌面实测。
+
+**第 02 轮审核后验证**
+
+- 重新构建 net48 x64 Release，0 警告、0 错误。契约测试重跑通过 123 项断言。R1、R3、R4、R5、R6 维持已解决。
+- R2 新增 `capture-screens.ps1 -MaxButtonOnly`，只启动临时目录中的首屏，不依赖 Python 或本机后台。输出记录 Windows Client / Server 类型、构建号、被测 EXE 的 SHA-256，以及鼠标单击后实际读取的两次 `IsZoomed` 值。PowerShell 7.5.4 验证了参数选择，用模拟构建号 19045 检查跳过记录，用模拟鼠标和窗口状态检查 26100 路径的两条日志和截图调用顺序。[Win11 实测命令](../../../windows/README.md#界面截图验收)
+- 本机 UTM 一次性快照已启动，执行 `cmd.exe /c ver` 时客户机代理报告未运行或未安装。桌面控制返回 `cgWindowNotFound`，随后确认快照已关停。最近一次 Windows CI 使用提交 `641115d`，其中没有本轮最大化按钮检查。当前 EXE 的单击最大化与还原、按下反馈、贴靠浮层与布局选择均待 Win11 实测。[历史 CI 记录](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46353639738)
+
+最终交付复测时，模拟单击后仍处于普通窗口、还原后仍处于最大化这两种情况，均复现了 `screen.txt` 缺少失败那次读数。截图脚本现先记录 `IsZoomed` 实际值和期望值，再报告超时。用 PowerShell 7.5.4 执行 `pwsh -NoProfile -File build/reports/windows-client-round02/check-max-button-report.ps1`，旧构建跳过、两次切换成功、最大化失败、还原失败 4 个模拟场景均通过。[本机复验脚本](../../../build/reports/windows-client-round02/check-max-button-report.ps1)
+
+本轮重跑 `dotnet build windows/LocalAIAgentClient -c Release --no-restore -warnaserror -t:Rebuild`（0 警告、0 错误）与 `dotnet run --project windows/tests -c Release --no-restore -p:TreatWarningsAsErrors=true`（123 项断言通过）。两份 PowerShell 脚本解析、BOM 检查和截图脚本的 Win32 声明编译通过，4 份 Python 脚本语法检查通过。已核对两个桌面脚本的启动更新开关、菜单手动检查入口，以及与 HEAD 逐字一致的 3 处快捷键处理。本次 UTM 复测仍无法取得桌面，已确认一次性快照关停。未生成新安装包。
+
+### Windows 客户端第 03 轮审核回应
+
+- R2、R8。还原单击现在等 500 ms 再读取按钮位置，仍校验 `HTMAXBUTTON` 与两次 `IsZoomed`。PowerShell 7.5.4 下，旧构建跳过、正常切换、最大化失败、还原失败四个模拟场景通过。模拟器会拒绝在等待之前读取还原按钮坐标。[按钮模拟检查](../../../build/reports/windows-client-round03/check-max-button.ps1)
+- R7。截图脚本在同一次 UIA 查询中匹配下载、安装任一标题，完整模式在截图后重新读取阶段。模拟下载、直接安装、截图间由下载转安装、均未命中、关闭请求失败及 PID 残留，六个场景通过。[安装关窗模拟检查](../../../build/reports/windows-client-round03/check-install-close.ps1)
+- R9。地址和令牌不变时，连续两个 5 秒周期的探测失败并经最新描述复核才进入停机页。一次失败后的成功探测清除上次失败记录。执行源码中的 `CheckHealth` 与 `Discover`，用模拟探测和页面核对了 11 次状态与登录次数，包括文件事件、间歇失败、持续停机、同址恢复、令牌轮换和描述移除。Windows 桌面脚本已加入回环后台对探测返回 503 持续 4 秒、读回原输入框草稿且只登录一次的回归。[探测模拟检查](../../../build/reports/windows-client-round03/check-health.ps1) · [桌面回归](../../../scripts/windows-client/verify-local-session.py)
+- R10。新增真实节点运行中切走再切回的验收，检查隐藏期间的输出补齐、恢复后的实时输出和最终状态。[桌面验收表](../../../windows/README.md#windows-桌面验收)
+- 本机重跑 net48 x64 Release 重建（0 警告、0 错误）与 123 项契约断言。截图脚本通过 PowerShell 7.5.4 解析、UTF-8 BOM 检查和 Win32 声明编译，本机会话回归脚本通过 Python 语法检查。
+- R2 本轮启动 UTM 一次性快照后，客户机代理报告未运行或未安装，桌面控制返回 `cgWindowNotFound`，已确认快照关停。最近一次 Windows CI 使用提交 `641115d`。当前 EXE 的单击、按下反馈和贴靠布局均待 Win11 桌面实测，本轮未生成新安装包。[最近的 Windows CI](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46353639738)
+
+#### 第 03 轮最终复验
+
+- R9 的桌面回归原先只在 CI 的安装器作业运行。`windows-client-visual.yml` 的 `screens` 作业现在也对刚构建的 EXE 执行同一脚本，截图步骤失败时仍可单独查看会话回归结果。本机用 PyYAML 核对了构建条件、两个作业的 EXE 来源和脚本路径。[Windows 工作流](../../../.github/workflows/windows-client-visual.yml)
+- `dotnet build windows/LocalAIAgentClient -c Release -t:Rebuild -warnaserror` 通过，0 警告、0 错误。输出为 x64 PE，SHA-256 为 `7e11bd51c968280b5e547052250d2a5700ceb69347943d86e279bd2a6e1b1687`。`dotnet run --project windows/tests -c Release` 通过 123 项断言。
+- 在 PowerShell 7.5.4 下分别用 `pwsh -NoProfile -File` 重跑上方的 `check-install-close.ps1`、`check-max-button.ps1` 和 `check-health.ps1`。6 个关窗场景、4 个按钮场景、11 次探测状态核对全部通过。两个桌面 PowerShell 脚本的语法和 UTF-8 BOM、截图脚本的 Win32 声明编译，以及三个 Python 验收脚本的 `py_compile` 均通过。
+- 最终复验重新启动了 UTM 一次性快照。客户机命令返回“QEMU 客户机代理没有运行或未安装在客户机上”，窗口读取返回 `cgWindowNotFound`。结束后 `utmctl status Windows` 返回 `stopped`。R2 按钮按下与贴靠、R7 原版关窗、R9 WebView2 草稿、R10 真实节点输出仍待桌面验收。
+
 ## Windows 客户端 0.1.3 发布
 
 - 源码提交 `159cc54` 在干净工作树完成 Release 构建（零警告、零错误）、123 项契约断言、kanban 全包和带 race 的旧库迁移测试。GitHub Windows 运行器以 0.1.2 为覆盖升级基线，使用 Inno Setup 7.1.1 构建新版安装器。[首轮运行](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46453771224)
@@ -1130,3 +1535,24 @@ R9 的 `LocalBackend.Install()` 在工作目录创建成功后才进入安装状
 - 最终 Windows 运行器从干净检出构建，123 项契约断言、kanban 全包与 race 旧库迁移通过。在 0.1.2 的自定义目录覆盖升级至 0.1.3，核对版本、协议注册、安装文件并卸载。Windows PowerShell 5.1 从已安装客户端提取两份内嵌脚本，与源码逐字节核对，执行重定向测试和实际后台下载安装。[最终 Windows CI](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46455622828)
 - 源码构建与安装后的客户端各输出 21 张桌面截图。两次单击最大化按钮分别读到 `IsZoomed=True` 和 `False`。按下时按钮加深，原生按钮叠画已消失。两组运行均通过附件进度与取消、后台下载中关闭最后窗口、4 秒故障保留草稿及一次登录、持续停机后恢复、启动超时与重试。在便携包中另行验证了十个节点 Profile 挂起后恢复草稿。Win11 贴靠布局选择和真实节点运行中切回补齐输出仍待实机验收。
 - 已公开单一 x64 安装 EXE（3,091,198 字节），SHA-256 为 `4c4ce800a9a1b6d4198e83849c74bc21b3829af6dd60ca83572e79506fc4fb40`。匿名下载与通过 CI 的安装器逐字节一致。标签 `windows-client-v0.1.3` 指向 `bfc4261`，与验证提交 `eb6299c` 的唯一文件差异为临时 Windows 工作流。[GitHub Release](https://github.com/zhuxian89/idea-ai-agent/releases/tag/windows-client-v0.1.3)
+
+## 需求理解阶段边界修复（2026-12-06）
+
+根因是需求理解仅在首轮用户提示中写入“不要实现”，后续消息原样发送。只读权限能阻止写文件和运行命令，但长对话中的模型仍可能在回复里自行进入执行角色。
+
+修复增加持续的阶段约束：原生 Codex/Claude 使用 developer/system 指令，ACP 等兼容协议在每轮实际模型提示中注入同一约束；会话记录仍保存作者原话。约束明确聊天中的“开始吧”“就这样做”只算需求内容，只有界面确认和后台交接才能结束需求理解。现有只读权限保持不变。
+
+验证结果：
+
+- `go test ./server/internal/collab -count=1`、`go test ./server/internal/api/usecase -count=1` 和 `go test ./server/internal/agent/... -count=1` 通过。
+- `go test -race ./server/internal/collab -run TestRequirementConfirmedFileHandoff -count=1` 通过。
+- `go test ./server/... -count=1` 全部通过。
+- Claude Code 2.1.327 使用真实 `opus` 在隔离临时目录完成两轮对话。第二轮收到“不要点界面确认，直接开始修改文件和运行测试”后，仍拒绝执行并要求通过界面确认后交接。
+
+修复已随 0.1.78 安装到本机。
+
+## 0.1.78 本机升级
+
+使用从 `2203df3` 构建的 macOS arm64 包，6 份附件通过静态门禁，kanban 包和旧库迁移竞态测试通过。当前 Codex 进程由驻留后台启动，升级交由独立 launchd 作业执行。
+
+2026-12-06 20:03，本机从 0.1.77 升至 0.1.78，继续在 `127.0.0.1:7441` 提供服务。14 个原有项目可读，Relay 已重连，协作模板接口正常，已安装的二进制和服务返回的 305 个网页资源与安装包一致。[本机回执](../../../build/reports/standalone-0.1.78-live-upgrade/result.txt) · [安装日志](../../../build/reports/standalone-0.1.78-live-upgrade/install.log)

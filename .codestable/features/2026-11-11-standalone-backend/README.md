@@ -1,5 +1,107 @@
 # 独立后端计划与进度
 
+## 协作缺陷修复与模块整理（2026-12-26）
+
+自动续写、协作暂停、模板加载和测试目录隔离已修复。多模型协作前后端已按职责拆分。后端 32 个测试包、网页 463 项、隔离冒烟 12 项通过。源码已提交至本地 main（a0f5dd6），未打包发布。 [实现与验证](standalone-backend-implementation.md#协作缺陷修复与模块整理2026-12-26)
+
+## 12 月 25 日独立后台预览版
+
+根据当日交接记录，`0.1.89-standalone.2` 修复生产入口的状态栏样式，`.3` 加入自动续写，`.4` 修复本机和远端都结束后状态栏不收起的问题。三个本地构建目录各有 24 个附件。默认安装版本仍为 `0.1.88`。12 月 26 日的源码修复尚未打包。
+
+## 独立后台 0.1.89-standalone.1 预发布
+
+已在 GitHub 预发布 0.1.89-standalone.1，支持 Windows、macOS 和 Linux 的 x64 与 ARM64。按用户要求跳过本次发版验证，正式默认版本仍为 0.1.88。 [下载与安装](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.89-standalone.1)
+
+## 独立后台 0.1.89-local.1 预览包
+
+0.1.89-local.1 已生成 Mac 与 Linux 通用离线包。四种平台组合的隔离升级与恢复通过，未公开发布。 [验证记录](standalone-backend-implementation.md#独立后台-0189-local1-预览包)
+
+## 跨设备异步协作
+
+跨设备协作已实现后台自动回信、项目匹配和并排双计时。自查修复后通过后端 32 包、前端 463 项、旧库迁移、竞态与本地三节点验证。待跨设备真机验收。 [实现记录](standalone-backend-implementation.md#跨设备异步协作)
+
+## 独立后台 0.1.88
+
+0.1.88 已正式发布并设为默认版本。六平台 24 个公开附件、Windows 5.1 公开下载、Mac 与 Linux 默认安装及旧库迁移验证通过。0.1.87 已归档下架。 [发布记录](standalone-backend-implementation.md#独立后台-0188)
+
+## 跨设备协作（首次实现）
+
+点选服务器填入普通文本 `@服务器名 `，接收端记住协作项目。本机三节点和自动化回归通过。已随独立后台 0.1.88 发布。Relay 提交 fccee66 由其他 Agent 部署，参与协作的节点均需升级。待手机与真实设备验收。[实现与验证](../2026-12-24-device-collaboration/device-collaboration-implementation.md) · [第一版计划](../2026-12-24-device-collaboration/device-collaboration-design.md) · [执行清单](../2026-12-24-device-collaboration/device-collaboration-checklist.yaml)
+
+## 独立后台 0.1.87
+
+0.1.87 六平台已正式发布，默认在线安装验证通过。
+
+## 手机项目页电脑负载
+
+手机项目列表底部显示 CPU 和内存，点开看详情。已随 0.1.87 发布。
+
+## iOS 16 文件预览和界面兼容
+
+PDF、Mermaid、流光和配色已修复，43 项前端回归和 WebKit 模拟通过。已随 0.1.87 发布，待用 iOS 16.0～16.3 真机确认。[验证记录](standalone-backend-implementation.md#ios-16-文件预览和界面兼容)
+
+## iOS 16.0～16.3 的 Markdown 显示
+
+已修复聊天和文件预览因邮箱识别正则而报错的问题。Chrome 和 WebKit 模拟旧系统限制验证通过。已随 0.1.87 发布，待在 iOS 16.0～16.3 真机确认。[验证记录](standalone-backend-implementation.md#ios-160163-的-markdown-显示)
+
+## 独立后台 0.1.86
+
+0.1.86 已正式发布并设为默认版本，支持新建会话自动填入接力文字。
+
+## 会话接力简化
+
+本机已安装 0.1.85-local.2。会话接力可直接新建并预填草稿或复制。31 项前端回归、旧库迁移、验包和本机运行检查通过。[验证记录](standalone-backend-implementation.md#会话接力简化)
+
+## 独立后台 0.1.85
+
+独立后台 0.1.85 已正式发布并设为默认版本。六平台 24 个公开附件、旧库迁移及默认安装验证通过，0.1.84 已归档下架。[发布验证](standalone-backend-implementation.md#独立后台-0185)
+
+## 按模型显示 persistent 和长上下文
+
+思考强度只对明确支持的模型显示 `persistent`。可扩展窗口的 Codex 模型另有「上下文」选项，按会话选择默认或长上下文，下一次发送生效。本机已更新到 0.1.85-local.1。Chrome 实测模型选项正确，当前 Astra 会话从 258400 切到 828400 tokens，思考强度为 high。本机当前中转两次拒绝 Persistent 请求，High + 828K 可用。[验证记录](standalone-backend-implementation.md#本机试用-0185-local1)
+
+## Relay 设备列表重启网关
+
+Relay c2ea18b 已推送。独立后台 0.1.84 已正式发布并设为默认安装版本，包含模型排序和网关重启。macOS 隔离安装及 Chrome 端到端验证通过。Linux、Windows 已交叉编译，待真机验证。启用需部署 Relay 并更新独立后台的服务注册。[验证记录](standalone-backend-implementation.md#relay-设备列表重启网关)
+
+## 模型目录原生优先
+
+本机已安装 0.1.84-local.1，Codex 模型列表中 GPT-6.3-Astra 从第 30 位升至首位，保留 7 档思考深度。已随 0.1.84 正式发布。[验证记录](standalone-backend-implementation.md#模型目录原生优先)
+
+## 独立后台 0.1.83
+
+0.1.83 已正式发布并成为默认安装版本，包含 AGY 与 ACP 原生压缩卡片。六平台 24 个公开附件逐字节校验通过，旧版 0.1.82 已归档下架。[下载与安装](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.83) · [发布验证记录](standalone-backend-implementation.md#独立后台-0183)
+
+## ACP 原生压缩通知
+
+网页和 IDEA 插件共用的压缩卡片已接入 ACP 原生事件。Agent 只报完成也能展示，后续状态、摘要和错误更新原卡。OpenCode 2.5.1、Claude Code 2.1.327 已用真实 CLI 和本地模拟模型验证。本机 AGY 1.5.27 的手动压缩已显示完成卡和摘要。旧 AGY 会话首次打开会补读原生记录，真实长会话中的 5 个自动压缩检查点已验证。此功能已随独立后台 0.1.83 发布。[验证记录](standalone-backend-implementation.md#acp-原生压缩通知)
+
+## 本机测试版升级正式版
+
+本机已从 0.1.81-dev 升级到 0.1.83 正式版。原地址可用，13 个原有项目可读，Relay 已重连。[本机升级回执](../../../build/reports/standalone-0.1.83-live-upgrade/result.txt)
+
+## 独立后台 0.1.80 六平台正式发布
+
+0.1.80 已正式发布并成为默认安装版本，包含「讨论后再审一轮」、角色与步骤名称调整。六平台 24 个附件、Windows PowerShell 5.1 下载安装和默认在线安装均已验证。0.1.79 的 Release 已下架，Git 标签保留。
+
+[下载与安装](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.80) · [发布验证](https://github.com/zhuxian89/local-ai-agent/actions/runs/47743022898)
+
+## 独立后台 0.1.79 六平台正式发布
+
+0.1.79 曾为默认安装版本，六平台 24 个附件均已验证，现由 0.1.80 取代。0.1.78 的 Release 已下架，Git 标签保留。[下载与安装](https://github.com/zhuxian89/local-ai-agent/releases/tag/standalone-v0.1.79) · [发布验证](https://github.com/zhuxian89/local-ai-agent/actions/runs/47657351570)
+
+## 大会正式计划回到讨论（2026-12-06）
+
+会议就绪后，作者可以填写纠正方向，让原班成员继续讨论。旧稿保留，重新生成的计划经作者确认后可交给实现。0.1.79 正式版包含追问中断后恢复「回到讨论」的修复。[验证记录](standalone-backend-implementation.md#大会正式计划回到讨论)
+
+## 独立后台 0.1.78 本机升级（2026-12-06）
+
+本机已从 0.1.77 升至 0.1.78（macOS arm64，提交 `2203df3`）。原有 14 个项目可读，Relay 已重连，305 个网页资源与安装包一致。[本机回执](../../../build/reports/standalone-0.1.78-live-upgrade/result.txt) · [安装记录](standalone-backend-implementation.md#0178-本机升级)
+
+## 需求理解阶段边界修复（2026-12-06）
+
+需求理解不再只在首轮提醒模型。整个会话持续携带“只理解、不执行”的阶段约束；聊天里的“开始吧”“就这样做”不会触发实现，只有作者在界面确认并由后台交接后才进入快速模式或会议。全量后端测试、需求理解竞态测试和真实 Opus 两轮对话通过。[验证记录](standalone-backend-implementation.md#需求理解阶段边界修复2026-12-06)
+
 ## Windows 客户端 0.1.4（2026-12-01）
 
 Windows x64 试用版已公开，本机及节点工作台支持隐藏挂起、持续最小化 30 秒挂起。最终 EXE 经覆盖升级、还原保留草稿及卸载验证，匿名下载与 CI 成品逐字节一致。[下载安装器](https://github.com/zhuxian89/idea-ai-agent/releases/download/windows-client-v0.1.4/LocalAIAgentClient-0.1.4-windows-x64-setup.exe) · [发布记录](standalone-backend-implementation.md#windows-客户端-014-发布)
@@ -7,21 +109,55 @@ Windows x64 试用版已公开，本机及节点工作台支持隐藏挂起、�
 网页文件预览缓存已在源码中改为按索引清理，并限制解码正文预算，待含此改动的后台版本发布。[内存与缓存验证记录](standalone-backend-implementation.md#windows-客户端内存优化)
 
 
+## 独立后台 0.1.77 与 IDEA 插件 0.1.27 发布
+
+独立后台 0.1.77 已正式发布并成为默认安装版本。六平台 24 个公开附件已核验，旧版 0.1.75 的 Release 已下架并保留 Git 标签。[正式版](https://github.com/zhuxian89/idea-ai-agent/releases/tag/standalone-v0.1.77) · [发布验证](https://github.com/zhuxian89/idea-ai-agent/actions/runs/47238503574)
+
+IDEA 插件 0.1.27 的五个 ZIP 和校验文件已于 2026-12-04 10:04 更新，公开下载与构建产物逐字节一致。已装 0.1.27 的用户可下载新 ZIP，从磁盘安装并重启 IDEA。[插件下载](https://github.com/zhuxian89/idea-ai-agent/releases/tag/v0.1.27) · [发布验证](https://github.com/zhuxian89/idea-ai-agent/actions/runs/47246375297)
+
+## 独立后台 0.1.77 本机试用
+
+连续的普通操作从第一条结束时就默认折叠。本机已升级到 0.1.77，原截图中的两条记录在同一会话合并为「运行了 2 条命令」，展开后逐条可见。[本机回执](../../../build/reports/standalone-0.1.77-live-upgrade/result.txt) · [浏览器回执](../../../build/reports/standalone-0.1.77-live-upgrade/activity-browser.json)
+
+## 独立后台 0.1.76 本机试用
+
+macOS arm64 本机试用包已构建，并从 0.1.75 升级到 0.1.76。10 个项目可读，Relay 已重连，305 个网页资源与安装包一致。[本机回执](../../../build/reports/standalone-0.1.76-live-upgrade/result.txt)
+
+本机 0.1.76 的命令折叠已在 Chrome 验证。流式中同一折叠行从 12 增至 14，展开可逐条查看命令和原始日志。 [验证记录](standalone-backend-implementation.md#0176-本机升级)
+
 ## 独立后台 0.1.75
 
-独立后台 0.1.75 已正式发布，并成为默认安装版本。六个平台的 24 个公开附件已核验。旧版 0.1.73 已下架，插件 0.1.27 仍为 Latest，六个插件附件的标识与校验值均与发布前一致。[正式版与安装方法](https://github.com/zhuxian89/idea-ai-agent/releases/tag/standalone-v0.1.75) · [验证记录](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46525886737)
+独立后台 0.1.75 于 2026-12-01 正式发布，当时成为默认安装版本。六个平台的 24 个公开附件已核验。旧版 0.1.73 已下架，插件 0.1.27 仍为 Latest，六个插件附件的标识与校验值均与发布前一致。[正式版与安装方法](https://github.com/zhuxian89/idea-ai-agent/releases/tag/standalone-v0.1.75) · [验证记录](https://github.com/zhuxian89/idea-ai-agent/actions/runs/46525886737)
+
+2026-12-01 本机升级到 0.1.75 正式版。原有 10 个项目可读，Relay 已连接，305 个网页资源与正式包一致。[本机回执](../../../build/reports/standalone-0.1.75-live-upgrade/result.txt)
 
 ## Windows 客户端发布（2026-12-01）
 
 Windows x64 客户端 0.1.3 已公开为试用版。最终安装器通过从 0.1.2 覆盖升级、卸载、断线保留草稿、下载进度与取消、窗口位置恢复、最大化和还原验证。公开下载与 CI 成品逐字节一致。[下载 EXE](https://github.com/zhuxian89/idea-ai-agent/releases/download/windows-client-v0.1.3/LocalAIAgentClient-0.1.3-windows-x64-setup.exe) · [发布记录](standalone-backend-implementation.md#windows-客户端-013-发布)
 
-## 当前状态（2026-11-29）
+## 当前状态（2026-11-30）
+
+- 切换多 Agent 或返回单聊时，会打开当前项目在对应模式下唯一运行的会话。本机已升级至 `0.1.74-local.6`，两个入口均已通过最终包浏览器回归。[实现记录](standalone-backend-implementation.md#多-agent-入口默认会话)
+
+- 快速模式「只读审核」卡片仅在工作区对比确认有文件变更时展示对比提示。已随本机测试版 `0.1.74-local.4` 安装。[升级回执](../../../build/reports/standalone-0.1.74-local.4-live-upgrade/result.txt)
+
+- 本机测试包 `0.1.74-local.3` 已构建，通过旧库迁移、协作竞态、隔离升级及最终包页面回归。本机于 21:54 升级完成，10 个项目可读，Relay 已重连，305 个网页资源与测试包逐字节一致。[升级回执](../../../build/reports/standalone-0.1.74-local.3-live-upgrade/result.txt)
+
+- 手机需求理解对话已在源码中恢复双行输入框和底部活动栏，顶部已移除工作区变更提示。已验证快速模式、开大会和桌面交接；已随本机测试包 `0.1.74-local.3` 安装。[验证记录](standalone-backend-implementation.md#需求理解的手机对话布局)
+
+- 发起需求理解时可单独选模型。快速模式默认审核员，开大会默认主笔，需求首轮与交接后的成员独立。本机已部署 macOS arm64 测试包 `0.1.74-local.2`。[验证记录](standalone-backend-implementation.md#需求理解的首轮模型)
+
+- 快速模式和会议卡片的最近工具活动行已随本机测试包 `0.1.74-local.2` 安装。命令摘要缩短程序路径的修复已随本机测试包 `0.1.74-local.3` 安装。[实现与验证](../2026-11-30-collab-card-activity/implementation.md)
+
+- Windows 客户端 0.1.2 试用版已发布。首屏和已连接工作台均通过四边、四角拖动验证，从 0.1.1 覆盖升级保留原安装目录。[下载 EXE](https://github.com/zhuxian89/idea-ai-agent/releases/download/windows-client-v0.1.2/LocalAIAgentClient-0.1.2-windows-x64-setup.exe) · [验证记录](standalone-backend-implementation.md#windows-客户端-012-窗口缩放)
+
+- 本机独立后台已从 `0.1.72-local.3` 升级至 `0.1.73` 正式版。10 个既有项目可读，Relay 已重连，305 个 HTTP 网页资源与发布包一致。[本机验证](standalone-backend-implementation.md#0173-本机升级)
 
 - 独立后台 `0.1.73` 已正式发布并成为默认安装版本。六平台共 24 个公开附件已验证，IDEA 插件 `v0.1.27` 仍为 Latest。[正式版](https://github.com/zhuxian89/idea-ai-agent/releases/tag/standalone-v0.1.73) · [发布记录](standalone-backend-implementation.md#0173-正式发布)
 
 - Windows x64 客户端 0.1.1 试用版已发布（重做外壳界面，0.1.0 因界面粗糙已下架），公开附件为 EXE 安装器。GitHub Windows 运行器用最终安装器完成静默安装、版本与协议注册核对、整屏真实窗口截图、本机会话回归和卸载。后台下载安装沿用 0.1.0 的 5.1 验证。Windows 真机的登录自启与多节点远程标签仍由作者验收。[下载 EXE](https://github.com/zhuxian89/idea-ai-agent/releases/download/windows-client-v0.1.1/LocalAIAgentClient-0.1.1-windows-x64-setup.exe) · [界面重做与验证记录](standalone-backend-implementation.md#windows-客户端-011-界面重做)
 
-- 本机已安装 `0.1.72-local.2`。同一任务从需求理解交给会议或快速模式后，侧栏保留一行。桌面 Chrome 和手机视口 WebKit 均已用本机已有任务验证打开会议、回看确认稿与对话、返回会议。[本机验证](../../../build/reports/standalone-0.1.72-local.2-live-upgrade/live-row.log)
+- 曾在本机 `0.1.72-local.2` 验证。相同任务从需求理解交给会议或快速模式后，侧栏保留一行。桌面 Chrome 和手机视口 WebKit 均已用本机已有任务验证打开会议、回看确认稿与对话、返回会议。[本机验证](../../../build/reports/standalone-0.1.72-local.2-live-upgrade/live-row.log)
 
 - 需求理解已接入快速模式和开大会。快速默认跳过，会议默认启用。作者确认后，对应模式从原任务说明或会议议题读取确认稿，沿用本次模板的成员和模型。两条交接、跨模式交接和浏览器回归已通过。本机独立后台已安装 `0.1.72-local.1`。从单聊打开文件后，点查看器顶部「返回对话」回到原会话及阅读位置。已在实际服务用 Chrome 桌面和 WebKit 手机视口验证。[本机回执](../../../build/reports/standalone-0.1.72-local.1-live-upgrade/result.txt) [实现与验证](standalone-backend-implementation.md#需求理解与文件交接2026-11-29)
 
@@ -271,7 +407,7 @@ Windows x64 客户端 0.1.3 已公开为试用版。最终安装器通过从 0.1
   整套网页测试 395 个中 392 通过；失败的 3 个都在 `activity-detail-lifecycle.test.mjs`，用 git 原版代码复跑结果相同，是此前就有的失败，未处理。
   **未定案：** 是什么让 Relay 到节点的流成批卡住（约每 20 分钟一次，每次 1–2 分钟），候选是 Mac 经 Clash Verge 到 Relay 的路径、Relay 隧道转发、节点写隧道三处，现有日志分不开。
   08:07–08:18 的端到端探测（每 2 秒请求公网节点页）326 次无一卡顿，说明卡顿是间歇性的，一段平稳不能证明已解决。
-- Antigravity 登录后完整对话、工具调用及权限确认的自动化验证待补充。
+- Antigravity 已用本机登录验证普通对话和压缩。真实工具调用及权限确认的端到端验证待补充。
 - 真实后台和插件的安装、升级与重启由用户操作，不用手动脚本绕过面板升级验收。
 
 ## 接手约定

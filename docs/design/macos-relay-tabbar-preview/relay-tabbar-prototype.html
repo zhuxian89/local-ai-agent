@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>macOS 多节点标签栏 · Apple 原生风格原型</title>
+<style>
+  :root {
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    --page-bg: #141418;
+    --page-fg: rgba(255, 255, 255, 0.90);
+    --page-sub: rgba(255, 255, 255, 0.54);
+    --panel-bg: #1c1c21;
+    --panel-border: rgba(255, 255, 255, 0.08);
+    --pill-ctrl-bg: rgba(255, 255, 255, 0.07);
+    --pill-ctrl-active: rgba(255, 255, 255, 0.18);
+    --pill-ctrl-border: rgba(255, 255, 255, 0.12);
+    --accent: #0a84ff;
+  }
+
+  body.theme-light {
+    --page-bg: #ececef;
+    --page-fg: rgba(0, 0, 0, 0.88);
+    --page-sub: rgba(0, 0, 0, 0.52);
+    --panel-bg: #f6f6f8;
+    --panel-border: rgba(0, 0, 0, 0.08);
+    --pill-ctrl-bg: rgba(0, 0, 0, 0.05);
+    --pill-ctrl-active: #ffffff;
+    --pill-ctrl-border: rgba(0, 0, 0, 0.10);
+    --accent: #007aff;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 28px 24px 48px;
+    font-family: var(--font-ui);
+    background: var(--page-bg);
+    color: var(--page-fg);
+    -webkit-font-smoothing: antialiased;
+    transition: background 180ms ease, color 180ms ease;
+  }
+
+  .wrap {
+    max-width: 1020px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* Header & Controls */
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .heading h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .heading p {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--page-sub);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .seg-ctrl {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--pill-ctrl-bg);
+    border: 0.5px solid var(--pill-ctrl-border);
+    gap: 2px;
+  }
+
+  .seg-ctrl button {
+    border: none;
+    background: transparent;
+    color: var(--page-sub);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .seg-ctrl button.active {
+    background: var(--pill-ctrl-active);
+    color: var(--page-fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  body.theme-light .seg-ctrl button.active {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  }
+
+  .ghost-btn {
+    border: 0.5px solid var(--pill-ctrl-border);
+    background: var(--pill-ctrl-bg);
+    color: var(--page-fg);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 140ms ease;
+  }
+
+  .ghost-btn:hover {
+    background: var(--pill-ctrl-active);
+  }
+
+  /* Section cards */
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 2px;
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--pill-ctrl-bg);
+    color: var(--page-sub);
+    border: 0.5px solid var(--pill-ctrl-border);
+  }
+
+  .badge.recommended {
+    color: var(--page-fg);
+    background: rgba(10, 132, 255, 0.16);
+    border-color: rgba(10, 132, 255, 0.34);
+  }
+
+  body.theme-light .badge.recommended {
+    color: #005ecb;
+    background: rgba(0, 122, 255, 0.10);
+    border-color: rgba(0, 122, 255, 0.25);
+  }
+
+  .section-hint {
+    font-size: 12px;
+    color: var(--page-sub);
+  }
+
+  /* macOS Window Frame */
+  .mac-window {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow:
+      0 18px 46px rgba(0, 0, 0, 0.50),
+      0 0 0 0.5px rgba(255, 255, 255, 0.14);
+    transition: box-shadow 180ms ease, opacity 180ms ease;
+  }
+
+  body.theme-light .mac-window {
+    box-shadow:
+      0 16px 40px rgba(0, 0, 0, 0.14),
+      0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  }
+
+  .mac-window.inactive-win {
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.28),
+      0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  }
+
+  body.theme-light .mac-window.inactive-win {
+    box-shadow:
+      0 8px 22px rgba(0, 0, 0, 0.08),
+      0 0 0 0.5px rgba(0, 0, 0, 0.09);
+  }
+
+  /* Authentic macOS Unified Titlebar */
+  .mac-titlebar {
+    height: 44px;
+    padding: 0 12px 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: linear-gradient(180deg, #2e2e33 0%, #26262a 100%);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.62);
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+    position: relative;
+  }
+
+  body.theme-light .mac-titlebar {
+    background: linear-gradient(180deg, #f3f3f6 0%, #e7e7eb 100%);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  }
+
+  .mac-window.inactive-win .mac-titlebar {
+    background: #222226;
+  }
+
+  body.theme-light .mac-window.inactive-win .mac-titlebar {
+    background: #ececef;
+  }
+
+  .titlebar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  /* Traffic lights */
+  .traffic-lights {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tl {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+  }
+  .tl-red { background: #ff5f57; }
+  .tl-yellow { background: #febc2e; }
+  .tl-green { background: #28c840; }
+
+  .mac-window.inactive-win .tl {
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  }
+
+  body.theme-light .mac-window.inactive-win .tl {
+    background: rgba(0, 0, 0, 0.14);
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  }
+
+  /* Native NSSegmentedControl (本机 / 远程 Relay) */
+  .ns-segment {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 2px;
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.26);
+    box-shadow:
+      inset 0 0.5px 1px rgba(0, 0, 0, 0.35),
+      0 0.5px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  body.theme-light .ns-segment {
+    background: rgba(0, 0, 0, 0.065);
+    box-shadow:
+      inset 0 0.5px 1px rgba(0, 0, 0, 0.08),
+      0 0.5px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .ns-seg-item {
+    height: 20px;
+    padding: 0 11px;
+    border-radius: 5.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.60);
+  }
+
+  body.theme-light .ns-seg-item {
+    color: rgba(0, 0, 0, 0.56);
+  }
+
+  .ns-seg-item.selected {
+    color: rgba(255, 255, 255, 0.94);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.14) 100%);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.24),
+      0 0.5px 1.5px rgba(0, 0, 0, 0.45);
+  }
+
+  body.theme-light .ns-seg-item.selected {
+    color: rgba(0, 0, 0, 0.88);
+    background: #ffffff;
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.08),
+      0 1px 2px rgba(0, 0, 0, 0.10);
+  }
+
+  .mac-window.inactive-win .ns-seg-item.selected {
+    color: rgba(255, 255, 255, 0.62);
+    background: rgba(255, 255, 255, 0.10);
+    box-shadow: none;
+  }
+
+  body.theme-light .mac-window.inactive-win .ns-seg-item.selected {
+    color: rgba(0, 0, 0, 0.56);
+    background: rgba(255, 255, 255, 0.68);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  }
+
+  .status-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: #30d158;
+    flex-shrink: 0;
+  }
+
+  /* Titlebar right: RelayTabBar */
+  .titlebar-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .tab-rail {
+    display: flex;
+    align-items: center;
+    position: relative;
+    height: 26px;
+  }
+
+  /* Variant: Unified Track (matches NSSegmentedControl) */
+  .tab-rail.style-track {
+    height: 26px;
+    padding: 2px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    box-shadow:
+      inset 0 0.5px 1.2px rgba(0, 0, 0, 0.34),
+      0 0.5px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  body.theme-light .tab-rail.style-track {
+    background: rgba(0, 0, 0, 0.065);
+    box-shadow:
+      inset 0 0.5px 1px rgba(0, 0, 0, 0.08),
+      0 0.5px 0 rgba(255, 255, 255, 0.72);
+  }
+
+  .tab-chip {
+    position: relative;
+    height: 24px;
+    padding: 0 4px 0 9px;
+    margin-right: 2px;
+    border-radius: 6.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: default;
+    transition: background 120ms ease, box-shadow 120ms ease, color 120ms ease;
+    touch-action: none;
+    white-space: nowrap;
+  }
+
+  .tab-rail.style-track .tab-chip {
+    height: 22px;
+    border-radius: 6px;
+    margin-right: 1px;
+  }
+
+  .tab-chip:last-child {
+    margin-right: 0;
+  }
+
+  /* Separator hairline between adjacent inactive tabs (Safari detail) */
+  .tab-chip::after {
+    content: "";
+    position: absolute;
+    right: -1.5px;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+    border-radius: 0.5px;
+    background: rgba(255, 255, 255, 0.11);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+
+  body.theme-light .tab-chip::after {
+    background: rgba(0, 0, 0, 0.12);
+  }
+
+  .tab-chip.show-divider::after {
+    opacity: 1;
+  }
+
+  .tab-label {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+    color: rgba(255, 255, 255, 0.58);
+    pointer-events: none;
+    transition: color 120ms ease;
+  }
+
+  body.theme-light .tab-label {
+    color: rgba(0, 0, 0, 0.56);
+  }
+
+  /* Inactive hover */
+  .tab-chip:not(.selected):hover {
+    background: rgba(255, 255, 255, 0.075);
+  }
+
+  body.theme-light .tab-chip:not(.selected):hover {
+    background: rgba(0, 0, 0, 0.055);
+  }
+
+  .tab-chip:not(.selected):hover .tab-label {
+    color: rgba(255, 255, 255, 0.84);
+  }
+
+  body.theme-light .tab-chip:not(.selected):hover .tab-label {
+    color: rgba(0, 0, 0, 0.82);
+  }
+
+  /* === APPLE STYLE ACTIVE TAB (Elevated surface + hairline rim + subtle shadow) === */
+  .tab-rail.apple-style .tab-chip.selected {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.21) 0%, rgba(255, 255, 255, 0.145) 100%);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
+      0 0 0 0.5px rgba(255, 255, 255, 0.13),
+      0 1px 2.5px rgba(0, 0, 0, 0.44);
+  }
+
+  body.theme-light .tab-rail.apple-style .tab-chip.selected {
+    background: linear-gradient(180deg, #ffffff 0%, #f8f8fa 100%);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.9),
+      0 0 0 0.5px rgba(0, 0, 0, 0.09),
+      0 1px 2.5px rgba(0, 0, 0, 0.11);
+  }
+
+  .tab-rail.apple-style .tab-chip.selected .tab-label {
+    color: rgba(255, 255, 255, 0.95);
+    font-weight: 500;
+  }
+
+  body.theme-light .tab-rail.apple-style .tab-chip.selected .tab-label {
+    color: rgba(0, 0, 0, 0.90);
+    font-weight: 500;
+  }
+
+  /* Inactive Window adaptation (macOS Key vs Non-Key Window) */
+  .mac-window.inactive-win .tab-rail.apple-style .tab-chip.selected {
+    background: rgba(255, 255, 255, 0.10);
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.12),
+      0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  }
+
+  body.theme-light .mac-window.inactive-win .tab-rail.apple-style .tab-chip.selected {
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.07);
+  }
+
+  .mac-window.inactive-win .tab-rail.apple-style .tab-chip.selected .tab-label {
+    color: rgba(255, 255, 255, 0.64);
+  }
+
+  body.theme-light .mac-window.inactive-win .tab-rail.apple-style .tab-chip.selected .tab-label {
+    color: rgba(0, 0, 0, 0.56);
+  }
+
+  /* Dragging state: lifted smoothly inside rail */
+  .tab-chip.dragging {
+    z-index: 30;
+    transition: none !important;
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.34),
+      0 0 0 0.5px rgba(255, 255, 255, 0.18),
+      0 6px 14px rgba(0, 0, 0, 0.48) !important;
+  }
+
+  body.theme-light .tab-chip.dragging {
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.12),
+      0 5px 12px rgba(0, 0, 0, 0.16) !important;
+  }
+
+  .tab-chip.dragging:not(.selected) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.12) 100%);
+  }
+
+  body.theme-light .tab-chip.dragging:not(.selected) {
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  .tab-chip.sliding {
+    transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tab-chip.settling {
+    z-index: 30;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+  }
+
+  /* Close button */
+  .tab-close {
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.36);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    transition: background 110ms ease, color 110ms ease, opacity 110ms ease;
+  }
+
+  body.theme-light .tab-close {
+    color: rgba(0, 0, 0, 0.34);
+  }
+
+  .tab-chip.selected .tab-close,
+  .tab-chip:hover .tab-close {
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  body.theme-light .tab-chip.selected .tab-close,
+  body.theme-light .tab-chip:hover .tab-close {
+    color: rgba(0, 0, 0, 0.52);
+  }
+
+  .tab-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.95) !important;
+  }
+
+  body.theme-light .tab-close:hover {
+    background: rgba(0, 0, 0, 0.09);
+    color: rgba(0, 0, 0, 0.88) !important;
+  }
+
+  /* Plus button */
+  .add-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.65);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  body.theme-light .add-btn {
+    color: rgba(0, 0, 0, 0.58);
+  }
+
+  .add-btn:hover {
+    background: rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.94);
+  }
+
+  body.theme-light .add-btn:hover {
+    background: rgba(0, 0, 0, 0.07);
+    color: rgba(0, 0, 0, 0.88);
+  }
+
+  /* === CURRENT (BEFORE) STYLE REPRODUCTION === */
+  .tab-rail.legacy-style .tab-chip {
+    margin-right: 4px;
+    border-radius: 6px;
+  }
+
+  .tab-rail.legacy-style .tab-chip::after {
+    display: none;
+  }
+
+  .tab-rail.legacy-style .tab-chip:not(.selected):hover {
+    background: transparent;
+  }
+
+  .tab-rail.legacy-style .tab-chip.selected {
+    /* Reproduces the recessed dark quaternaryLabelColor appearance on dark titlebar */
+    background: rgba(0, 0, 0, 0.24);
+    box-shadow: none;
+  }
+
+  body.theme-light .tab-rail.legacy-style .tab-chip.selected {
+    background: rgba(0, 0, 0, 0.08);
+    box-shadow: none;
+  }
+
+  .tab-rail.legacy-style .tab-chip.selected .tab-label {
+    color: rgba(255, 255, 255, 0.90);
+    font-weight: 500;
+  }
+
+  body.theme-light .tab-rail.legacy-style .tab-chip.selected .tab-label {
+    color: rgba(0, 0, 0, 0.86);
+    font-weight: 500;
+  }
+
+  /* Mock Window Body */
+  .mac-body {
+    height: 112px;
+    background: #17171b;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  body.theme-light .mac-body {
+    background: #ffffff;
+  }
+
+  .body-node-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .body-node-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .body-node-sub {
+    font-size: 12px;
+    color: var(--page-sub);
+  }
+
+  .order-readout {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    font-size: 11.5px;
+    color: var(--page-sub);
+  }
+
+  .order-pill {
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: var(--pill-ctrl-bg);
+    border: 0.5px solid var(--pill-ctrl-border);
+    color: var(--page-sub);
+  }
+
+  .order-pill.active {
+    color: var(--page-fg);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+
+  body.theme-light .order-pill.active {
+    border-color: rgba(0, 0, 0, 0.22);
+  }
+
+  /* Notes grid */
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .note-card {
+    background: var(--panel-bg);
+    border: 0.5px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .note-card h3 {
+    margin: 0 0 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .note-card p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--page-sub);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-bar">
+    <div class="heading">
+      <h1>macOS 多节点标签栏 · Apple 原生风格交互原型</h1>
+      <p>直接点击切换、鼠标悬停、按住标签横向拖动排序，可切换深浅色与失焦窗口状态对比。</p>
+    </div>
+
+    <div class="controls">
+      <div class="seg-ctrl" role="group" aria-label="外观模式">
+        <button id="btnDark" class="active" type="button">深色模式</button>
+        <button id="btnLight" type="button">浅色模式</button>
+      </div>
+
+      <div class="seg-ctrl" role="group" aria-label="窗口焦点">
+        <button id="btnKey" class="active" type="button">焦点窗口</button>
+        <button id="btnInactive" type="button">失焦窗口</button>
+      </div>
+
+      <button id="btnReset" class="ghost-btn" type="button">重置节点</button>
+    </div>
+  </div>
+
+  <!-- 1. Proposed Style A: Safari Compact Elevated Pill -->
+  <section class="section">
+    <div class="section-meta">
+      <div class="section-title">
+        <span>方案 1 · Safari 紧凑抬起胶囊</span>
+        <span class="badge recommended">推荐 · 最贴近 Safari 标题栏</span>
+      </div>
+      <span class="section-hint">按住任意节点横向拖动即可实时滑移重排</span>
+    </div>
+
+    <div class="mac-window" data-window>
+      <div class="mac-titlebar">
+        <div class="titlebar-left">
+          <div class="traffic-lights" aria-hidden="true">
+            <span class="tl tl-red"></span>
+            <span class="tl tl-yellow"></span>
+            <span class="tl tl-green"></span>
+          </div>
+          <div class="ns-segment" aria-hidden="true">
+            <span class="ns-seg-item">本机</span>
+            <span class="ns-seg-item selected"><span class="status-dot"></span>远程 Relay</span>
+          </div>
+        </div>
+        <div class="titlebar-right">
+          <div class="tab-rail apple-style" id="railSafari"></div>
+          <button class="add-btn" data-add="safari" title="添加节点" aria-label="添加节点">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M7 2.5V11.5M2.5 7H11.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="mac-body">
+        <div class="body-node-info">
+          <div class="body-node-title">
+            <span class="status-dot"></span>
+            <span id="safariActiveName">Hostdzire-linux</span>
+          </div>
+          <div class="body-node-sub">激活项抬起并带极细高光边，相邻未选中项间有隐形短分割线（靠近激活/悬停项自动隐去）。</div>
+        </div>
+        <div class="order-readout" id="safariOrder"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Proposed Style B: Unified Segmented Track -->
+  <section class="section">
+    <div class="section-meta">
+      <div class="section-title">
+        <span>方案 2 · 一体化槽轨滑块</span>
+        <span class="badge">与左侧「本机 / 远程 Relay」原生分段控件 100% 同源</span>
+      </div>
+      <span class="section-hint">同样支持悬停、关闭与横向拖动排序</span>
+    </div>
+
+    <div class="mac-window" data-window>
+      <div class="mac-titlebar">
+        <div class="titlebar-left">
+          <div class="traffic-lights" aria-hidden="true">
+            <span class="tl tl-red"></span>
+            <span class="tl tl-yellow"></span>
+            <span class="tl tl-green"></span>
+          </div>
+          <div class="ns-segment" aria-hidden="true">
+            <span class="ns-seg-item">本机</span>
+            <span class="ns-seg-item selected"><span class="status-dot"></span>远程 Relay</span>
+          </div>
+        </div>
+        <div class="titlebar-right">
+          <div class="tab-rail apple-style style-track" id="railTrack"></div>
+          <button class="add-btn" data-add="track" title="添加节点" aria-label="添加节点">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M7 2.5V11.5M2.5 7H11.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="mac-body">
+        <div class="body-node-info">
+          <div class="body-node-title">
+            <span class="status-dot"></span>
+            <span id="trackActiveName">Hostdzire-linux</span>
+          </div>
+          <div class="body-node-sub">所有节点装在统一浅槽内，激活滑块与左侧 NSSegmentedControl 材质完全对称，视觉对比最干脆。</div>
+        </div>
+        <div class="order-readout" id="trackOrder"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Current Legacy Style for Comparison -->
+  <section class="section">
+    <div class="section-meta">
+      <div class="section-title">
+        <span>现状对照（当前线上实现）</span>
+        <span class="badge">仅作对比 · 不可拖动</span>
+      </div>
+      <span class="section-hint">深色下激活胶囊发暗内凹、无描边/阴影、无 hover 与分隔线</span>
+    </div>
+
+    <div class="mac-window" data-window>
+      <div class="mac-titlebar">
+        <div class="titlebar-left">
+          <div class="traffic-lights" aria-hidden="true">
+            <span class="tl tl-red"></span>
+            <span class="tl tl-yellow"></span>
+            <span class="tl tl-green"></span>
+          </div>
+          <div class="ns-segment" aria-hidden="true">
+            <span class="ns-seg-item">本机</span>
+            <span class="ns-seg-item selected"><span class="status-dot"></span>远程 Relay</span>
+          </div>
+        </div>
+        <div class="titlebar-right">
+          <div class="tab-rail legacy-style" id="railLegacy"></div>
+          <button class="add-btn" title="添加节点" aria-label="添加节点" style="opacity:0.65;pointer-events:none">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M7 2.5V11.5M2.5 7H11.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="notes">
+    <div class="note-card">
+      <h3>为什么一眼更像苹果原生？</h3>
+      <p>不用花哨彩色框，而是用「比底栏亮一阶的中性材质 + 顶部 0.5px 镜面高光 + 轻微投影」做物理抬起，深浅色和失焦窗口都自然过渡。</p>
+    </div>
+    <div class="note-card">
+      <h3>Safari 轨道内滑移重排</h3>
+      <p>横向移动超过 4px 进入拖拽，标签锁定在标题栏水平轨道内跟手滑动，跨过邻居中心时邻居以 170ms 原生缓动让位，松手平滑落位。</p>
+    </div>
+    <div class="note-card">
+      <h3>无误触细节</h3>
+      <p>点击 &lt; 4px 正常切换节点；点击 × 关闭按钮绝不触发拖拽；落地到 AppKit 时同步屏蔽 <code>mouseDownCanMoveWindow</code>，不误拖窗口。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const INITIAL_NODES = [
+    { id: "n1", name: "Hostdzire-linux" },
+    { id: "n2", name: "mac-idea" },
+    { id: "n3", name: "Hostdzire-win10" },
+    { id: "n4", name: "新加坡 18G" },
+    { id: "n5", name: "新加坡 6G" }
+  ];
+
+  const EXTRA_NAMES = ["东京 8G", "法兰克福", "Mac Studio", "测试节点"];
+
+  function cloneInitial() {
+    return INITIAL_NODES.map(n => ({ ...n }));
+  }
+
+  function createTabBarController({ railEl, activeNameEl, orderEl, interactive }) {
+    let nodes = cloneInitial();
+    let activeId = nodes[0].id;
+    let hoveredId = null;
+    let extraSeq = 0;
+
+    function closeSvg() {
+      return '<svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2L8 8M8 2L2 8"/></svg>';
+    }
+
+    function updateDividers(draggingId = null) {
+      const chips = Array.from(railEl.querySelectorAll(".tab-chip"));
+      chips.forEach((chip, i) => {
+        const id = chip.dataset.id;
+        const nextChip = chips[i + 1];
+        const nextId = nextChip ? nextChip.dataset.id : null;
+        const hide =
+          !nextChip ||
+          id === activeId ||
+          nextId === activeId ||
+          id === hoveredId ||
+          nextId === hoveredId ||
+          id === draggingId ||
+          nextId === draggingId;
+        chip.classList.toggle("show-divider", !hide);
+      });
+    }
+
+    function renderMeta() {
+      if (activeNameEl) {
+        const current = nodes.find(n => n.id === activeId);
+        activeNameEl.textContent = current ? current.name : "未打开节点";
+      }
+      if (orderEl) {
+        orderEl.innerHTML =
+          '<span>当前顺序：</span>' +
+          nodes
+            .map(
+              (n, idx) =>
+                `<span class="order-pill ${n.id === activeId ? "active" : ""}">${idx + 1}. ${n.name}</span>`
+            )
+            .join("");
+      }
+    }
+
+    function render() {
+      railEl.innerHTML = "";
+      nodes.forEach((node) => {
+        const chip = document.createElement("div");
+        chip.className = "tab-chip" + (node.id === activeId ? " selected" : "");
+        chip.dataset.id = node.id;
+
+        const label = document.createElement("span");
+        label.className = "tab-label";
+        label.textContent = node.name;
+        chip.appendChild(label);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "tab-close";
+        closeBtn.title = "关闭 " + node.name;
+        closeBtn.setAttribute("aria-label", "关闭 " + node.name);
+        closeBtn.innerHTML = closeSvg();
+        closeBtn.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+        });
+        closeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (!interactive || nodes.length <= 1) return;
+          const idx = nodes.findIndex(n => n.id === node.id);
+          nodes.splice(idx, 1);
+          if (activeId === node.id) {
+            activeId = nodes[Math.max(0, idx - 1)].id;
+          }
+          render();
+        });
+        chip.appendChild(closeBtn);
+
+        chip.addEventListener("pointerenter", () => {
+          hoveredId = node.id;
+          updateDividers();
+        });
+        chip.addEventListener("pointerleave", () => {
+          if (hoveredId === node.id) hoveredId = null;
+          updateDividers();
+        });
+
+        if (!interactive) {
+          chip.addEventListener("click", () => {
+            activeId = node.id;
+            render();
+          });
+        } else {
+          attachDragBehavior(chip, node.id);
+        }
+
+        railEl.appendChild(chip);
+      });
+
+      updateDividers();
+      renderMeta();
+    }
+
+    function attachDragBehavior(chip, nodeId) {
+      chip.addEventListener("pointerdown", (startEvt) => {
+        if (startEvt.button !== 0) return;
+        if (startEvt.target.closest(".tab-close")) return;
+
+        const chips = Array.from(railEl.querySelectorAll(".tab-chip"));
+        const startIndex = chips.indexOf(chip);
+        if (startIndex === -1) return;
+
+        const rects = chips.map(c => c.getBoundingClientRect());
+        const railRect = railEl.getBoundingClientRect();
+        const startX = startEvt.clientX;
+        const origRect = rects[startIndex];
+        const minDx = railRect.left - origRect.left + 2;
+        const maxDx = railRect.right - origRect.right - 2;
+
+        // Effective stride including margin between chips
+        const gap = rects.length > 1 ? Math.max(0, rects[1].left - rects[0].right) : 2;
+        const draggedSlotSpan = origRect.width + gap;
+
+        let dragging = false;
+        let targetIndex = startIndex;
+
+        chip.setPointerCapture(startEvt.pointerId);
+
+        function computeTargetLeft(idx) {
+          let x = rects[0].left;
+          for (let i = 0; i < idx; i++) {
+            const sourceIdx = i < startIndex ? i : i + 1;
+            x += rects[sourceIdx].width + gap;
+          }
+          return x;
+        }
+
+        function onMove(ev) {
+          const rawDx = ev.clientX - startX;
+          if (!dragging && Math.abs(rawDx) >= 4) {
+            dragging = true;
+            chip.classList.add("dragging");
+            chips.forEach((c, idx) => {
+              if (idx !== startIndex) c.classList.add("sliding");
+            });
+            updateDividers(nodeId);
+          }
+          if (!dragging) return;
+
+          const dx = Math.max(minDx, Math.min(maxDx, rawDx));
+          chip.style.transform = `translate3d(${dx}px, 0, 0)`;
+
+          const liveCenter = origRect.left + dx + origRect.width / 2;
+
+          // Compute new target index based on sibling midpoints
+          let nextTarget = 0;
+          for (let i = 0; i < rects.length; i++) {
+            if (i === startIndex) continue;
+            const mid = rects[i].left + rects[i].width / 2;
+            if (liveCenter > mid) nextTarget++;
+          }
+
+          if (nextTarget !== targetIndex) {
+            targetIndex = nextTarget;
+            chips.forEach((other, idx) => {
+              if (idx === startIndex) return;
+              let shift = 0;
+              if (idx > startIndex && idx <= targetIndex) {
+                shift = -draggedSlotSpan;
+              } else if (idx < startIndex && idx >= targetIndex) {
+                shift = draggedSlotSpan;
+              }
+              other.style.transform = shift ? `translate3d(${shift}px, 0, 0)` : "";
+            });
+          }
+        }
+
+        function onEnd() {
+          chip.removeEventListener("pointermove", onMove);
+          chip.removeEventListener("pointerup", onEnd);
+          chip.removeEventListener("pointercancel", onEnd);
+
+          if (!dragging) {
+            // Simple click: switch active tab
+            activeId = nodeId;
+            render();
+            return;
+          }
+
+          // Snap dragged chip cleanly to target slot before committing DOM order
+          const finalLeft = computeTargetLeft(targetIndex);
+          const settleDx = finalLeft - origRect.left;
+
+          chip.classList.remove("dragging");
+          chip.classList.add("settling");
+          chip.style.transform = `translate3d(${settleDx}px, 0, 0)`;
+
+          const commit = () => {
+            if (targetIndex !== startIndex) {
+              const [moved] = nodes.splice(startIndex, 1);
+              nodes.splice(targetIndex, 0, moved);
+            }
+            activeId = nodeId;
+            render();
+          };
+
+          window.setTimeout(commit, 165);
+        }
+
+        chip.addEventListener("pointermove", onMove);
+        chip.addEventListener("pointerup", onEnd);
+        chip.addEventListener("pointercancel", onEnd);
+      });
+    }
+
+    function addNode() {
+      const name = EXTRA_NAMES[extraSeq % EXTRA_NAMES.length];
+      extraSeq++;
+      const id = "extra-" + Date.now() + "-" + extraSeq;
+      nodes.push({ id, name });
+      activeId = id;
+      render();
+    }
+
+    function reset() {
+      nodes = cloneInitial();
+      activeId = nodes[0].id;
+      hoveredId = null;
+      render();
+    }
+
+    render();
+    return { addNode, reset };
+  }
+
+  const safariCtrl = createTabBarController({
+    railEl: document.getElementById("railSafari"),
+    activeNameEl: document.getElementById("safariActiveName"),
+    orderEl: document.getElementById("safariOrder"),
+    interactive: true
+  });
+
+  const trackCtrl = createTabBarController({
+    railEl: document.getElementById("railTrack"),
+    activeNameEl: document.getElementById("trackActiveName"),
+    orderEl: document.getElementById("trackOrder"),
+    interactive: true
+  });
+
+  const legacyCtrl = createTabBarController({
+    railEl: document.getElementById("railLegacy"),
+    activeNameEl: null,
+    orderEl: null,
+    interactive: false
+  });
+
+  document.querySelector('[data-add="safari"]').addEventListener("click", () => safariCtrl.addNode());
+  document.querySelector('[data-add="track"]').addEventListener("click", () => trackCtrl.addNode());
+
+  // Theme toggles
+  const btnDark = document.getElementById("btnDark");
+  const btnLight = document.getElementById("btnLight");
+  btnDark.addEventListener("click", () => {
+    document.body.classList.remove("theme-light");
+    btnDark.classList.add("active");
+    btnLight.classList.remove("active");
+  });
+  btnLight.addEventListener("click", () => {
+    document.body.classList.add("theme-light");
+    btnLight.classList.add("active");
+    btnDark.classList.remove("active");
+  });
+
+  // Key / Inactive window toggles
+  const btnKey = document.getElementById("btnKey");
+  const btnInactive = document.getElementById("btnInactive");
+  const windows = document.querySelectorAll("[data-window]");
+  btnKey.addEventListener("click", () => {
+    windows.forEach(w => w.classList.remove("inactive-win"));
+    btnKey.classList.add("active");
+    btnInactive.classList.remove("active");
+  });
+  btnInactive.addEventListener("click", () => {
+    windows.forEach(w => w.classList.add("inactive-win"));
+    btnInactive.classList.add("active");
+    btnKey.classList.remove("active");
+  });
+
+  document.getElementById("btnReset").addEventListener("click", () => {
+    safariCtrl.reset();
+    trackCtrl.reset();
+    legacyCtrl.reset();
+  });
+})();
+</script>
+</body>
+</html>

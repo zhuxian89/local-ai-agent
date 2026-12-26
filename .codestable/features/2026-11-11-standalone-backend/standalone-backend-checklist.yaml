@@ -1,8 +1,113 @@
 feature: 2026-11-11-standalone-backend
 status: in_progress
 entrypoint: README.md
-current_step: requirement-task-row
+current_step: collab-maintenance-20261226
 steps:
+- id: collab-maintenance-20261226
+  description: 自动续写、协作暂停、模板加载和测试目录隔离已修复。多模型协作前后端已按职责拆分。后端 32 个测试包、网页 463 项、隔离冒烟 12 项通过。源码已提交至本地 main（a0f5dd6），未打包发布。
+  status: done
+- id: standalone-preview-0-1-89-standalone-1
+  description: 已在 GitHub 预发布 0.1.89-standalone.1，支持 Windows、macOS 和 Linux 的 x64 与 ARM64。按用户要求跳过本次发版验证，正式默认版本仍为 0.1.88。
+  status: done
+- id: standalone-preview-0-1-89-local-1
+  description: 0.1.89-local.1 已生成 Mac 与 Linux 通用离线包。四种平台组合的隔离升级与恢复通过，未公开发布。
+  status: done
+- id: async-devices
+  description: 跨设备协作已实现后台自动回信、项目匹配和并排双计时。自查修复后通过后端 32 包、前端 463 项、旧库迁移、竞态与本地三节点验证。待跨设备真机验收。
+  status: in_progress
+- id: standalone-0-1-88
+  description: 0.1.88 已正式发布并设为默认版本。六平台 24 个公开附件、Windows 5.1 公开下载、Mac 与 Linux 默认安装及旧库迁移验证通过。0.1.87 已归档下架。
+  status: done
+- id: device-collaboration
+  description: 跨设备协作随独立后台 0.1.88 发布。三节点和自动化回归通过，待配套 Relay 上线后的真机联调。见 2026-12-24-device-collaboration 执行清单。
+  status: in_progress
+- id: standalone-0-1-87
+  description: 0.1.87 六平台已正式发布，默认在线安装验证通过。
+  status: done
+- id: phone-project-monitor
+  description: 手机项目列表底部显示 CPU 和内存，点开看详情。已随 0.1.87 发布。
+  status: done
+- id: ios16-preview
+  description: PDF、Mermaid、流光和配色已修复，43 项前端回归和 WebKit 模拟通过。已随 0.1.87 发布，待用 iOS 16.0～16.3 真机确认。
+  status: in_progress
+- id: ios16-markdown
+  description: Markdown 正则修复已通过前端构建和浏览器回归。已随 0.1.87 发布，待用 iOS 16.0～16.3 真机复测。
+  status: in_progress
+- id: standalone-0-1-86
+  description: 0.1.86 已正式发布并设为默认版本，支持新建会话自动填入接力文字。
+  status: done
+- id: session-handoff-local
+  description: 本机已安装 0.1.85-local.2。会话接力可直接新建并预填草稿或复制。31 项前端回归、旧库迁移、验包和本机运行检查通过。
+  status: done
+- id: standalone-0185-formal
+  description: 独立后台 0.1.85 已正式发布并设为默认版本。六平台 24 个公开附件、旧库迁移及默认安装验证通过，0.1.84 已归档下架。
+  status: done
+- id: codex-persistent-provider
+  description: 本机当前中转两次拒绝 Persistent 请求，High + 828K 可用。直接调用 CLI 复现，当前链路不接受 disabled，待通道兼容后复测。
+  status: in_progress
+- id: codex-options-local-0185
+  description: 本机已更新到 0.1.85-local.1。Chrome 实测模型选项正确，当前 Astra 会话从 258400 切到 828400 tokens，思考强度为 high。13 个项目、Relay 和 305 个网页资源核验通过。
+  status: done
+- id: codex-session-options-review
+  description: 改名、重连、默认模型提交、需求理解和多次分叉的 5 项修复已通过回归。前端 50 项、类型检查、SDK 14 项、Go 12 个包、定向竞态及隔离 CLI 验证通过。
+  status: done
+- id: codex-session-context
+  description: 按模型能力提供默认和长上下文，支持与 persistent 同时启用。真实 Codex CLI 通过本地模拟服务验证同线程切换和两个会话隔离。前端 46 项、SDK 14 项、Go 10 个包及定向竞态测试通过。
+  status: done
+- id: model-specific-persistent
+  description: 按模型显示和发送 persistent。前端 14 项、Go 9 项及类型检查通过，Codex 0.177.3 配合本地模拟服务验证通过。
+  status: done
+- id: standalone-0184-formal
+  description: 0.1.84 正式发布，六平台 24 个附件、公开下载及默认安装通过验证，0.1.83 已归档下架。
+  status: done
+- id: relay-gateway-restart
+  description: 受托管网关重启通过 macOS 隔离安装、Chrome、Relay 授权和竞态测试。Linux、Windows 待真机验证，Relay 已推送，Relay 镜像构建成功，0.1.84 含模型排序和网关重启，远程面板测试修复后 14 项通过，协作测试本地复验与云端重跑均通过。
+  status: in_progress
+- id: native-model-order
+  description: 本机 0.1.84-local.1 已安装，模型首项、7 档思考深度、13 个项目、Relay 和 305 个网页资源已验证。
+  status: done
+- id: standalone-0183-formal
+  description: 0.1.83 已正式发布并设为默认安装版本。六平台 24 个附件、Windows 5.1 公开下载及默认在线安装均验证通过，0.1.82 已归档下架。
+  status: done
+- id: acp-native-compaction
+  description: ACP v1 通用接入、Claude 原生开始和结果、同一卡片的实时与回放更新已验证。OpenCode 2.5.1 和 Claude Code 2.1.327 真实 CLI 测试通过。AGY 1.5.27 已用本机登录验证手动压缩与重开，含 5 个自动压缩检查点的真实旧会话已验证回填。已随独立后台 0.1.83 发布。
+  status: done
+- id: standalone-local-upgrade
+  description: 本机已从 0.1.81-dev 升至 0.1.83 正式版，网页与数据服务版本、13 个原有项目、305 个网页资源和 Relay 已核验。
+  status: done
+- id: standalone-0180-formal
+  description: 六平台 0.1.80 已正式发布并设为默认版本，24 个附件与 Windows 5.1 验证通过，已下架 0.1.79 Release。
+  status: done
+- id: standalone-0179-formal
+  description: 六平台 0.1.79 已正式发布。24 个公开附件、Windows 5.1 下载和默认安装均验证通过，已下架 0.1.78 Release。
+  status: done
+- id: meeting-reopen
+  description: 正式计划可回到原会议继续讨论。协作后端、竞态、前端类型和会议浏览器测试通过。Windows x64 0.1.79 已公开，四个附件匿名下载核验通过。
+  status: done
+- id: standalone-0178-local-upgrade
+  description: macOS arm64 本机已升级到 0.1.78。静态门禁和旧库迁移通过，14 个原有项目、Relay、协作模板及 305 个网页资源已核对。
+  status: done
+- id: requirement-understanding-role-drift
+  description: 需求理解会话已持续注入阶段约束。全量后端、竞态及真实 Opus 两轮验收通过，修复已随 0.1.78 安装。
+  status: done
+- id: standalone-0177-formal
+  description: 独立后台 0.1.77 已正式发布，六平台 24 个附件、默认安装及旧版下架均已核对。
+  status: done
+- id: plugin-0127-refresh-20261204
+  description: IDEA 插件 0.1.27 同版本发布IDEA 插件 0.1.27 已替换五个 ZIP 和校验文件，通过内嵌后台 HTTP 资源、Windows 5.1 和六附件公开下载校验。
+  status: done
+- id: standalone-0177-short-activity-groups
+  description: 已从第一条结束的操作开始折叠，本机 0.1.77 已安装并通过截图原会话复验。
+  status: done
+- id: standalone-0176-live-activity-grouping
+  description: 本机 0.1.76 已通过流式命令计数、默认折叠、逐条展开和原始日志检查，相关回归全部通过。
+  status: done
+- id: standalone-0176-live-upgrade
+  description: macOS arm64 本机试用包 0.1.76 已安装，已核对原有 10 个项目、Relay、协作模板接口和 305 个网页资源。
+  status: done
+- id: standalone-0175-live-upgrade
+  description: 本机 0.1.75 正式包已核对运行版本、原项目、Relay、网页资源和模板。
+  status: done
 - id: windows-client-014-release
   description: Windows x64 0.1.4 安装器已公开。升级、挂起、草稿、卸载与旧库迁移通过，两份安装器逐字节一致。
   status: done
@@ -12,12 +117,39 @@ steps:
 - id: standalone-0175-formal
   description: 0.1.75 已正式发布。六平台 24 个附件、公开下载与默认安装通过验证，插件 0.1.27 附件已核对。
   status: done
+- id: collab-entry-running-task
+  description: 进入多 Agent 与返回单聊均打开当前项目在目标模式中唯一运行的会话。0.1.74-local.6 已安装，两个入口及本机服务均已核验。
+  status: done
+- id: quick-review-workspace-note
+  description: 审核卡片仅展示对比确认的文件变更，后台保留未完成检查记录。0.1.74-local.4 本机升级及最终包三种屏幕尺寸回归通过。
+  status: done
 - id: windows-client-013-release
   description: Windows x64 客户端 0.1.3 试用版已公开。覆盖升级、卸载、真实窗口与本机会话、PowerShell 5.1 和旧库迁移验证通过。匿名下载与 Windows CI 安装器逐字节一致。
+  status: done
+- id: windows-client-shell-optimization
+  description: 11 项源码改动已完成。第 03 轮最终复验通过 net48 x64 Release 重建、123 项契约断言、6 个关窗场景、4 个最大化场景和 11 次模拟探测状态核对。
   status: done
 - id: windows-client-shell-optimization-desktop
   description: Win11 实际选择贴靠布局、跨屏恢复、真实多账号节点及隐藏期间运行任务的输出补齐待实机验收。0.1.3 在后台下载中关窗已通过；0.1.2 原版残留进程仍待复现。
   status: pending
+- id: standalone-0174-local3-upgrade
+  description: macOS arm64 本机已升级至 0.1.74-local.3，隔离升级、原项目、Relay 及 305 个网页资源已核验。
+  status: done
+- id: requirement-phone-chat
+  description: 手机需求对话布局已通过最终包回归，并随 0.1.74-local.3 安装。
+  status: done
+- id: requirement-first-turn-model
+  description: 快速默认审核员，会议默认主笔，发起页可独立选择需求理解模型。两种模式的默认、手选与文件交接已验证，本机已部署 0.1.74-local.2。
+  status: done
+- id: collab-card-activity
+  description: 快速模式与会议活动行源码完成，隔离后台与 Relay 网页验证通过，已随本机测试包 0.1.74-local.2 安装。程序路径缩短修正已随 0.1.74-local.3 安装。证据见 ../2026-11-30-collab-card-activity/implementation.md。
+  status: done
+- id: windows-client-012-resize
+  description: 0.1.2 EXE 已发布并通过匿名下载校验。Windows 从 0.1.1 覆盖升级后，首屏和 WebView2 工作台的四边及四角拖动共 16 项通过。78 项契约断言和旧库迁移通过。
+  status: done
+- id: standalone-0173-local-upgrade
+  description: 本机已升级到 macOS arm64 正式包 0.1.73，10 个既有项目可读，程序、模板接口、305 个 HTTP 网页资源与 Relay 已核验。
+  status: done
 - id: standalone-0173-formal
   description: 六平台正式包、Windows 5.1、公开附件、默认安装入口与旧版下架。
   status: done

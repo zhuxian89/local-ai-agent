@@ -1,0 +1,134 @@
+feature: 2026-12-24-device-collaboration
+created: '2026-12-24'
+status: in_progress
+entrypoint: device-collaboration-design.md
+steps:
+- id: P1
+  action: 验证 MCP 来源、工具隔离和长任务
+  exit_signal: 分客户端实测首次点名、恢复及同机收发。并发不串线，接收会话无协作工具，跨时限仍只执行一轮
+  status: in_progress
+  implementation: done
+  verification: Codex 已测多线程隔离、旧会话、长任务。Claude Code、OpenCode 已实调工具，长等待和停止组合待补。
+- id: P2
+  action: 自动匹配协作项目，沿用网页和设备两段身份校验
+  exit_signal: 三台同账号设备可发现彼此，只有项目有歧义时才需要选择。拒绝伪造身份和失效连接
+  status: in_progress
+  implementation: done
+  verification: 已在本机临时 Relay 上验证同名匹配、默认项目、双目标派发、登录和失效身份。手机真机待验。
+- id: P3
+  action: 保存会话关联，接通请求与追问
+  exit_signal: A、B 分别创建 L1、L2，重启后 A 仍续到 L1。重复请求不重跑，忙时立即返回
+  status: done
+  implementation: done
+  verification: 同来源追问、不同来源分离、连接中断后重启恢复、发送锁竞争均有回归。
+- id: P4
+  action: 接入纯文本补全、本轮目标提示与远端分组
+  exit_signal: 手机和桌面支持含空格名称和中文标点，歧义不误投。提示不写入历史，分组可打开原会话
+  status: done
+  implementation: done
+  verification: Chrome 375px 触屏、1280px 桌面、420px 插件布局补全、设置和分组通过。
+- id: P5
+  action: 后台跟进、人工确认、断线恢复和主动停止
+  exit_signal: 发起后可在本机继续聊天，长任务自动返回原结果。断线不重复派发，只有明确停止才取消相应请求
+  status: done
+  implementation: done
+  verification: 超过 96 秒仍单次执行，普通提问跨轮作答，过期登录由新窗口恢复接收，独立停止和重启按原 ID 查询均有回归。
+- id: auto-wakeup
+  action: 回信在用户队列空闲时自动续写，按当前会话设置执行
+  exit_signal: 撤回排队消息不影响续写，手动停止清除待处理回信，刷新、目录、搜索和后续引用不显示内部提示
+  status: done
+  implementation: done
+  verification: 2026-12-26 会话队列与搜索回归、Chrome 和 WebKit 回信展示用例通过。真实跨机验收见 P6。
+- id: P6
+  action: 三台设备联调与回归
+  exit_signal: 按第 3 节逐项记录结果和实际覆盖的客户端、Agent、Relay 版本
+  status: in_progress
+  implementation: done
+  verification: 0.1.88 为已发布基线。12 月 25 日改动已在本机临时 Relay、三个节点与模拟模型下联调，待真机验收。
+checks:
+- id: C1
+  item: 打开图标，点「Linux服务器」 → 输入值严格等于 `"@Linux服务器 "`，末尾一个半角空格，接着键入及逐字退格均正常。没有额外标签或自动发送
+  source: 验收场景
+  status: done
+  evidence: 三种界面均验证普通文本与末尾空格。
+- id: C2
+  item: 补全 `@Lin`、手输全名、编辑或删除点名，遇到重名、邮箱、文件引用和代码 → 以发送正文为准，重名不派发，引用不触发。保留文件候选，手机窄屏、桌面单行和多行均不遮挡原按钮
+  source: 验收场景
+  status: done
+  evidence: 候选和草稿保留通过，代码、邮箱、引用和重名匹配有 Go 回归。
+- id: C3
+  item: 首次协作时对照同仓库、同名、默认项目与重复副本，改变默认项目后继续追问 → 按既有关联、Git 仓库、唯一同名、默认项目依次判断。歧义由原聊天选择，关联项目缺失时提示恢复
+  source: 验收场景
+  status: in_progress
+  evidence: 临时 Git 仓库验证 SSH 与 HTTPS、不同仓库同名排除及多份候选。三节点联调验证变更默认项目后追问沿用原会话。
+- id: C4
+  item: 两个 MacBook 会话并发问同一 Linux 项目，交错回复，重启后追问 → 两个独立的远端会话，回复和取消均不串线。请求中无历史、摘要或原生会话 ID
+  source: 验收场景
+  status: done
+  evidence: 已验证同机并发两会话、两目标及重启取回原结果。
+- id: C5
+  item: 在 Linux 查看、继续、删除设备协作会话 → 分组数量、来源和运行状态正确，普通列表不重复。删除行为符合第 2.2 节
+  source: 验收场景
+  status: in_progress
+  evidence: 分组折叠、历史会话及删除后重建已测，待实测远端手动接手。
+- id: C6
+  item: 仅持有节点地址、跨账号、解绑、协作关闭、旧 Relay、伪造目标或借用其他会话的请求 ID → 无法越权发现、发起、查询、选项目、回答或取消。普通聊天仍可使用
+  source: 验收场景
+  status: in_progress
+  evidence: 已测账号隔离、旧登录、伪造头、跨会话 ID 与非候选项目。旧版 Relay 整体联调待补。
+- id: C7
+  item: 离线、正忙、模型不可用、需要确认、执行期间停止 → 显示真实状态。普通问题可在发起端作答，原生权限审批留在接收设备。主动停止只取消指定请求
+  source: 验收场景
+  status: in_progress
+  evidence: 普通提问转答、原生交互过滤、单独停止和忙碌已测，实际 Agent 权限审批待验。
+- id: C8
+  item: 旧库升级、重复启动、新库创建 → 历史会话和绑定保留，关联唯一。设备协作不改变现有快速审核、会议、会话搜索及模型偏好
+  source: 验收场景
+  status: done
+  evidence: 独立协作库、原会话及任务迁移、Relay 旧库迁移、重复启动和全量回归通过。
+- id: C9
+  item: 长任务超过原累计等待时限，丢回执或重启后重新打开会话 → 原 ID 自动查询，拿到原回答，远端只有一轮。未知 ID 不创建任务
+  source: 验收场景
+  status: done
+  evidence: 模拟执行 101 秒。第 97 秒仍为 running，发起一次，上次更新计时未重置。丢回执、重启与重复读取另有回归。
+- id: C10
+  item: 同机并行运行两个发起会话和一个接收会话，覆盖旧聊天首次点名、恢复和分叉 → 两个来源准确区分，分叉不继承目标权限。接收会话看不到协作工具，强行调用也被拒
+  source: 验收场景
+  status: in_progress
+  evidence: Codex 三线程、旧聊天首次调用、接收端无工具已验证，其他 CLI 分叉隔离待实测。
+- id: C11
+  item: 手机网页登录后通过 HTTP 和 WebSocket 操作，再测试伪造头、退出登录和解绑 → 所有者可操作，身份头不能伪造，失效的旧连接不能继续协作。登录 Cookie 不转发到节点
+  source: 验收场景
+  status: in_progress
+  evidence: Relay 测试覆盖 HTTP 和 WS 握手与退出后失效。登录过期后新窗口能继续接收，设备解绑不循环查询。手机真机待验。
+- id: C12
+  item: 发起后等待回执、工具超时、队列立即发送、主动停止、下一轮开始后收到旧取消 → 工具中断不取消远端。主动停止仅影响原 ID，未确认不显示已停止，迟到取消不影响新轮次
+  source: 验收场景
+  status: done
+  evidence: 停止抢先到达、连接断开不取消、迟到取消和持锁测试通过。队列编辑使用编辑者身份。
+- id: C13
+  item: 后台等待时收到远端问题，回答问题或重新登录后返回聊天 → 同一请求自动跟进并回信。无需手动续等，重复调用不重复执行
+  source: 验收场景
+  status: in_progress
+  evidence: 普通提问、原生交互过滤和登录过期后换窗口续收通过。真实远端表单批准及拒绝待验。
+- id: C14
+  item: 模拟本地发送已经持锁但尚未注册活跃轮次，此时远端请求同一会话 → 新请求在锁释放前返回 target_busy，不排队，释放后不会补执行。已有请求 ID 查询仍返回原状态
+  source: 验收场景
+  status: done
+  evidence: TestDeviceBusyDuringRegistration 持锁未注册时立即返回 target_busy。
+- id: C15
+  item: 手输 `@MacBook P`、`@Linux服务器，查日志`，再试 `Linux` 与 `Linux Prod` 前缀冲突 → 空格后仍可补全，中文逗号可分隔，冲突时保留草稿。模型收到本轮 target，用户历史保持原文
+  source: 验收场景
+  status: done
+  evidence: 空格、中文逗号、前缀歧义、原文落库分别由前端、后端和 Codex 联调核对。
+- id: C16
+  item: 本机和两台远端同时工作，使用 320、375 和 1120 像素宽度，保留草稿并上翻阅读 → 一条 58 px 状态栏按设备等分，保留双计时和设备尾号。点击定位，回信不打断本机回答和阅读
+  source: 验收场景
+  status: done
+  evidence: Chrome 和 WebKit 真实会话组件、模拟进度。三种宽度和单设备深色模式通过，回信时阅读位置变化小于 1 像素。
+- id: C17
+  item: 两个候选同名，选择后再次点击旧选项或在选择前取消 → 候选可区分，未选择前不运行。旧选择不改变已有绑定，取消后不能补执行
+  source: 验收场景
+  status: done
+  evidence: 设备竞态测试覆盖候选复核、重复点击、旧窗口冲突与选前取消。Chrome 和 WebKit 在来源聊天中点击选择通过。
+evidence: device-collaboration-implementation.md

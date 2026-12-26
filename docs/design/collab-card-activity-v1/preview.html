@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>协作卡片：运行中状态行</title>
+<style>
+/* 变量与卡片样式取自 CollabShell.css / MeetingPane.css（浅色 / 深色） */
+:root{
+  --cb-canvas:#f3f4f6;--cb-surface:#fff;--cb-subtle:#f8fafc;--cb-border:#e2e8f0;
+  --cb-card-border:#cbd5e1;--cb-card-border-hover:#94a3b8;
+  --cb-text:#0f172a;--cb-text-sec:#475569;--cb-text-ter:#64748b;
+  --cb-accent:#2563eb;--cb-accent-soft:rgba(37,99,235,.08);--cb-accent-ring:rgba(37,99,235,.18);
+  --cb-green:#1d8348;--cb-amber:#c26a00;--cb-amber-soft:rgba(194,106,0,.08);--cb-amber-border:#e09132;
+  --cb-red:#c9342b;--cb-red-soft:rgba(201,52,43,.08);
+  --cb-shadow:0 1px 3px rgba(0,0,0,.04),0 4px 12px rgba(0,0,0,.025);
+  --cb-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  --cb-canvas:#020617;--cb-surface:#0f172a;--cb-subtle:#080e20;--cb-border:#1e293b;
+  --cb-card-border:#334155;--cb-card-border-hover:#475569;
+  --cb-text:#f8fafc;--cb-text-sec:#94a3b8;--cb-text-ter:#7c8aa0;
+  --cb-accent:#3b82f6;--cb-accent-soft:rgba(59,130,246,.16);--cb-accent-ring:rgba(59,130,246,.25);
+  --cb-green:#32d74b;--cb-amber:#ff9f0a;--cb-amber-soft:rgba(255,159,10,.12);--cb-amber-border:#d98200;
+  --cb-red:#ff453a;--cb-red-soft:rgba(255,69,58,.14);
+  --cb-shadow:0 2px 8px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cb-canvas);color:var(--cb-text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:18px;margin:0 0 4px}
+h2.sec{font-size:15px;margin:28px 0 4px}
+.lead{color:var(--cb-text-sec);margin:0 0 14px;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.bar button{border:1px solid var(--cb-card-border);background:var(--cb-surface);color:var(--cb-text);
+  border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.bar button:hover{border-color:var(--cb-card-border-hover)}
+.bar button[aria-pressed="true"]{border-color:var(--cb-accent);background:var(--cb-accent-soft);color:var(--cb-accent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;align-items:start}
+.col h3{font-size:13px;color:var(--cb-text-sec);font-weight:600;margin:0 0 8px}
+.stage{background:var(--cb-canvas);border:1px solid var(--cb-border);border-radius:14px;padding:12px 16px 16px}
+.stage.phone{max-width:375px}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* —— 卡片（与线上一致）—— */
+.card{background:var(--cb-surface);border:1px solid var(--cb-card-border);border-radius:14px;
+  padding:8px 16px;box-shadow:var(--cb-shadow);display:flex;flex-direction:column;gap:6px;min-width:0}
+.card.st-running{animation:breathe 2.4s ease-in-out infinite}
+.card.st-waiting_user{border-color:var(--cb-amber-border);box-shadow:0 0 0 1px rgba(224,145,50,.25),var(--cb-shadow)}
+.card.st-failed{border-color:var(--cb-red)}
+.card.st-pending{background:transparent;border:1px dashed var(--cb-card-border);box-shadow:none;opacity:.64}
+@keyframes breathe{0%,100%{box-shadow:var(--cb-shadow)}50%{box-shadow:0 0 0 3px var(--cb-accent-ring),var(--cb-shadow)}}
+@media (prefers-reduced-motion:reduce){.card.st-running{animation:none;box-shadow:0 0 0 2px var(--cb-accent-ring),var(--cb-shadow)}}
+
+/* 快速模式头部：20px 圆点 + 9px 间距 */
+.top{display:flex;align-items:center;gap:9px;min-height:32px}
+.dot{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;
+  flex-shrink:0;background:var(--cb-canvas);color:var(--cb-text-sec);border:1px solid var(--cb-card-border)}
+.dot.done{background:rgba(29,131,72,.12);color:var(--cb-green);border-color:transparent}
+.dot.running{background:var(--cb-accent);color:#fff;border-color:transparent}
+.title{font-weight:600;font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{font-size:12px;color:var(--cb-text-ter);white-space:nowrap}
+
+/* 会议头部：18px Agent 图标 + 8px 间距 + 右侧状态胶囊（内含计时） */
+.mhead{display:flex;align-items:center;gap:8px;min-height:32px}
+.mic{width:18px;height:18px;border-radius:5px;flex:none;display:inline-grid;place-items:center;
+  font-size:10px;font-weight:700;color:#fff}
+.mic.a{background:#d97757}.mic.b{background:#10a37f}.mic.c{background:#4285f4}
+.mtitle{font-size:13.5px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;
+  line-height:1.35;background:var(--cb-subtle);border:1px solid var(--cb-border);color:var(--cb-text-sec);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.running{background:var(--cb-accent-soft);border-color:color-mix(in srgb,var(--cb-accent) 26%,transparent);color:var(--cb-accent)}
+.pill.done{background:color-mix(in srgb,var(--cb-green) 11%,transparent);border-color:color-mix(in srgb,var(--cb-green) 22%,transparent);color:var(--cb-green)}
+
+/* —— 新增：单行状态行（固定高度，不换行）——
+   快速模式：表情 20px（与圆点同列）+ 9px 间距，右侧显示已运行时长
+   会议：表情 18px（与 Agent 图标同列）+ 8px 间距，无右侧时间（胶囊里已有计时）  */
+.live{display:flex;align-items:center;height:22px;margin-bottom:4px;min-width:0}
+.live.q{gap:9px}.live.q .emoji{width:20px}
+.live.m{gap:8px}.live.m .emoji{width:18px}
+.live .emoji{flex:none;text-align:center;font-size:14px;line-height:1}
+.live .text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--cb-text-sec)}
+.live .text b{font-weight:500;color:var(--cb-text)}
+.live .time{flex:none;margin-left:8px;font-size:12px;color:var(--cb-text-ter);font-variant-numeric:tabular-nums}
+.live.recent .text{color:var(--cb-text-ter)}
+.live.wait .text{color:var(--cb-amber)}
+.live.err .text{color:var(--cb-red)}
+
+.note{font-size:12px;color:var(--cb-text-ter);margin-top:18px;line-height:1.75}
+.note b{color:var(--cb-text-sec)}
+code.i{font-family:var(--cb-mono);font-size:12px;background:var(--cb-subtle);border:1px solid var(--cb-border);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>协作卡片：运行中状态行</h1>
+  <p class="lead">快速模式与会议共用同一行：表情 + 最近一步。数据由服务端按卡片推送，不依赖你打开了哪张卡片。数据为示意，Agent 图标为占位色块。</p>
+
+  <div class="bar">
+    <button id="play" aria-pressed="true">自动演示状态</button>
+    <button id="theme" aria-pressed="false">深色主题</button>
+    <span style="color:var(--cb-text-ter);font-size:12px">每张运行中的卡片各自独立切换，用来看长命令、长路径、并行成员是否保持单行。</span>
+  </div>
+
+  <h2 class="sec">快速模式</h2>
+  <div class="cols">
+    <div class="col"><h3>现在</h3><div class="stage"><div class="stack" id="q-before"></div></div></div>
+    <div class="col"><h3>改后</h3><div class="stage"><div class="stack" id="q-after"></div></div></div>
+    <div class="col"><h3>改后 · 手机 375px</h3><div class="stage phone"><div class="stack" id="q-phone"></div></div></div>
+  </div>
+
+  <h2 class="sec">会议（成员并行发言）</h2>
+  <div class="cols">
+    <div class="col"><h3>现在</h3><div class="stage"><div class="stack" id="m-before"></div></div></div>
+    <div class="col"><h3>改后（两位成员同时发言，各自一行）</h3><div class="stage"><div class="stack" id="m-after"></div></div></div>
+    <div class="col"><h3>改后 · 手机 375px</h3><div class="stage phone"><div class="stack" id="m-phone"></div></div></div>
+  </div>
+
+  <div class="note">
+    <b>规则</b><br>
+    · 状态行单行、固定 22px，超长内容截断；卡片不会因内容多少变高。运行中的卡片比其他卡片多这固定一行。<br>
+    · 只在「运行中」显示；已完成、待开始、失败的卡片不变。<br>
+    · 对齐：表情与头部最左的圆点（快速模式）或 Agent 图标（会议）同一列居中，文字与标题文字左边对齐。<br>
+    · 时间：快速模式卡片没有计时，状态行右侧显示已运行；会议卡片右侧胶囊已有「发言中 · 3:12」，状态行不重复。<br>
+    · 摘要规则：只显示「动词 + 一个短对象」。文件只留文件名；命令去掉开头的 <code class="i">cd … &amp;&amp;</code>，只取第一条命令，最多 26 个字符；不显示完整路径和命令，悬停提示与可见文字一致。不使用等宽字体。<br>· 两次工具调用之间显示灰色「最近：…」。<br>
+    · 文案与表情取自现有会话状态卡（<code class="i">session.activity*</code>）。<br>
+    <b>范围说明</b><br>
+    · 能显示：读取、查看目录、搜索、修改、运行、联网查找、MCP、子任务（来自工具调用事件）。<br>· 等你回答、出错、多工具并行本期不做：卡片状态本身已表达前两者，状态行只出现在运行中的卡片。<br>
+    · 本期不显示「思考中 / 生成中」：需要另加回调。要显示请单独确认。<br>
+    · Antigravity 只有工具类型和标题，路径会在服务端裁成项目内相对路径。<br>
+    <b>未验证</b>：没有跑过真实快速模式和会议；推送频率、刷新页面后是否保持、命令文本经 <code class="i">BroadcastAll</code> 发送的隐私影响都待确认。
+  </div>
+</div>
+
+<script>
+(function(){
+  // 原始事件（服务端拿到的样子）。状态行文字由 summarize() 生成，规则见页面底部。
+  var RAW=[
+    {e:"👨‍💻",v:"读取",file:"runtime/server/internal/collab/service.go"},
+    {e:"👨‍💻",v:"搜索",text:"roundSessionKey"},
+    {e:"🔥",v:"运行",cmd:"cd runtime/web && npx tsc --noEmit && node --test tests/remote-entry-build.test.mjs"},
+    {e:"👨‍💻",v:"读取",file:"runtime/web/src/components/collab/MeetingTurnCard.tsx",recent:true},
+    {e:"👨‍💻",v:"修改",file:"runtime/web/src/components/collab/CollabShell.tsx"},
+    {e:"🔥",v:"运行",cmd:"go test ./server/internal/collab -run TestMeeting -count=1 -race"}
+  ];
+  function clip(t,n){return t.length>n?t.slice(0,n-1)+"…":t}
+  function summarize(r){
+    var full,obj="";
+    if(r.file){full=r.file;obj=r.file.split("/").pop()}
+    else if(r.cmd){full=r.cmd;obj=clip(r.cmd.replace(/^cd [^&;]+&&\s*/,"").split(/&&|;|\|/)[0].trim(),26)}
+    else if(r.text){full=r.text;obj=clip(r.text,26)}
+    var head=(r.recent?"最近：":"")+r.v;
+    return {e:r.e,cls:(r.cls||"")+(r.recent?" recent":""),
+      h:obj?head+" <b>"+obj.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</b>":head,
+      p:(obj?head+" "+obj:head)};
+  }
+  var ACTS=RAW.map(summarize);
+  var tick=0,playing=true;
+  function fmt(s){var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r}
+  function act(offset){return ACTS[(Math.floor(tick/3)+offset)%ACTS.length]}
+  function esc(s){return s.replace(/"/g,"&quot;")}
+
+  var Q=[
+    {t:"主模型实现",s:"done",label:"已完成"},
+    {t:"只读审核",s:"done",label:"已完成"},
+    {t:"主模型逐条回应",s:"running",label:"进行中",off:0,base:192},
+    {t:"分歧裁决",s:"pending",label:"待开始"},
+    {t:"最终修改与测试",s:"pending",label:"待开始"}
+  ];
+  function qCard(st,i,live){
+    var l="";
+    if(live&&st.s==="running"){
+      var a=act(st.off);
+      l='<div class="live q '+(a.cls||"")+'" title="'+esc(a.p)+'"><span class="emoji" aria-hidden="true">'+a.e+'</span>'+
+        '<span class="text">'+a.h+'</span><span class="time">'+fmt(st.base+tick)+'</span></div>';
+    }
+    return '<div class="card st-'+st.s+'"><div class="top"><span class="dot '+st.s+'">'+(st.s==="done"?"✓":(i+1))+
+      '</span><span class="title">'+st.t+'</span><span class="status">'+st.label+'</span></div>'+l+'</div>';
+  }
+
+  var M=[
+    {n:"成员1 · Opus",c:"a",l:"C",s:"running",label:"发言中",base:134,off:0},
+    {n:"成员2 · GPT-6.2",c:"b",l:"G",s:"running",label:"发言中",base:131,off:2},
+    {n:"成员3 · Neon",c:"c",l:"N",s:"done",label:"已交付"}
+  ];
+  function mCard(m,live){
+    var l="",pill=m.label;
+    if(m.s==="running"){pill+=" · "+fmt(m.base+tick)}
+    if(live&&m.s==="running"){
+      var a=act(m.off);
+      l='<div class="live m '+(a.cls||"")+'" title="'+esc(a.p)+'"><span class="emoji" aria-hidden="true">'+a.e+'</span>'+
+        '<span class="text">'+a.h+'</span></div>';
+    }
+    return '<div class="card st-'+m.s+'"><div class="mhead"><span class="mic '+m.c+'">'+m.l+'</span>'+
+      '<strong class="mtitle">'+m.n+'</strong><span class="pill '+m.s+'">'+pill+'</span></div>'+l+'</div>';
+  }
+
+  function render(){
+    var qb=Q.map(function(s,i){return qCard(s,i,false)}).join("");
+    var qa=Q.map(function(s,i){return qCard(s,i,true)}).join("");
+    var mb=M.map(function(m){return mCard(m,false)}).join("");
+    var ma=M.map(function(m){return mCard(m,true)}).join("");
+    q("q-before",qb);q("q-after",qa);q("q-phone",qa);
+    q("m-before",mb);q("m-after",ma);q("m-phone",ma);
+  }
+  function q(id,h){document.getElementById(id).innerHTML=h}
+  render();
+  setInterval(function(){if(!playing)return;tick++;render()},1000);
+
+  var play=document.getElementById("play");
+  play.onclick=function(){playing=!playing;play.setAttribute("aria-pressed",String(playing))};
+  var th=document.getElementById("theme");
+  th.onclick=function(){
+    var dark=document.documentElement.getAttribute("data-theme")==="dark";
+    document.documentElement.setAttribute("data-theme",dark?"light":"dark");
+    th.setAttribute("aria-pressed",String(!dark));
+  };
+  if(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches){th.click()}
+})();
+</script>
+</body>
+</html>
