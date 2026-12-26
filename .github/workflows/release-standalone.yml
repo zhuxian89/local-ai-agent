@@ -198,7 +198,7 @@ jobs:
           archive="local-ai-agent-$VERSION-linux-amd64.tar.gz"
           (cd assets && sha256sum -c "$archive.sha256")
           cp "assets/$archive" "assets/$archive.sha256" "$RUNNER_TEMP/"
-          (cd runtime && go build -trimpath -ldflags="-X main.version=$VERSION-standalone.1" -o "$RUNNER_TEMP/old-agent" ./server/cmd/mindfs-server)
+          (cd runtime && go build -trimpath -ldflags="-X main.version=${VERSION%%-*}-local.1" -o "$RUNNER_TEMP/old-agent" ./server/cmd/mindfs-server)
           sudo python3 scripts/standalone/verify-linux-self-update.py "$RUNNER_TEMP/$archive" "$RUNNER_TEMP/old-agent" "$VERSION"
 
   verify-macos-install:

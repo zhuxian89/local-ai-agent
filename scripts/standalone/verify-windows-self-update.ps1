@@ -19,7 +19,7 @@ try {
     Copy-Item -LiteralPath "$PSScriptRoot/../install.ps1" -Destination $Root
     Expand-Archive -LiteralPath $Zip -DestinationPath (Join-Path $Work 'package')
     $Bundle = Join-Path $Work ("package/" + [IO.Path]::GetFileNameWithoutExtension($Name))
-    $OldVersion = "$Version-standalone.1"
+    $OldVersion = ($Version -split '-', 2)[0] + '-local.1'
     Push-Location "$PSScriptRoot/../../runtime"
     try {
         & go build -trimpath "-ldflags=-X main.version=$OldVersion" -o (Join-Path $Bundle 'local-ai-agent.exe') ./server/cmd/mindfs-server

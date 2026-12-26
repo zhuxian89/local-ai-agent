@@ -2,7 +2,7 @@
 
 ## 独立后台 0.1.89-standalone.5
 
-我的工具、本周建议和问题反馈已实现。隔离验收、467 项网页测试、32 个 Go 测试包、四包竞态及旧库迁移均通过。等待六平台预发布验证。 [验证记录](standalone-backend-implementation.md#独立后台-0189-standalone5)
+源码及隔离回归通过。修复 Linux 和 Windows 自更新夹具的预发布版本格式，重新执行六平台预发布。 [验证记录](standalone-backend-implementation.md#独立后台-0189-standalone5)
 
 ## Relay 故障时的普通消息（2026-12-26）
 

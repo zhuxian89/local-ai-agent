@@ -4,7 +4,7 @@ entrypoint: README.md
 current_step: standalone-preview-89-5
 steps:
 - id: standalone-preview-89-5
-  description: 我的工具、本周建议和问题反馈已实现。隔离验收、467 项网页测试、32 个 Go 测试包、四包竞态及旧库迁移均通过。等待六平台预发布验证。
+  description: 源码及隔离回归通过。修复 Linux 和 Windows 自更新夹具的预发布版本格式，重新执行六平台预发布。
   status: in_progress
 - id: relay-ordinary-mentions
   description: 设备列表遇到网络故障或 5xx 时，正文中的普通 @ 文本可正常发送，已知设备点名仍保留草稿并显示原错。源码和隔离回归已完成，未打包发布。
