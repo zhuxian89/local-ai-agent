@@ -2,7 +2,7 @@ import { appURL } from "./base";
 import { protectedJSON } from "./api";
 
 export type CandidateType = "file" | "skill" | "prompt" | "command";
-export type CandidateItemType = CandidateType | "slash_command" | "device";
+export type CandidateItemType = CandidateType | "slash_command" | "device" | "model";
 
 export type CandidateItem = {
   type: CandidateItemType;

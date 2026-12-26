@@ -105,11 +105,12 @@ func (h *HTTPHandler) checkDeviceMention(w http.ResponseWriter, r *http.Request)
 		respondError(w, 400, err)
 		return
 	}
-	if _, err := h.AppContext.Devices.ResolveMentions(r.Context(), deviceBrowser(r), in.Text); err != nil {
+	matches, err := h.AppContext.Devices.ResolveMentions(r.Context(), deviceBrowser(r), in.Text)
+	if err != nil {
 		respondError(w, 409, err)
 		return
 	}
-	respondJSON(w, 200, struct{}{})
+	respondJSON(w, 200, map[string]bool{"matched": len(matches) > 0})
 }
 
 func (h *HTTPHandler) deviceSettings(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +155,7 @@ func (h *HTTPHandler) deviceSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *AppContext) beginDeviceTurn(ctx context.Context, job sessionMessageJob) (*device.Turn, error) {
-	if s.Devices == nil || job.SessionType == session.TypeCommand || job.Browser == "" {
+	if s.Devices == nil || job.SessionType == session.TypeCommand || job.Browser == "" || job.ClientCtx.Consult != nil {
 		return nil, nil
 	}
 	mgr, err := s.GetSessionManager(job.RootID)

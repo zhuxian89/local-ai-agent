@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"path/filepath"
 	"strings"
 	"time"
@@ -390,4 +391,43 @@ func normalizeDiffRef(root pathNormalizer, ref string) (string, bool) {
 		return ref, false
 	}
 	return prefix + normalized, true
+}
+
+func (s *Service) saveChatExchange(ctx context.Context, manager *session.Manager, current *session.Session, in SendMessageInput, sess agenttypes.Session, userTimestamp time.Time, resolvedMode, responseText string, lastContextWindow agenttypes.ContextWindow) error {
+	resolvedModel := resolveRuntimeModel(current, sess, in.Model)
+	resolvedEffort := resolveRuntimeEffort(in.Agent, current, in.Effort)
+	if in.ExplicitRuntimeOptions {
+		resolvedModel = strings.TrimSpace(in.Model)
+		if resolvedModel == "" && sess != nil {
+			resolvedModel = strings.TrimSpace(sess.CurrentModel())
+		}
+		resolvedEffort = strings.TrimSpace(in.Effort)
+	}
+	resolvedFastService := resolveRuntimeFastService(in.Agent, current, in.FastService)
+	if prefs := s.Registry.GetPreferences(); prefs != nil && !session.IsCollabSource(current.Source) && current.Source != session.SourceDevice {
+		if changed, err := prefs.UpdateAgentDefaultsIfChanged(in.Agent, resolvedModel, resolvedEffort, resolvedFastService); err != nil {
+			log.Printf("[preferences] agent_defaults.update.error agent=%s err=%v", strings.TrimSpace(in.Agent), err)
+		} else if changed {
+			log.Printf("[preferences] agent_defaults.update.done agent=%s model=%q effort=%q fast_service=%q", strings.TrimSpace(in.Agent), resolvedModel, resolvedEffort, resolvedFastService)
+			if in.OnAgentDefaultsChanged != nil {
+				in.OnAgentDefaultsChanged(strings.TrimSpace(in.Agent))
+			}
+		}
+	}
+	modelDisplayName := s.resolveExchangeModelDisplayName(in.Agent, resolvedModel)
+	exchangeCtx := session.WithExchangeModelDisplayName(ctx, modelDisplayName)
+	exchangeCtx = session.WithExchangeContextLimit(exchangeCtx, in.ContextLimit)
+	if err := manager.UpdateModel(ctx, current, resolvedModel); err != nil {
+		return err
+	}
+	if err := manager.AddExchangeForAgentAt(session.WithExchangeHidden(exchangeCtx, in.HiddenUser), current, "user", in.Content, in.Agent, resolvedMode, resolvedEffort, resolvedFastService, userTimestamp); err != nil {
+		log.Printf("[session] persist.user.error root=%s session=%s agent=%s err=%v", in.RootID, current.Key, in.Agent, err)
+		return err
+	}
+	exchangeCtx = session.WithExchangeMemberSlot(exchangeCtx, in.MemberSlotID)
+	if err := manager.AddExchangeForAgent(session.WithExchangeContextWindow(exchangeCtx, &lastContextWindow), current, "agent", responseText, in.Agent, resolvedMode, resolvedEffort, resolvedFastService); err != nil {
+		log.Printf("[session] persist.agent.error root=%s session=%s agent=%s err=%v", in.RootID, current.Key, in.Agent, err)
+		return err
+	}
+	return nil
 }

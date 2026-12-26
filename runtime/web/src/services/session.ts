@@ -1,3 +1,4 @@
+import type { Consultation } from "./chatConsult";
 import { hasCurrentActivityHistory } from "./sessionHistory";
 import { RECONNECT_POLICY, connectTimeoutMs, retryDelayMs } from "./reconnectPolicy";
 export { hasCurrentActivityHistory } from "./sessionHistory";
@@ -408,6 +409,7 @@ class SessionService {
     context?: Record<string, unknown>,
   ): Record<string, unknown> | undefined {
     if (!context) return undefined;
+    if (context.consult || context.advice_seq) return context;
     const next = { ...context };
     const selection =
       next.selection && typeof next.selection === "object"
@@ -923,7 +925,7 @@ class SessionService {
     });
   }
 
-  async updateQueuedMessage(rootId: string, sessionKey: string, queueId: string, content: string): Promise<boolean> {
+  async updateQueuedMessage(rootId: string, sessionKey: string, queueId: string, content: string, consult?: Consultation): Promise<boolean> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !rootId || !sessionKey || !queueId || !content.trim()) {
       return false;
     }
@@ -935,6 +937,7 @@ class SessionService {
         session_key: sessionKey,
         queue_id: queueId,
         content,
+        context: consult ? { consult } : undefined,
       },
     });
   }

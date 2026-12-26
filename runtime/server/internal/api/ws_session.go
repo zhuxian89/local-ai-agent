@@ -71,6 +71,11 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 		return
 	}
 
+	clientCtx, err := parseClientContext(req.Payload, rootID)
+	if err != nil {
+		h.sendWSError(conn, clientID, req.ID, "invalid_request", err.Error())
+		return
+	}
 	uc := &usecase.Service{Registry: h.AppContext}
 	streamHub := h.AppContext.GetSessionStreamHub()
 	userTimestamp := time.Now().UTC()
@@ -187,7 +192,6 @@ func (h *WSHandler) handleSessionMessage(ctx context.Context, conn *websocket.Co
 	if h.AppContext != nil {
 		streamHub.BindSessionClient(key, clientID)
 	}
-	clientCtx := parseClientContext(req.Payload, rootID)
 	userMessage := PendingUserMessage{
 		Agent:        agentName,
 		Model:        model,
@@ -634,7 +638,12 @@ func (h *WSHandler) handleSessionQueueUpdate(ctx context.Context, conn *websocke
 	}
 	streamHub := h.AppContext.GetSessionStreamHub()
 	browser, _ := ctx.Value(deviceBrowserKey{}).(string)
-	queue := streamHub.UpdateQueuedSessionMessage(key, queueID, content, browser)
+	clientCtx, err := parseClientContext(req.Payload, rootID)
+	if err != nil {
+		h.sendWSError(conn, clientID, req.ID, "invalid_request", err.Error())
+		return
+	}
+	queue := streamHub.UpdateQueuedSessionMessage(key, queueID, content, browser, clientCtx.Consult)
 	streamHub.BroadcastSessionQueueUpdated(rootID, key, queue)
 	if req.ID != "" {
 		h.sendWSAccepted(conn, clientID, req.ID, rootID, key)

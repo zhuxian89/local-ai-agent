@@ -11,9 +11,11 @@ import (
 )
 
 type ClientContext struct {
-	CurrentRoot   string     `json:"current_root"`
-	PluginCatalog string     `json:"plugin_catalog,omitempty"`
-	Selection     *Selection `json:"selection,omitempty"`
+	Consult       *session.Consultation `json:"consult,omitempty"`
+	AdviceSeq     int                   `json:"advice_seq,omitempty"`
+	CurrentRoot   string                `json:"current_root"`
+	PluginCatalog string                `json:"plugin_catalog,omitempty"`
+	Selection     *Selection            `json:"selection,omitempty"`
 }
 
 type Selection struct {
@@ -73,6 +75,10 @@ func prependSwitchHint(in BuildPromptInput, prompt string) string {
 		last = *in.AgentCtxSeq
 	} else {
 		last = in.Session.AgentCtxSeq[currentAgent]
+	}
+	// Guest turns are supplied directly with attribution by advicePrompt.
+	if last < total && last == firstPendingConsultation(in.Session) {
+		return prompt
 	}
 	linesToRead := calculateSwitchReadLines(total, last)
 	if linesToRead <= 0 {

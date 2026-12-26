@@ -1,4 +1,6 @@
+import type { Consultation } from "./chatConsult";
 export type ClientContext = {
+  consult?: Consultation;
   current_root: string;
   plugin_catalog?: string;
   selection?: {
@@ -10,6 +12,7 @@ export type ClientContext = {
 };
 
 type ContextInput = {
+  consult?: Consultation;
   currentRoot: string;
   pluginCatalog?: string | null;
   selection?: {
@@ -24,6 +27,7 @@ export function buildClientContext(input: ContextInput): ClientContext {
   const ctx: ClientContext = {
     current_root: input.currentRoot,
   };
+  if (input.consult) ctx.consult = input.consult;
   if (input.pluginCatalog) {
     ctx.plugin_catalog = input.pluginCatalog;
   }

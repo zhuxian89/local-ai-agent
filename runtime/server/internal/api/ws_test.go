@@ -30,7 +30,10 @@ func TestParseClientContext(t *testing.T) {
 		},
 	}
 
-	got := parseClientContext(payload, "mindfs")
+	got, err := parseClientContext(payload, "mindfs")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.CurrentRoot != "ignored-by-payload" {
 		t.Fatalf("unexpected current root: %q", got.CurrentRoot)
 	}
@@ -38,7 +41,10 @@ func TestParseClientContext(t *testing.T) {
 		t.Fatalf("unexpected selection: %#v", got.Selection)
 	}
 
-	got = parseClientContext(map[string]any{}, "fallback-root")
+	got, err = parseClientContext(map[string]any{}, "fallback-root")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.CurrentRoot != "fallback-root" {
 		t.Fatalf("expected fallback root, got %q", got.CurrentRoot)
 	}
@@ -530,5 +536,27 @@ func TestWSProofPathExcludesProofQueryParams(t *testing.T) {
 
 	if got, want := wsProofPath(req), "/ws?client_id=web-test"; got != want {
 		t.Fatalf("wsProofPath() = %q, want %q", got, want)
+	}
+}
+
+func TestConsultationOnQueuedMessage(t *testing.T) {
+	h := NewStreamHub(nil)
+	h.EnqueueSessionMessage("root", "chat", "", QueuedUserMessage{ID: "q", PendingUserMessage: PendingUserMessage{Agent: "codex", Model: "writer", Content: "later"}})
+	payload := map[string]any{"context": map[string]any{"consult": map[string]any{"agent": "claude", "model": "opus"}}}
+	c, err := parseClientContext(payload, "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := h.UpdateQueuedSessionMessage("chat", "q", "@Claude take a look", "", c.Consult)
+	if len(queue) != 1 || queue[0].Agent != "codex" || queue[0].Model != "writer" || queue[0].ClientCtx.Consult == nil || queue[0].ClientCtx.Consult.Model != "opus" {
+		t.Fatalf("unexpected invite %+v", queue)
+	}
+	queue = h.UpdateQueuedSessionMessage("chat", "q", "continue", "", nil)
+	if queue[0].ClientCtx.Consult != nil {
+		t.Fatal("removed mention still dispatched")
+	}
+	payload["context"] = map[string]any{"consult": "not a model"}
+	if _, err := parseClientContext(payload, "root"); err == nil {
+		t.Fatal("malformed invitation accepted")
 	}
 }

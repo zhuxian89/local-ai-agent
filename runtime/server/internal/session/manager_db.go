@@ -265,6 +265,9 @@ func sessionListWhere(opts ListOptions) ([]string, []any) {
 	if parentKey := strings.TrimSpace(opts.ParentSessionKey); parentKey != "" {
 		where = append(where, "parent_session_key = ?")
 		args = append(args, parentKey)
+		if !opts.IncludeCollab {
+			where = append(where, "source != 'collab_review'")
+		}
 	} else {
 		if opts.TopLevelOnly {
 			where = append(where, "parent_session_key = ''")

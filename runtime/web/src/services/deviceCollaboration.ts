@@ -46,7 +46,7 @@ export function saveDeviceSettings(settings: DeviceSettings) {
   });
 }
 export function checkDeviceMention(text: string) {
-  return protectedJSON(appPath(path + "/check"), {
+  return protectedJSON<{ matched: boolean }>(appPath(path + "/check"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),

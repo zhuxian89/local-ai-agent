@@ -28,6 +28,7 @@ import { CompactUploadProgress } from "./CompactUploadProgress";
 import { deletePrompt, savePrompt } from "../services/prompts";
 import "./actionQueue.css";
 import { PendingAttachment, QueuedMessageInfo, ActionBarProps } from "./actionBarTypes";
+import { consultationFromText, consultationModels, modelCandidates } from "../services/chatConsult";
 import { DevicePicker } from "./devices/DevicePicker";
 import { deviceProject, listDevices, checkDeviceMention } from "../services/deviceCollaboration";
 import { ShellSelector } from "./ShellSelector";
@@ -116,7 +117,11 @@ export function ActionBar({
   );
   const [candidates, setCandidates] = useState<CandidateItem[]>([]);
   const allowDevices = mode === "chat" && !readOnly && currentSession?.source !== "device_collaboration";
-  const [deviceError, setDeviceError] = useState("");
+  const allowInvites = allowDevices && !currentSession?.source?.startsWith("collab_");
+  const inviteModels = React.useMemo(() => allowInvites ? consultationModels(agents) : [], [agents, allowInvites]);
+  const invite = React.useMemo(() => consultationFromText(allowInvites ? serializedInput : "", inviteModels, locale === "en-US"),
+    [allowInvites, serializedInput, inviteModels, locale]);
+  const [mentionError, setMentionError] = useState("");
   const [servers, setServers] = useState<CandidateItem[]>([]);
   const searchDevices = allowDevices && activeToken?.type === "file";
   const [activeCandidateIndex, setActiveCandidateIndex] = useState(0);
@@ -356,6 +361,11 @@ export function ActionBar({
     const controller = new AbortController();
     candidateAbortRef.current?.abort();
     candidateAbortRef.current = controller;
+    const models = searchDevices ? modelCandidates(inviteModels, activeToken.query, locale === "en-US") : [];
+    if (searchDevices) {
+      setCandidates(models);
+      setActiveCandidateIndex(0);
+    }
     const timer = window.setTimeout(() => {
       const files = searchDevices && activeToken.query.includes(" ") ? Promise.resolve([]) : fetchCandidates({
         rootId: currentRootId,
@@ -389,13 +399,13 @@ export function ActionBar({
           const matching = searchDevices
             ? servers.filter(d => d.name.toLowerCase().startsWith(activeToken.query.toLowerCase()))
             : [];
-          setCandidates([...matching, ...nextItems]);
+          setCandidates([...models, ...matching, ...nextItems]);
           setActiveCandidateIndex(activeToken.type === "command" ? -1 : 0);
         })
         .catch((err) => {
           if (controller.signal.aborted) return;
           console.error("Failed to fetch candidates:", err);
-          setCandidates([]);
+          setCandidates(models);
           setActiveCandidateIndex(0);
         });
     }, CANDIDATE_FETCH_DEBOUNCE_MS);
@@ -403,7 +413,7 @@ export function ActionBar({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [activeToken, currentRootId, agent, mode, promptCandidateRefresh, searchDevices, servers]);
+  }, [activeToken, currentRootId, agent, mode, promptCandidateRefresh, searchDevices, servers, inviteModels, locale]);
 
   useEffect(() => {
     if (activeToken?.type === "prompt") {
@@ -458,7 +468,7 @@ export function ActionBar({
     activeToken: { type: "file" | "slash" | "prompt" | "command"; query: string } | null;
   }) => {
     setSerializedInput(payload.serializedText);
-    setDeviceError("");
+    setMentionError("");
     if (mode === "command") {
       const query = payload.displayText.trim();
       if (!query) {
@@ -546,6 +556,25 @@ export function ActionBar({
     }
   }, [deletingPrompt, t]);
 
+  const checkMentions = useCallback(async (text: string, target: ReturnType<typeof consultationFromText>) => {
+    if (target.error) {
+      setMentionError(target.error);
+      return false;
+    }
+    if (target.choice || !allowDevices || !/(?:^|[\s(（\[，。！？,!?;；、：:）)\]])@\S/u.test(text)) return true;
+    try {
+      const devices = await checkDeviceMention(text);
+      if (target.unavailable && !devices.matched) {
+        setMentionError(locale === "en-US" ? "Model unavailable. Choose an available model from @." : "未找到可用的模型，请从 @ 列表选择。");
+        return false;
+      }
+      return true;
+    } catch (error) {
+      setMentionError((error as Error).message);
+      return false;
+    }
+  }, [allowDevices, locale]);
+
   const handleSend = useCallback(async () => {
     if (voiceBusy) return;
     if (compactWorkbench && mode !== "command" && selectedAgent?.installed === false) return;
@@ -573,15 +602,10 @@ export function ActionBar({
       }
     }
     setSending(true);
-    setDeviceError("");
-    if (allowDevices && /(?:^|[\s(（\[，。！？,!?;；、：:）)\]])@\S/u.test(messageText)) {
-      try {
-        await checkDeviceMention(messageText);
-      } catch (error) {
-        setDeviceError((error as Error).message);
-        setSending(false);
-        return;
-      }
+    setMentionError("");
+    if (!await checkMentions(messageText, invite)) {
+      setSending(false);
+      return;
     }
     setUploadProgress(null);
     setCandidates([]);
@@ -619,6 +643,7 @@ export function ActionBar({
         supportsServiceTier ? effectiveFastService : undefined,
         mode === "command" ? shell || undefined : undefined,
         effectiveContextLimit,
+        invite.choice && { agent: invite.choice.agent, model: invite.choice.model },
       );
       editorRef.current?.clear();
       setSerializedInput("");
@@ -649,7 +674,7 @@ export function ActionBar({
         requestAnimationFrame(() => editorRef.current?.focus());
       }
     }
-  }, [allowDevices, voiceBusy, serializedInput, pendingAttachments, isConnected, sending, mode, agent, currentRootId, planSessionKey, planRootId, onSetPlanMode, isMobile, submissionModel, effectiveContextLimit, effectiveAgentMode, onSendMessage, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, shell, t, compactWorkbench, selectedAgent?.installed]);
+  }, [checkMentions, invite, voiceBusy, serializedInput, pendingAttachments, isConnected, sending, mode, agent, currentRootId, planSessionKey, planRootId, onSetPlanMode, isMobile, submissionModel, effectiveContextLimit, effectiveAgentMode, onSendMessage, supportsEffort, effectiveEffort, supportsServiceTier, effectiveFastService, shell, t, compactWorkbench, selectedAgent?.installed]);
 
   const handleCancel = useCallback(async () => {
     const sessionKey = currentSession?.key;
@@ -671,10 +696,13 @@ export function ActionBar({
     const queueId = editingQueueId;
     const nextText = editingQueueText.trim();
     if (!queueId || !nextText) return;
-    await onUpdateQueuedMessage?.(queueId, nextText);
+    const target = consultationFromText(allowInvites ? nextText : "", inviteModels, locale === "en-US");
+    if (!await checkMentions(nextText, target)) return;
+    const { choice } = target;
+    await onUpdateQueuedMessage?.(queueId, nextText, choice && { agent: choice.agent, model: choice.model });
     setEditingQueueId(null);
     setEditingQueueText("");
-  }, [editingQueueId, editingQueueText, onUpdateQueuedMessage]);
+  }, [editingQueueId, editingQueueText, onUpdateQueuedMessage, inviteModels, allowInvites, locale, checkMentions]);
 
   const cancelEditQueuedMessage = useCallback(() => {
     setEditingQueueId(null);
@@ -922,6 +950,9 @@ export function ActionBar({
             </div>
           </div>
         ) : null}
+        {invite.choice && <div data-consult-target style={{fontSize: 12, color: "var(--text-secondary)", padding: "0 8px 4px", overflowWrap: "anywhere"}}>
+          {locale === "en-US" ? "Read only" : "只读提问"} · {invite.choice.name}
+        </div>}
         {queuedMessages.length > 0 ? (
           <div
             className="action-queue"
@@ -1100,7 +1131,7 @@ export function ActionBar({
               }}
             />
 
-            {deviceError && <div role="alert" style={{position:"absolute", bottom:"100%", padding:8, background:"var(--menu-bg)", color:"var(--text-primary)", zIndex:22}} onClick={() => setDeviceError("")}>{deviceError}</div>}
+            {mentionError && <div role="alert" style={{position:"absolute", bottom:"100%", padding:8, background:"var(--menu-bg)", color:"var(--text-primary)", zIndex:22}} onClick={() => setMentionError("")}>{mentionError}</div>}
             {activeToken && (candidates.length > 0 || activeToken.type === "prompt") ? (
               <div
                 className="action-bar-candidates"
@@ -1162,9 +1193,9 @@ export function ActionBar({
                         textAlign: "left",
                       }}
                     >
-                      {candidates[0]?.type === "device" && candidates[index - 1]?.type !== candidate.type &&
+                      {(candidates[0]?.type === "device" || candidates[0]?.type === "model") && candidates[index - 1]?.type !== candidate.type &&
                         <small style={{ color: "var(--text-secondary)", marginBottom: 4 }}>
-                          {candidate.type === "device" ? (locale === "en-US" ? "Servers" : "服务器") : (locale === "en-US" ? "Files" : "文件")}
+                          {candidate.type === "model" ? (locale === "en-US" ? "Models" : "模型") : candidate.type === "device" ? (locale === "en-US" ? "Servers" : "服务器") : (locale === "en-US" ? "Files" : "文件")}
                         </small>}
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", minWidth: 0 }}>
                         <span style={{
@@ -1177,7 +1208,7 @@ export function ActionBar({
                           textOverflow: candidate.type === "command" || candidate.type === "prompt" ? "ellipsis" : "clip",
                           whiteSpace: candidate.type === "command" || candidate.type === "prompt" ? "nowrap" : "normal",
                         }}>
-                          {candidate.type === "device" ? "@" + candidate.name : candidate.type === "file" ? (mode === "command" ? candidate.name : `@${candidate.name}`) : candidate.type === "prompt" ? `#${candidate.name}` : candidate.type === "command" ? candidate.name : `/${candidate.name}`}
+                          {candidate.type === "device" || candidate.type === "model" ? "@" + candidate.name : candidate.type === "file" ? (mode === "command" ? candidate.name : `@${candidate.name}`) : candidate.type === "prompt" ? `#${candidate.name}` : candidate.type === "command" ? candidate.name : `/${candidate.name}`}
                         </span>
                         {candidate.type === "prompt" ? (
                           <button

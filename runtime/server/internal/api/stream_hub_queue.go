@@ -3,6 +3,8 @@ package api
 import (
 	"strings"
 	"time"
+
+	"mindfs/server/internal/session"
 )
 
 func (h *StreamHub) queueSnapshot(sessionKey string) (string, []QueuedUserMessage, bool) {
@@ -75,7 +77,7 @@ func (h *StreamHub) RemoveQueuedSessionMessage(sessionKey, queueID string) []Que
 	return cloneQueue(state.Queue)
 }
 
-func (h *StreamHub) UpdateQueuedSessionMessage(sessionKey, queueID, content, browser string) []QueuedUserMessage {
+func (h *StreamHub) UpdateQueuedSessionMessage(sessionKey, queueID, content, browser string, consult *session.Consultation) []QueuedUserMessage {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	state := h.pendingSessions[sessionKey]
@@ -84,6 +86,8 @@ func (h *StreamHub) UpdateQueuedSessionMessage(sessionKey, queueID, content, bro
 	}
 	for i := range state.Queue {
 		if state.Queue[i].ID == queueID {
+			state.Queue[i].ClientCtx.Consult = consult
+			state.Queue[i].ClientCtx.AdviceSeq = 0
 			state.Queue[i].Content = content
 			state.Queue[i].Browser = browser
 			break

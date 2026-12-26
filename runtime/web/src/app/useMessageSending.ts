@@ -1,3 +1,4 @@
+import type { Consultation } from "../services/chatConsult";
 import React, { useCallback } from "react";
 import { type MessageKey, type MessageParams } from "../i18n";
 import { PluginManager } from "../plugins/manager";
@@ -142,6 +143,7 @@ export function useMessageSending({
       fastService?: "" | "on" | "off",
       shell?: string,
       contextLimit = 0,
+      consult?: Consultation,
     ) => {
       const activeRoot = currentRootIdRef.current;
       if (!activeRoot) return;
@@ -592,6 +594,7 @@ export function useMessageSending({
             };
       const context = buildClientContext({
         currentRoot: activeRoot,
+        consult,
         selection,
         pluginCatalog:
           effectiveMode === "plugin" ? getViewModeSystemPrompt() : undefined,

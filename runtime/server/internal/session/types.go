@@ -52,7 +52,17 @@ type Session struct {
 	ClosedAt          *time.Time               `json:"closed_at,omitempty"`
 }
 
+// Consultation identifies the read-only speaker. The exchange's ordinary settings
+// still belong to the chat, including when a client reloads only the last reply.
+type Consultation struct {
+	Agent      string `json:"agent"`
+	Model      string `json:"model"`
+	ReviewSeq  int    `json:"review_seq,omitempty"`
+	Incomplete bool   `json:"incomplete,omitempty"`
+}
+
 type Exchange struct {
+	Consult          *Consultation             `json:"consult,omitempty"`
 	ContextLimit     int                       `json:"context_limit,omitempty"`
 	Seq              int                       `json:"seq"`
 	Role             string                    `json:"role"`

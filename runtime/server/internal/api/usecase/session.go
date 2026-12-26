@@ -300,8 +300,12 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	if err != nil {
 		return err
 	}
+	guest := in.ClientCtx.Consult
+	if guest != nil && (current.Type != session.TypeChat || in.ClientCtx.AdviceSeq != 0 || in.ClientCtx.PluginCatalog != "" || in.HiddenUser) {
+		return errors.New("点名只支持普通单聊提问")
+	}
 	readOnly := in.ReadOnly || session.IsReadOnlySession(current)
-	if !in.HiddenUser && !readOnly && in.PlanMode != nil && current.PlanMode != *in.PlanMode {
+	if guest == nil && !in.HiddenUser && !readOnly && in.PlanMode != nil && current.PlanMode != *in.PlanMode {
 		if err := manager.UpdatePlanMode(ctx, current, *in.PlanMode); err != nil {
 			return err
 		}
@@ -326,13 +330,28 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	if current.Type == session.TypeCommand {
 		return s.sendCommandMessage(turnCtx, in, manager, current)
 	}
-	if err := s.validateAgentModel(in.Agent, in.Model, in.Effort, in.ContextLimit); err != nil {
+	owner := in
+	runtimeSession := current
+	if guest != nil {
+		runtimeSession, err = s.consultationSession(ctx, manager, current, *guest)
+		if err != nil {
+			return err
+		}
+		in.Agent, in.Model = guest.Agent, guest.Model
+		in.Mode, in.Effort, in.FastService, in.ContextLimit = "", "", "", 0
+		in.DeviceMCPURL, in.DeviceHint = "", ""
+		in.SkipSwitchHint, in.ExplicitRuntimeOptions, readOnly = true, true, true
+		resolvedMode = ""
+	} else if err := s.validateAgentModel(in.Agent, in.Model, in.Effort, in.ContextLimit); err != nil {
 		log.Printf("[session/model] validate.error root=%s session=%s agent=%s model=%q err=%v", in.RootID, in.Key, strings.TrimSpace(in.Agent), strings.TrimSpace(in.Model), err)
 		return err
 	}
 	isInitial := len(current.Exchanges) == 0
 	agentPool := s.Registry.GetAgentPool()
 	if agentPool == nil {
+		if guest != nil {
+			return errors.New("agent pool unavailable")
+		}
 		return nil
 	}
 	watcher, _ := s.Registry.GetFileWatcher(in.RootID, manager)
@@ -356,7 +375,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		// must not replace the user's configured developer instructions.
 		includeReplyTipsInUserMessage = false
 	}
-	sess, agentCtxSeq, err := s.ensureAgentSession(turnCtx, agentPool, manager, current, in.Agent, in.Model, resolvedMode, in.Effort, in.FastService, in.ContextLimit, readOnly, in.ExplicitRuntimeOptions, rootAbs, developerInstructions, in.DeviceMCPURL, func() {
+	sess, agentCtxSeq, err := s.ensureAgentSession(turnCtx, agentPool, manager, runtimeSession, in.Agent, in.Model, resolvedMode, in.Effort, in.FastService, in.ContextLimit, readOnly, in.ExplicitRuntimeOptions, rootAbs, developerInstructions, in.DeviceMCPURL, func() {
 		if in.OnUpdate != nil {
 			in.OnUpdate(agenttypes.Event{
 				Type: agenttypes.EventTypeRecovery,
@@ -381,6 +400,18 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		IncludeReplyTipsInUserMessage:             includeReplyTipsInUserMessage,
 		SkipSwitchHint:                            in.SkipSwitchHint,
 	})
+	if guest != nil {
+		prompt, err = consultationPrompt(ctx, manager, current, *guest, rootAbs, prompt)
+		if err != nil {
+			return err
+		}
+	} else if current.Type == session.TypeChat && !session.IsCollabSource(current.Source) {
+		advice, err := advicePrompt(manager, current, rootAbs, in.ClientCtx.AdviceSeq)
+		if err != nil {
+			return err
+		}
+		prompt = advice + prompt
+	}
 	if in.DeviceHint != "" {
 		prompt = in.DeviceHint + "\n" + prompt
 	}
@@ -572,7 +603,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	sendWithAttachedUpdates := func(runtime agenttypes.Session, content string) error {
 		unsubscribe := attachSessionUpdates(runtime)
 		defer unsubscribe()
-		finishUse := agentPool.BeginSessionUse(agentPoolSessionKey(current.Key, in.Agent))
+		finishUse := agentPool.BeginSessionUse(agentPoolSessionKey(runtimeSession.Key, in.Agent))
 		defer finishUse()
 		setActiveTurnSession(in.RootID, current.Key, runtime)
 		if err := turnCtx.Err(); err != nil {
@@ -673,48 +704,23 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	if sendErr != nil && !isCanceledTurnError(sendErr) {
 		log.Printf("[session] turn.send.error root=%s session=%s agent=%s err=%v", in.RootID, current.Key, in.Agent, sendErr)
 	}
-	resolvedModel := resolveRuntimeModel(current, sess, in.Model)
-	resolvedEffort := resolveRuntimeEffort(in.Agent, current, in.Effort)
-	if in.ExplicitRuntimeOptions {
-		resolvedModel = strings.TrimSpace(in.Model)
-		if resolvedModel == "" && sess != nil {
-			resolvedModel = strings.TrimSpace(sess.CurrentModel())
+	if guest != nil {
+		if sendErr == nil && strings.TrimSpace(responseText) == "" {
+			sendErr = errors.New("受邀模型没有返回意见")
 		}
-		resolvedEffort = strings.TrimSpace(in.Effort)
-	}
-	resolvedFastService = resolveRuntimeFastService(in.Agent, current, in.FastService)
-	if prefs := s.Registry.GetPreferences(); prefs != nil && !session.IsCollabSource(current.Source) && current.Source != session.SourceDevice {
-		if changed, err := prefs.UpdateAgentDefaultsIfChanged(in.Agent, resolvedModel, resolvedEffort, resolvedFastService); err != nil {
-			log.Printf("[preferences] agent_defaults.update.error agent=%s err=%v", strings.TrimSpace(in.Agent), err)
-		} else if changed {
-			log.Printf("[preferences] agent_defaults.update.done agent=%s model=%q effort=%q fast_service=%q", strings.TrimSpace(in.Agent), resolvedModel, resolvedEffort, resolvedFastService)
-			if in.OnAgentDefaultsChanged != nil {
-				in.OnAgentDefaultsChanged(strings.TrimSpace(in.Agent))
-			}
+		if err := saveConsultation(manager, current, owner, userTimestamp, responseText, lastContextWindow, sendErr != nil || turnCtx.Err() != nil); err != nil {
+			return err
 		}
-	}
-	modelDisplayName := s.resolveExchangeModelDisplayName(in.Agent, resolvedModel)
-	exchangeCtx := session.WithExchangeModelDisplayName(ctx, modelDisplayName)
-	exchangeCtx = session.WithExchangeContextLimit(exchangeCtx, in.ContextLimit)
-	if err := manager.UpdateModel(ctx, current, resolvedModel); err != nil {
+	} else if err := s.saveChatExchange(ctx, manager, current, in, sess, userTimestamp, resolvedMode, responseText, lastContextWindow); err != nil {
 		return err
 	}
-	if err := manager.AddExchangeForAgentAt(session.WithExchangeHidden(exchangeCtx, in.HiddenUser), current, "user", in.Content, in.Agent, resolvedMode, resolvedEffort, resolvedFastService, userTimestamp); err != nil {
-		log.Printf("[session] persist.user.error root=%s session=%s agent=%s err=%v", in.RootID, current.Key, in.Agent, err)
-		return err
-	}
-	exchangeCtx = session.WithExchangeMemberSlot(exchangeCtx, in.MemberSlotID)
-	if err := manager.AddExchangeForAgent(session.WithExchangeContextWindow(exchangeCtx, &lastContextWindow), current, "agent", responseText, in.Agent, resolvedMode, resolvedEffort, resolvedFastService); err != nil {
-		log.Printf("[session] persist.agent.error root=%s session=%s agent=%s err=%v", in.RootID, current.Key, in.Agent, err)
-		return err
-	}
-	if err := manager.UpdateLastContextWindow(ctx, current, lastContextWindow); err != nil {
+	if err := manager.UpdateLastContextWindow(ctx, runtimeSession, lastContextWindow); err != nil {
 		return err
 	}
 	if err := persistTurnAux(ctx, manager, current.Key, auxBuffer, compactions); err != nil {
 		return err
 	}
-	if err := manager.UpdateAgentState(ctx, current, in.Agent, contextLineCount(current.Exchanges), sess.SessionID()); err != nil {
+	if err := manager.UpdateAgentState(ctx, runtimeSession, in.Agent, contextLineCount(current.Exchanges), sess.SessionID()); err != nil {
 		return err
 	}
 
@@ -940,6 +946,9 @@ func (s *Service) AnswerQuestion(ctx context.Context, in AnswerQuestionInput) er
 		return errors.New("agent pool unavailable")
 	}
 	sess, ok := pool.Get(agentPoolSessionKey(sessionKey, agentName))
+	if turn := getActiveTurn(in.RootID, sessionKey); turn != nil && turn.session != nil {
+		sess, ok = turn.session, true
+	}
 	if !ok {
 		return errors.New("agent session not found")
 	}

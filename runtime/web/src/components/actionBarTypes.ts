@@ -1,3 +1,4 @@
+import type { Consultation } from "../services/chatConsult";
 import type { RemoteDevice } from "../services/remoteDevice";
 import { type SessionMode } from "./ModeSelector";
 
@@ -71,6 +72,7 @@ export type ActionBarProps = {
     fastService?: "" | "on" | "off",
     shell?: string,
     contextLimit?: number,
+    consult?: Consultation,
   ) => void | Promise<void>;
   onSetPlanMode?: (
     enabled: boolean,
@@ -79,7 +81,7 @@ export type ActionBarProps = {
   ) => void | Promise<void>;
   onCancelCurrentTurn?: (sessionKey: string) => void;
   onRemoveQueuedMessage?: (queueId: string) => void | Promise<void>;
-  onUpdateQueuedMessage?: (queueId: string, content: string) => void | Promise<void>;
+  onUpdateQueuedMessage?: (queueId: string, content: string, consult?: Consultation) => void | Promise<void>;
   onSendQueuedMessageNow?: (queueId: string) => void | Promise<void>;
   onNewSession?: () => void;
   onRequestFileContext?: () => void;

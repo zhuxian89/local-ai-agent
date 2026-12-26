@@ -1,3 +1,4 @@
+import type { Consultation } from "../services/chatConsult";
 import { useEffect, useMemo, useState } from "react";
 import {
   sessionService,
@@ -17,6 +18,7 @@ type ExchangeLike = {
   agent?: string;
   model?: string;
   model_display_name?: string;
+  consult?: Consultation;
   effort?: string;
   fast_service?: string;
   hidden?: boolean;
@@ -45,6 +47,8 @@ export type TimelineItem =
       agent?: string;
       model?: string;
       modelDisplayName?: string;
+      consult?: Consultation;
+      firstSegment?: boolean;
       effort?: string;
       fastService?: string;
       hidden?: boolean;
@@ -165,11 +169,13 @@ function assistantSegmentItem(
     type: "assistant_text",
     content,
     timestamp: ex.timestamp,
-    agent: ex.agent,
-    model: ex.model,
-    modelDisplayName: ex.model_display_name,
-    effort: ex.effort,
-    fastService: ex.fast_service,
+    agent: ex.consult?.agent || ex.agent,
+    model: ex.consult?.model || ex.model,
+    consult: ex.consult,
+    firstSegment: segmentIndex === 0,
+    modelDisplayName: ex.consult ? undefined : ex.model_display_name,
+    effort: ex.consult ? undefined : ex.effort,
+    fastService: ex.consult ? undefined : ex.fast_service,
     seq: ex.seq,
     showContextWindow: includeContextWindow,
     contextWindow: includeContextWindow ? ex.context_window : undefined,

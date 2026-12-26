@@ -30,7 +30,7 @@ import {
 } from "lexical";
 
 type TokenType = "file" | "skill";
-type CandidateType = TokenType | "device" | "slash_command" | "prompt" | "command";
+type CandidateType = TokenType | "model" | "device" | "slash_command" | "prompt" | "command";
 type ActiveTokenType = "file" | "slash" | "prompt" | "command";
 
 type ActiveToken = {
@@ -352,7 +352,7 @@ function expectedActiveTokenType(candidateType: CandidateType): ActiveTokenType 
   if (candidateType === "command") {
     return "command";
   }
-  if (candidateType === "file" || candidateType === "device") {
+  if (candidateType === "file" || candidateType === "device" || candidateType === "model") {
     return "file";
   }
   if (candidateType === "prompt") {
@@ -771,7 +771,7 @@ const TokenEditor = forwardRef<TokenEditorHandle, TokenEditorProps>(function Tok
         const suffix = text.slice(end);
         const replacementNodes = [];
         if (prefix) replacementNodes.push($createTextNode(prefix));
-        if (type === "device") {
+        if (type === "device" || type === "model") {
           replacementNodes.push($createTextNode("@" + value));
         } else if (type === "slash_command") {
           replacementNodes.push($createTextNode(`/${value}`));

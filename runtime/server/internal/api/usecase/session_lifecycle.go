@@ -212,7 +212,7 @@ func resolveForkTarget(current *session.Session, seq int) (session.Exchange, int
 	if !found {
 		return session.Exchange{}, 0, errors.New("message not found")
 	}
-	if !isAgentExchangeRole(target.Role) {
+	if !isAgentExchangeRole(target.Role) || target.Consult != nil {
 		return session.Exchange{}, 0, errors.New("fork target must be an agent message")
 	}
 	agentName := strings.TrimSpace(target.Agent)
@@ -224,7 +224,7 @@ func resolveForkTarget(current *session.Session, seq int) (session.Exchange, int
 		if exchange.Seq > target.Seq {
 			break
 		}
-		if !isAgentExchangeRole(exchange.Role) {
+		if !isAgentExchangeRole(exchange.Role) || exchange.Consult != nil {
 			continue
 		}
 		exchangeAgent := strings.TrimSpace(exchange.Agent)

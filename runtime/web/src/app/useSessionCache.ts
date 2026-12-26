@@ -689,6 +689,11 @@ export function useSessionCache({
 
       const pendingCacheKey = rootSessionKey(rootID, pendingKey);
       promoteComposerDraft(rootID, pendingKey, sessionKey);
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("root") === rootID && url.searchParams.get("session") === pendingKey) {
+        url.searchParams.set("session", sessionKey);
+        window.history.replaceState(window.history.state, "", url);
+      }
       const realCacheKey = rootSessionKey(rootID, sessionKey);
       const pendingCached = sessionCacheRef.current[pendingCacheKey];
       const realCached = sessionCacheRef.current[realCacheKey];

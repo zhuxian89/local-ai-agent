@@ -188,24 +188,22 @@ func parseStringMap(raw any) map[string]string {
 	return out
 }
 
-func parseClientContext(payload map[string]any, rootID string) usecase.ClientContext {
+func parseClientContext(payload map[string]any, rootID string) (usecase.ClientContext, error) {
 	ctx := usecase.ClientContext{CurrentRoot: rootID}
-	if payload == nil {
-		return ctx
-	}
-	raw, ok := payload["context"]
-	if !ok || raw == nil {
-		return ctx
+	raw := payload["context"]
+	if raw == nil {
+		return ctx, nil
 	}
 	body, err := json.Marshal(raw)
 	if err != nil {
-		return ctx
+		return ctx, err
 	}
+	// A broken invitation must not be dispatched as an ordinary writable turn.
 	if err := json.Unmarshal(body, &ctx); err != nil {
-		return ctx
+		return ctx, err
 	}
 	if ctx.CurrentRoot == "" {
 		ctx.CurrentRoot = rootID
 	}
-	return ctx
+	return ctx, nil
 }

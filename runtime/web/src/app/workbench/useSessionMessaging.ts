@@ -1,3 +1,4 @@
+import type { Consultation } from "../../services/chatConsult";
 import { useMessageSending } from "../useMessageSending";
 import { useCallback } from "react";
 import { sessionService, type Session } from "../../services/session";
@@ -155,7 +156,7 @@ export function useSessionMessaging({ appFoundationApi, currentRootApi, sessionS
     await sessionService.removeQueuedMessage(activeRoot, sessionKey, queueId);
   }, []);
   const handleUpdateQueuedMessage = useCallback(
-    async (queueId: string, content: string) => {
+    async (queueId: string, content: string, consult?: Consultation) => {
       const activeRoot = currentRootIdRef.current;
       const selected = selectedSessionRef.current;
       const selectedRoot =
@@ -174,6 +175,7 @@ export function useSessionMessaging({ appFoundationApi, currentRootApi, sessionS
         sessionKey,
         queueId,
         content,
+        consult,
       );
     },
     [],

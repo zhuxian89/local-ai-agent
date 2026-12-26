@@ -20,6 +20,7 @@ import { copyText } from "../services/clipboard";
 import { useI18n } from "../i18n";
 import { formatSessionDuration } from "../services/sessionDuration";
 import { DeviceMessage } from "./devices/DeviceMessage";
+import { useChatConsult } from "./ChatConsult";
 import { ReplyTools } from "./personal/entries";
 import { useDeviceActivities, placeActivities } from "../hooks/useDeviceActivities";
 import type { DeviceActivity } from "../services/deviceCollaboration";
@@ -96,6 +97,7 @@ function SessionViewerInner({
     isAwaiting,
   );
   const localBusy = isAwaiting || isStreaming;
+  const consult = useChatConsult({ session, agents, rootId }, localBusy || !connected || loading);
   const devices = useDeviceActivities(rootId || "", session?.source === "device_collaboration" || session?.type === "command" ? "" : sessionKey || "", connected, localBusy);
   const placement = useMemo(() => placeActivities(devices.rows, timeline, localBusy), [devices.rows, timeline, localBusy]);
   const userMessageIndexByTimelineIndex = useMemo(() => {
@@ -573,12 +575,12 @@ function SessionViewerInner({
     const hasRichUserAttachments = imageAttachments.length > 0;
     const assistantMarkdownContent = !isUser ? (item.content || "").trim() : "";
     const assistantExchangeMeta = !isUser
-      ? formatAssistantExchangeMeta(item, agents, t("session.effortUnavailable"))
+      ? formatAssistantExchangeMeta(item, agents, item.consult ? "" : t("session.effortUnavailable"))
       : "";
     const assistantDurationLabel = !isUser
       ? formatSessionDuration(previousUserTimestamp(timeline, idx), item.timestamp)
       : "";
-    const canForkAgentMessage = !isUser && Number(item.seq || 0) > 0 && !!onForkAgentMessage;
+    const canForkAgentMessage = !isUser && !item.consult && Number(item.seq || 0) > 0 && !!onForkAgentMessage;
     return (
       <div
         key={timelineItemKey}
@@ -900,6 +902,14 @@ function SessionViewerInner({
               alignItems: "flex-start",
             }}
           >
+            {item.consult && item.firstSegment && (
+              <div className="chat-review-byline">
+                {modelDisplayName(agents, item.agent, item.model)} · {item.consult.incomplete
+                  ? (locale === "en-US" ? "Incomplete" : "未完成")
+                  : item.consult.review_seq ? (locale === "en-US" ? "Read-only review" : "只读审核")
+                    : (locale === "en-US" ? "Read-only opinion" : "只读意见")}
+              </div>
+            )}
             <div
               style={{
                 color: "var(--text-primary)",
@@ -920,12 +930,14 @@ function SessionViewerInner({
                 className="mindfs-assistant-meta"
                 style={{
                   alignSelf: "flex-start",
+                  maxWidth: "100%",
+                  flexWrap: "wrap",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
                   fontSize: "10px",
                   color: "var(--text-secondary)",
-                  opacity: 0.5,
+                  opacity: 0.82,
                   marginTop: "-10px",
                   marginBottom: "4px",
                 }}
@@ -1014,6 +1026,7 @@ function SessionViewerInner({
                       return "";
                     }}/>
                 )}
+                {!item.consult && consult.actions(item)}
                 {canForkAgentMessage ? (
                   <button
                     type="button"
@@ -1042,6 +1055,7 @@ function SessionViewerInner({
                 {item.showContextWindow !== false ? <ReplyContext value={item.contextWindow} /> : null}
               </span>
             )}
+            {!hideAssistantMeta && item.consult && consult.actions(item)}
           </div>
         )}
       </div>
@@ -1282,6 +1296,7 @@ function SessionViewerInner({
         background: "transparent",
       }}
     >
+      {consult.picker}
       {activeHostedAsk && activeHostedAsk.type === "tool" ? (
         <PhoneSheet key={hostedAskKey} title={t("remote.phone.wait")} open={openPhoneAsk === hostedAskKey} onClose={() => setOpenPhoneAsk("")}>
           <AskUserQuestionCard toolCall={activeHostedAsk.toolCall} rootId={rootId} sessionKey={sessionKey} agent={session?.agent}

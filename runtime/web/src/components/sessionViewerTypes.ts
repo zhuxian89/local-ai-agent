@@ -11,6 +11,11 @@ export type SessionItem = {
   type?: string;
   name?: string;
   agent?: string;
+  model?: string;
+  mode?: string;
+  effort?: string;
+  fast_service?: string;
+  context_limit?: number;
   context_window?: {
     totalTokens: number;
     modelContextWindow: number;

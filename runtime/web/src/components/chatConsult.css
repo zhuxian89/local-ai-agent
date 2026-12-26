@@ -1,0 +1,36 @@
+.chat-review-action { display:inline-flex; align-items:center; }
+.chat-review-action button, .chat-advice-action, .chat-review-picker button {
+  display:flex; align-items:center; gap:4px; border:0; background:none; color:inherit;
+  font:inherit; cursor:pointer; border-radius:6px; padding:3px 5px; min-height:26px;
+}
+.chat-review-action button { font-size:12px; white-space:nowrap; }
+.chat-review-name { color:var(--text-primary); max-width:min(28vw, 150px); overflow:hidden; text-overflow:ellipsis; }
+.chat-review-action button + button { padding-inline:4px; }
+.chat-review-action button:hover, .chat-review-picker button:hover, .chat-advice-action:hover {
+  color:var(--text-primary); background:var(--menu-active-bg);
+}
+.chat-review-action button:disabled, .chat-advice-action:disabled { opacity:.55; cursor:default; }
+.chat-advice-action { font-size:13px; color:var(--accent-color); padding:5px 8px; border:1px solid var(--border-color); }
+.chat-review-byline { color:var(--text-secondary); font-size:12px; font-weight:550; overflow-wrap:anywhere; }
+.chat-review-picker {
+  width:min(400px, calc(100vw - 32px)); max-height:80vh; max-height:80dvh;
+  border:1px solid var(--menu-border); border-radius:15px; padding:0;
+  background:var(--menu-bg); color:var(--text-primary); box-shadow:0 14px 55px #0003;
+}
+.chat-review-picker::backdrop { background:#0005; }
+.chat-review-picker section { padding:16px; }
+.chat-review-picker header { display:flex; align-items:center; justify-content:space-between; font-size:15px; }
+.chat-review-picker header button { font-size:20px; justify-content:center; width:32px; height:32px; }
+.chat-review-picker p { color:var(--text-secondary); margin:4px 0 12px; font-size:13px; }
+.chat-review-picker input {
+  box-sizing:border-box; width:100%; border:1px solid var(--menu-border); border-radius:8px;
+  background:var(--content-bg); color:inherit; padding:8px 10px; font-size:14px;
+}
+.chat-review-models { max-height:48vh; max-height:48dvh; overflow:auto; margin-top:10px; }
+.chat-review-models button { text-align:left; width:100%; padding:9px; gap:10px; font-size:14px; }
+.chat-review-models span { overflow-wrap:anywhere; min-width:0; }
+.chat-review-models small { display:block; font-size:11px; color:var(--text-secondary); margin-top:3px; }
+@media (pointer:coarse) {
+  .chat-review-picker input { font-size:16px; }
+  .chat-review-action button, .chat-advice-action { min-height:36px; min-width:30px; justify-content:center; }
+}
