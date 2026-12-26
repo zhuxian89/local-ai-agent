@@ -87,7 +87,7 @@ export function CollabShell(props: CollabShellProps) {
     sourceRequirement,
   } = runsApi;
   const { activeStepKey, currentRun, focusedMeetingTurn, hasBoundConversation, linked, linkedRunId } = conversationApi;
-  const { templateModalProps, quickTemplates, setTemplateModalOpen, templateModalOpen } = draftApi;
+  const { draftMode, templateModalProps, quickTemplates, setTemplateModalOpen, templateModalOpen } = draftApi;
   const {
     currentRunDraft,
     disputedItems,
@@ -245,7 +245,9 @@ export function CollabShell(props: CollabShellProps) {
                       : currentRun.title
                     : isNarrow
                       ? "多Agent模式"
-                      : "多Agent模式 · 新建一写一审"}
+                      : draftMode === "group"
+                        ? "多Agent模式 · 新建开大会"
+                        : "多Agent模式 · 新建一写一审"}
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>

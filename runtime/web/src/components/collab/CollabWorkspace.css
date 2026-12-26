@@ -12,18 +12,18 @@
 .collab-splitter::after {
   content: "";
   position: absolute;
-  left: 3px;
+  left: 2px;
   top: 0;
   bottom: 0;
-  width: 1px;
+  width: 3px;
   background: transparent;
-  transition: background 0.15s, width 0.15s, left 0.15s;
+  transform: scaleX(0.33);
+  transition: background 0.15s ease, transform 0.15s ease;
 }
 
 .collab-splitter:hover::after {
   background: var(--cb-accent);
-  width: 3px;
-  left: 2px;
+  transform: scaleX(1);
 }
 
 /* Workspace: Cards + Detail */
@@ -83,27 +83,28 @@
 }
 
 .collab-pane-head {
-  padding: 14px 20px 10px;
+  padding: 13px 24px 9px;
   background: var(--cb-canvas);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
 .collab-project-bar {
-  padding: 0 20px 11px;
+  padding: 0 24px 12px;
   background: var(--cb-canvas);
-  border-bottom: 1px solid var(--cb-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--cb-text) 8%, transparent);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
   min-width: 0;
 }
 
 .collab-project-field {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -118,32 +119,39 @@
   gap: 5px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--cb-text-sec);
+  color: var(--cb-text-ter);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .collab-project-label svg {
-  color: var(--cb-accent);
+  color: var(--cb-text-sec);
   flex-shrink: 0;
 }
 
 .collab-project-select {
-  min-width: 148px;
-  max-width: 280px;
-  padding: 5px 10px;
+  min-width: 160px;
+  max-width: 300px;
+  height: 30px;
+  padding: 0 26px 0 10px;
   border-radius: 8px;
-  border: 1px solid var(--cb-card-border);
+  border: 1px solid color-mix(in srgb, var(--cb-text) 12%, transparent);
   background: var(--cb-surface);
   color: var(--cb-text);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .collab-project-select:hover:not(:disabled) {
-  border-color: var(--cb-card-border-hover);
+  border-color: color-mix(in srgb, var(--cb-text) 24%, transparent);
+  background-color: var(--cb-hover);
 }
 
 .collab-project-select:focus-visible {

@@ -864,13 +864,13 @@
   align-self: flex-start;
   padding: 3px;
   border-radius: 10px;
-  background: var(--cb-surface);
-  border: 1px solid var(--cb-card-border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  background: var(--cb-subtle);
+  border: 1px solid color-mix(in srgb, var(--cb-text) 10%, transparent);
   gap: 2px;
 }
-.meeting-mode-switch button {
-  border: 0;
+.meeting-mode-switch button,
+.meeting-mode-switch .collab-btn-secondary {
+  border: 1px solid transparent;
   border-radius: 7px;
   padding: 5px 14px;
   background: transparent;
@@ -878,16 +878,21 @@
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.meeting-mode-switch button:hover {
+.meeting-mode-switch button:hover,
+.meeting-mode-switch .collab-btn-secondary:hover {
   color: var(--cb-text);
   background: var(--cb-hover);
+  border-color: transparent;
 }
-.meeting-mode-switch button[aria-pressed="true"] {
-  background: var(--cb-accent-soft);
-  color: var(--cb-accent);
+.meeting-mode-switch button[aria-pressed="true"],
+.meeting-mode-switch .collab-btn-secondary[aria-pressed="true"] {
+  background: var(--cb-surface);
+  border-color: color-mix(in srgb, var(--cb-text) 12%, transparent);
+  color: var(--cb-text);
   font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
 }
 @container collabcards (max-width: 480px) {
   .meeting-header, .meeting-bottom, .meeting-timeline { padding-inline: 10px; }

@@ -4,7 +4,7 @@ entrypoint: README.md
 current_step: standalone-preview-89-5
 steps:
 - id: standalone-preview-89-5
-  description: 源码及隔离回归通过。修复 Linux 和 Windows 自更新夹具的预发布版本格式，重新执行六平台预发布。
+  description: 按用户要求合入协作页宽屏和移动布局，原候选不发布。正在从新提交构建 .5，复验受影响范围。
   status: in_progress
 - id: relay-ordinary-mentions
   description: 设备列表遇到网络故障或 5xx 时，正文中的普通 @ 文本可正常发送，已知设备点名仍保留草稿并显示原错。源码和隔离回归已完成，未打包发布。

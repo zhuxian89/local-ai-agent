@@ -2,7 +2,7 @@
 
 ## 独立后台 0.1.89-standalone.5
 
-源码及隔离回归通过。修复 Linux 和 Windows 自更新夹具的预发布版本格式，重新执行六平台预发布。 [验证记录](standalone-backend-implementation.md#独立后台-0189-standalone5)
+按用户要求合入协作页宽屏和移动布局，原候选不发布。正在从新提交构建 .5，复验受影响范围。 [验证记录](standalone-backend-implementation.md#独立后台-0189-standalone5)
 
 ## Relay 故障时的普通消息（2026-12-26）
 
