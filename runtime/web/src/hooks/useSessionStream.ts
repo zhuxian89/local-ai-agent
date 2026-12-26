@@ -19,6 +19,7 @@ type ExchangeLike = {
   model_display_name?: string;
   effort?: string;
   fast_service?: string;
+  hidden?: boolean;
   content?: string;
   thought_id?: string;
   context_window?: {
@@ -46,6 +47,7 @@ export type TimelineItem =
       modelDisplayName?: string;
       effort?: string;
       fastService?: string;
+      hidden?: boolean;
       pendingAck?: boolean;
       seq?: number;
       showContextWindow?: boolean;
@@ -405,6 +407,7 @@ export function buildBaseTimeline(
         modelDisplayName: ex.model_display_name,
         effort: ex.effort,
         fastService: ex.fast_service,
+        hidden: ex.hidden === true,
         pendingAck: ex.pending_ack === true,
         seq,
       });

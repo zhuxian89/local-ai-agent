@@ -3,12 +3,12 @@ import { createPortal } from "react-dom";
 import { useI18n } from "../../i18n";
 import type { AgentStatus } from "../../services/agents";
 import { getAgentDefaults } from "../../services/agentDefaults";
-import { deviceSettings, listDevices, saveDeviceSettings, type Device, type DeviceSettings } from "../../services/deviceCollaboration";
+import { deviceProject, deviceSettings, listDevices, saveDeviceSettings, type Device, type DeviceSettings } from "../../services/deviceCollaboration";
 import { AgentSelector } from "../AgentSelector";
 import "./devices.css";
 
-type Props = { agents: AgentStatus[]; prepare: () => ((text: string) => void) | undefined };
-export function DevicePicker({ agents, prepare }: Props) {
+type Props = { root: string; sessionKey: string; agents: AgentStatus[]; prepare: () => ((text: string) => void) | undefined };
+export function DevicePicker({ root, sessionKey, agents, prepare }: Props) {
   const en = useI18n().locale === "en-US";
   const title = en ? "Servers" : "服务器列表";
   const settingsTitle = en ? "Device collaboration" : "跨设备协作";
@@ -36,7 +36,7 @@ export function DevicePicker({ agents, prepare }: Props) {
     setPosition({ right: Math.max(8, Math.min(innerWidth - 340, innerWidth - rect.right)), bottom: Math.max(8, innerHeight - rect.top + 8) });
     setMenu("list");
     setItems([]);
-    void perform(async () => setItems(await listDevices()));
+    void perform(async () => setItems(await listDevices(root, sessionKey)));
   }
   function configure() {
     setMenu("settings");
@@ -73,9 +73,9 @@ export function DevicePicker({ agents, prepare }: Props) {
         {error && <div role="alert">{error}</div>}
         {menu === "list" ? <>
           {!busy && !error && !items.length && <small>{en ? "Enable collaboration on another device." : "请在另一台设备上开启跨设备协作"}</small>}
-          {items.map(d => <button type="button" className="devices-row" key={d.id} disabled={!d.online}
+          {items.map(d => <button type="button" className="devices-row" key={d.id} disabled={!d.online || !!d.problem}
             onMouseDown={e => e.preventDefault()} onClick={() => { setMenu(null); insert.current?.("@" + d.name + " "); }}>
-            <span>{d.name}</span><small>{d.online ? d.project : en ? "Offline" : "离线"}</small>
+            <span>{d.name}</span><small>{deviceProject(d, en)}</small>
           </button>)}
           <button type="button" className="device-settings" disabled={busy} onClick={configure}>{en ? "Configure this device" : "本机协作设置"}</button>
         </> : settings && <>
@@ -84,12 +84,13 @@ export function DevicePicker({ agents, prepare }: Props) {
           </label>
           {settings.enabled && <>
             {projects.length === 0 && <small>{en ? "Open a project first." : "请先打开项目"}</small>}
-            <label className="devices-row">{en ? "Project" : "协作项目"}
+            <label className="devices-row">{en ? "Default project" : "默认协作项目"}
               <select value={settings.root} onChange={e => change({ root: e.target.value })}>
                 <option value="">{en ? "Select project" : "选择项目"}</option>
                 {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
+            <small>{en ? "New chats match by Git repository, then by project name. If neither matches, this project is used." : "新会话优先匹配同一 Git 仓库，其次匹配同名项目。都没找到时使用默认项目。"}</small>
             <div className="devices-row">{en ? "Model" : "协作模型"}
               <AgentSelector agents={agents} agent={settings.agent} model={settings.model} mode={settings.mode}
                 effort={settings.effort} fastService={settings.fast_service} showLabel showChevron compact viewportMenu

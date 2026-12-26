@@ -53,7 +53,7 @@ test("session activity survives viewer lifecycle with the real hook and service"
       });
       createRoot(document.getElementById("root")).render(<App />);
     ` },
-    bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
+    bundle: true, write: false, outfile: "session-activity-lifecycle.js", platform: "browser", format: "iife", jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env.VITE_NATIVE_PLATFORM": '""' },
   });
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
@@ -71,7 +71,7 @@ test("session activity survives viewer lifecycle with the real hook and service"
     await page.clock.install({ time: new Date(start.getTime() - 60_000) });
     await page.clock.pauseAt(start);
     await page.setContent('<html><body><div id="root"></div></body></html>');
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith(".js")).text });
     await page.locator("[data-session-activity]").waitFor();
     return page;
   };

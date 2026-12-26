@@ -1,0 +1,283 @@
+.collab-shell {
+  /* 浅色：与应用 light 主题同色系（index.css 的 --text-primary / --accent-color） */
+  --cb-canvas: #f3f4f6;
+  --cb-sidebar: #f8fafc;
+  --cb-surface: #ffffff;
+  --cb-subtle: #f8fafc;
+  --cb-hover: rgba(15, 23, 42, 0.04);
+  --cb-border: #e2e8f0;
+  --cb-card-border: #cbd5e1;
+  --cb-card-border-hover: #94a3b8;
+  --cb-text: #0f172a;
+  --cb-text-sec: #475569;
+  --cb-text-ter: #64748b;
+  --cb-accent: #2563eb;
+  --cb-accent-hover: #1d4ed8;
+  --cb-accent-soft: rgba(37, 99, 235, 0.08);
+  --cb-accent-ring: rgba(37, 99, 235, 0.18);
+  --cb-violet: #6d28d9;
+  --cb-green: #1d8348;
+  --cb-amber: #c26a00;
+  --cb-amber-soft: rgba(194, 106, 0, 0.08);
+  --cb-amber-border: #e09132;
+  --cb-red: #c9342b;
+  --cb-red-soft: rgba(201, 52, 43, 0.08);
+  --cb-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.025);
+  --cb-shadow-sel: 0 4px 18px rgba(37, 99, 235, 0.1);
+  --cb-shadow-float: 0 12px 36px rgba(0, 0, 0, 0.14);
+  --cb-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --cb-safe-top: max(var(--mindfs-safe-area-top, 0px), env(safe-area-inset-top, 0px));
+  --cb-safe-bottom: var(--mindfs-safe-area-bottom, env(safe-area-inset-bottom, 0px));
+  --mindfs-actionbar-bottom-padding: max(5px, var(--cb-safe-bottom));
+
+  position: relative;
+  width: 100%;
+  height: calc(var(--mindfs-viewport-height, 100dvh) - var(--remote-host-toolbar-height, 0px));
+  min-height: 0;
+  min-width: 0;
+  padding-top: var(--cb-safe-top);
+  display: flex;
+  background: var(--cb-canvas);
+  color: var(--cb-text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+[data-appearance="obsidian"] .collab-shell,
+[data-appearance="midnight"] .collab-shell,
+[data-theme="dark"] .collab-shell {
+  /* 与单聊深色同一套 slate 色板（index.css 的 --content-bg / --sidebar-bg / --accent-color） */
+  --cb-canvas: #020617;
+  --cb-sidebar: #020617;
+  --cb-surface: #0f172a;
+  --cb-subtle: #080e20;
+  --cb-hover: rgba(255, 255, 255, 0.05);
+  --cb-border: #1e293b;
+  --cb-card-border: #334155;
+  --cb-card-border-hover: #475569;
+  --cb-text: #f8fafc;
+  --cb-text-sec: #94a3b8;
+  --cb-text-ter: #7c8aa0;
+  --cb-accent: #3b82f6;
+  --cb-accent-hover: #60a5fa;
+  --cb-accent-soft: rgba(59, 130, 246, 0.16);
+  --cb-accent-ring: rgba(59, 130, 246, 0.25);
+  --cb-violet: #a78bfa;
+  --cb-green: #32d74b;
+  --cb-amber: #ff9f0a;
+  --cb-amber-soft: rgba(255, 159, 10, 0.12);
+  --cb-amber-border: #d98200;
+  --cb-red: #ff453a;
+  --cb-red-soft: rgba(255, 69, 58, 0.14);
+  --cb-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --cb-shadow-sel: 0 4px 20px rgba(59, 130, 246, 0.2);
+  --cb-shadow-float: 0 16px 42px rgba(0, 0, 0, 0.55);
+}
+
+/* 外观「跟随系统」且系统为深色时，页面根节点没有 data-theme，沿用同一套深色 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .collab-shell {
+    /* 与单聊深色同一套 slate 色板（index.css 的 --content-bg / --sidebar-bg / --accent-color） */
+    --cb-canvas: #020617;
+    --cb-sidebar: #020617;
+    --cb-surface: #0f172a;
+    --cb-subtle: #080e20;
+    --cb-hover: rgba(255, 255, 255, 0.05);
+    --cb-border: #1e293b;
+    --cb-card-border: #334155;
+    --cb-card-border-hover: #475569;
+    --cb-text: #f8fafc;
+    --cb-text-sec: #94a3b8;
+    --cb-text-ter: #7c8aa0;
+    --cb-accent: #3b82f6;
+    --cb-accent-hover: #60a5fa;
+    --cb-accent-soft: rgba(59, 130, 246, 0.16);
+    --cb-accent-ring: rgba(59, 130, 246, 0.25);
+    --cb-violet: #a78bfa;
+    --cb-green: #32d74b;
+    --cb-amber: #ff9f0a;
+    --cb-amber-soft: rgba(255, 159, 10, 0.12);
+    --cb-amber-border: #d98200;
+    --cb-red: #ff453a;
+    --cb-red-soft: rgba(255, 69, 58, 0.14);
+    --cb-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    --cb-shadow-sel: 0 4px 20px rgba(59, 130, 246, 0.2);
+    --cb-shadow-float: 0 16px 42px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* 草地主题：对应 index.css 的 meadow */
+[data-theme="meadow"] .collab-shell {
+  --cb-canvas: #f4efe6;
+  --cb-sidebar: #fbf6ec;
+  --cb-surface: #fffcf7;
+  --cb-subtle: #faf5ea;
+  --cb-hover: rgba(25, 48, 51, 0.05);
+  --cb-border: #e3dbc9;
+  --cb-card-border: #cfc4ac;
+  --cb-card-border-hover: #b3a587;
+  --cb-text: #193033;
+  --cb-text-sec: #4a5b57;
+  --cb-text-ter: #5f6e6a;
+  --cb-accent: #2d5a32;
+  --cb-accent-hover: #3a6b3f;
+  --cb-accent-soft: rgba(40, 80, 45, 0.12);
+  --cb-accent-ring: rgba(40, 80, 45, 0.22);
+  --cb-violet: #6b4aa0;
+  --cb-green: #2d6a35;
+  --cb-amber: #9a5b00;
+  --cb-amber-soft: rgba(154, 91, 0, 0.1);
+  --cb-amber-border: #c98a2b;
+  --cb-red: #b8382f;
+  --cb-red-soft: rgba(184, 56, 47, 0.09);
+  --cb-shadow: 0 1px 3px rgba(63, 54, 33, 0.06), 0 4px 12px rgba(63, 54, 33, 0.04);
+  --cb-shadow-sel: 0 4px 18px rgba(40, 80, 45, 0.14);
+  --cb-shadow-float: 0 12px 36px rgba(63, 54, 33, 0.18);
+}
+
+/* 苔藓主题：对应 index.css 的 moss */
+[data-theme="moss"] .collab-shell {
+  --cb-canvas: #dfe5d4;
+  --cb-sidebar: #e6ebdc;
+  --cb-surface: #f6f8f1;
+  --cb-subtle: #eef1e7;
+  --cb-hover: rgba(55, 75, 50, 0.06);
+  --cb-border: #cdd5c0;
+  --cb-card-border: #b5c0a6;
+  --cb-card-border-hover: #97a584;
+  --cb-text: #1d261f;
+  --cb-text-sec: #3e4b3e;
+  --cb-text-ter: #536052;
+  --cb-accent: #415b3f;
+  --cb-accent-hover: #344a33;
+  --cb-accent-soft: rgba(65, 91, 63, 0.11);
+  --cb-accent-ring: rgba(65, 91, 63, 0.22);
+  --cb-violet: #5b4a8f;
+  --cb-green: #2a6a36;
+  --cb-amber: #8f5800;
+  --cb-amber-soft: rgba(143, 88, 0, 0.1);
+  --cb-amber-border: #b9822b;
+  --cb-red: #a13a34;
+  --cb-red-soft: rgba(161, 58, 52, 0.09);
+  --cb-shadow: 0 1px 3px rgba(39, 51, 36, 0.06), 0 4px 12px rgba(39, 51, 36, 0.04);
+  --cb-shadow-sel: 0 4px 18px rgba(65, 91, 63, 0.16);
+  --cb-shadow-float: 0 12px 36px rgba(39, 51, 36, 0.18);
+}
+
+.collab-shell * {
+  box-sizing: border-box;
+}
+
+.collab-mono {
+  font-family: var(--cb-mono);
+  font-size: 11.5px;
+}
+
+/* Entry button in top-center / phone header */
+.collab-entry-btn {
+  border: 1px solid color-mix(in srgb, var(--accent-color, #0071e3) 42%, var(--rd-edge, var(--border-color, #dfe1e6)));
+  background: color-mix(in srgb, var(--accent-color, #0071e3) 12%, var(--rd-surface, var(--panel-bg, #ffffff)));
+  color: var(--text-primary, inherit);
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  touch-action: manipulation;
+}
+
+.collab-entry-btn svg {
+  color: var(--accent-color, #0071e3);
+  flex-shrink: 0;
+}
+
+.collab-entry-btn:hover {
+  border-color: var(--accent-color, #0071e3);
+  background: color-mix(in srgb, var(--accent-color, #0071e3) 18%, var(--rd-surface, var(--panel-bg, #ffffff)));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-color, #2563eb) 18%, transparent);
+}
+
+.collab-entry-btn--topcenter {
+  height: 31px;
+  padding: 0 15px;
+  font-size: 13px;
+}
+
+.collab-entry-btn--phone {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.remote-phone .collab-entry-btn--phone {
+  position: relative;
+  height: 36px;
+  padding: 0 var(--rp-s2, 8px);
+  border-radius: var(--rp-r-ctl, 8px);
+  border: 1px solid var(--border-color);
+  background: var(--rp-surface-subtle, var(--panel-bg));
+  color: var(--text-primary);
+  font-size: var(--rp-fs-13, 13px);
+  font-weight: 500;
+  gap: var(--rp-s1, 4px);
+  box-shadow: none;
+  transition: border-color var(--rp-ease, 0.16s ease), background-color var(--rp-ease, 0.16s ease), color var(--rp-ease, 0.16s ease);
+}
+
+.remote-phone .collab-entry-btn--phone::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.remote-phone .collab-entry-btn--phone:hover {
+  border-color: color-mix(in srgb, var(--text-primary) 20%, var(--border-color));
+  background: var(--rp-surface-raised, var(--menu-active-bg));
+  box-shadow: none;
+}
+
+.remote-phone .collab-entry-btn--phone:active {
+  border-color: color-mix(in srgb, var(--accent-color) 42%, var(--border-color));
+  background: var(--selection-bg);
+  box-shadow: none;
+}
+
+.remote-phone .collab-entry-btn--phone svg {
+  color: var(--accent-color);
+}
+
+.remote-phone .collab-entry-btn--phone .collab-entry-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--rp-s1, 4px);
+  font-size: var(--rp-fs-11, 11px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--rp-wait-badge-bg, #b45309);
+  color: var(--rp-wait-badge-fg, #ffffff);
+}
+
+.collab-entry-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e09132;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+}

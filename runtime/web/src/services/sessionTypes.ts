@@ -85,6 +85,7 @@ export type Session = {
     effort?: string;
     context_limit?: number;
     fast_service?: string;
+    hidden?: boolean;
     content?: string;
     context_window?: {
       totalTokens: number;

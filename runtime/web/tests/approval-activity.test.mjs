@@ -11,10 +11,10 @@ const { buildSync } = createRequire(require.resolve("vite"))("esbuild");
 const activity = { exports: {} };
 const bundle = buildSync({
   stdin: { contents: 'export { SessionActivity } from "./src/components/SessionActivity"; export { I18nProvider } from "./src/i18n";', resolveDir: fileURLToPath(new URL("../", import.meta.url)), loader: "tsx" },
-  bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic",
+  bundle: true, write: false, outfile: "approval-activity.js", platform: "node", format: "cjs", jsx: "automatic",
   external: ["react", "react/jsx-runtime"], define: { "process.env.NODE_ENV": '"production"' },
 });
-vm.runInNewContext(bundle.outputFiles[0].text, { module: activity, exports: activity.exports, require });
+vm.runInNewContext(bundle.outputFiles.find(file => file.path.endsWith(".js")).text, { module: activity, exports: activity.exports, require });
 
 const question = (id, status) => ({ type: "tool", id, toolCall: { callId: id, kind: "ask_user", status, title: "Execution approval" } });
 const bash = { type: "tool", id: "bash", toolCall: { callId: "bash", kind: "execute", status: "running", title: "Bash" } };

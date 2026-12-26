@@ -7,10 +7,13 @@ import { sessionActivityDetail } from "../services/sessionActivityDetail";
 import { readActivityFacts, toolActivityState } from "../services/activityFacts";
 import { useActivityTerminal } from "../hooks/useActivityTerminal";
 import { useNetworkOnline } from "../hooks/useNetworkOnline";
+import { DeviceStatusBar } from "./devices/DeviceStatusBar";
+import { localAction } from "./devices/deviceStatus";
+import type { DeviceActivity } from "../services/deviceCollaboration";
 import { ActivityEmoji } from "./ActivityEmoji";
 import { remoteUiActive } from "../services/remoteUiFlag";
 
-export function SessionActivity({ timeline, lastEventAt, connected, recoveryText, rootId = "", sessionKey = "", rootPath, active = true, onResolveQuestion }: {
+export function SessionActivity({ timeline, lastEventAt, connected, recoveryText, rootId = "", sessionKey = "", rootPath, active = true, onResolveQuestion, devices, onLocate, offset = 0 }: {
   timeline: TimelineItem[];
   lastEventAt: number;
   connected: boolean;
@@ -19,6 +22,9 @@ export function SessionActivity({ timeline, lastEventAt, connected, recoveryText
   sessionKey?: string;
   rootPath?: string;
   active?: boolean;
+  devices?: DeviceActivity[];
+  onLocate?: (id: string) => void;
+  offset?: number;
   onResolveQuestion?: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -32,11 +38,11 @@ export function SessionActivity({ timeline, lastEventAt, connected, recoveryText
   const user = timeline[userIndex];
   const terminal = useActivityTerminal({ sessionKey, rootId, turnKey: user?.id || "", active });
   useEffect(() => {
-    if (!active || terminal) return;
+    if ((!active || terminal) && !devices?.length) return;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [active, terminal, user?.id]);
+  }, [active, terminal, user?.id, devices?.length]);
   const startedAt = user?.type === "user_text" && user.timestamp ? Date.parse(user.timestamp) : openedAt;
   const since = Number.isFinite(startedAt) ? startedAt : openedAt;
   const clock = terminal?.at ?? now;
@@ -83,12 +89,23 @@ export function SessionActivity({ timeline, lastEventAt, connected, recoveryText
     ? t("session.activityParallel", { count: runningTools.length }) : "";
   const activityLabel = parallelNote ? `${parallelNote} · ${detail}` : showDetail ? detail : reaction.label;
   const timeLabel = `${t("session.activityElapsed", { duration: formatDuration(elapsedSeconds) })} · ${lastEventAt > 0 || terminal ? t("session.activityLastUpdate", { duration: idleDuration }) : t("session.activityNoUpdate")}`;
-  if (!active && !terminal) return null;
   // 远程网页的边框流光只在 agent 真正在干活（work）时亮；等你回答、已结束、出错、离线都不亮。
   const activityKind = terminal ? (terminal.kind === "error" ? "error" : "done")
     : !networkOnline || !connected ? "offline"
     : question ? "wait"
     : "work";
+  if (devices?.length && onLocate) {
+    const en = locale === "en-US";
+    const short = showDetail && tool?.type === "tool" && toolView && !parallelNote
+      ? localAction(tool.toolCall, toolView.operation, en) : undefined;
+    return <DeviceStatusBar devices={devices} now={now + offset} en={en} connected={connected && networkOnline}
+      onLocate={onLocate} local={active || terminal ? {
+        name: en ? "Local" : "本机", elapsed: elapsedSeconds, idle: idleSeconds, finished: !!terminal,
+        kind: activityKind, emoji: reaction.emoji, label: activityLabel, short,
+        onClick: question && onResolveQuestion ? onResolveQuestion : () => onLocate(""),
+      } : undefined} />;
+  }
+  if (!active && !terminal) return null;
   return <div data-session-activity className="session-activity" {...(remoteUiActive() ? { "data-activity-kind": activityKind } : {})}>
     <div className="session-activity-label" role="status" aria-live="polite" aria-atomic="true">
       <ActivityEmoji emoji={reaction.emoji} />

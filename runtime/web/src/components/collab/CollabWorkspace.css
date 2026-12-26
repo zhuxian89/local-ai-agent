@@ -1,0 +1,197 @@
+/* Splitters */
+.collab-splitter {
+  flex: 0 0 7px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 12;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.collab-splitter::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: transparent;
+  transition: background 0.15s, width 0.15s, left 0.15s;
+}
+
+.collab-splitter:hover::after {
+  background: var(--cb-accent);
+  width: 3px;
+  left: 2px;
+}
+
+/* Workspace: Cards + Detail */
+.collab-workspace {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.collab-cards-pane {
+  flex: 0 0 var(--cb-cards-w, 46%);
+  min-width: 280px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--cb-canvas);
+  position: relative;
+  container: collabcards / inline-size;
+}
+
+.collab-workspace[data-single="1"] .collab-cards-pane,
+.collab-workspace[data-detail="collapsed"] .collab-cards-pane {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+.collab-detail-pane {
+  flex: 1 1 0;
+  min-width: 300px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--content-bg, var(--cb-surface));
+  border-left: 1px solid var(--cb-border);
+}
+
+.collab-workspace[data-detail="collapsed"] .collab-detail-pane {
+  flex: 0 0 40px;
+  min-width: 40px;
+}
+
+.collab-workspace[data-mode="stacked"] .collab-cards-pane,
+.collab-workspace[data-mode="stacked"] .collab-detail-pane {
+  flex: 1 1 100%;
+  min-width: 0;
+  border-left: none;
+}
+
+.collab-workspace[data-mode="stacked"][data-level="cards"] .collab-detail-pane {
+  display: none;
+}
+
+.collab-workspace[data-mode="stacked"][data-level="detail"] .collab-cards-pane {
+  display: none;
+}
+
+.collab-pane-head {
+  padding: 14px 20px 10px;
+  background: var(--cb-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.collab-project-bar {
+  padding: 0 20px 11px;
+  background: var(--cb-canvas);
+  border-bottom: 1px solid var(--cb-border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.collab-project-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
+.collab-project-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cb-text-sec);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.collab-project-label svg {
+  color: var(--cb-accent);
+  flex-shrink: 0;
+}
+
+.collab-project-select {
+  min-width: 148px;
+  max-width: 280px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cb-card-border);
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.collab-project-select:hover:not(:disabled) {
+  border-color: var(--cb-card-border-hover);
+}
+
+.collab-project-select:focus-visible {
+  outline: none;
+  border-color: var(--cb-accent);
+  box-shadow: 0 0 0 3px var(--cb-accent-soft);
+}
+
+.collab-project-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.collab-project-path {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cb-text-sec);
+}
+
+.collab-shell[data-narrow="1"] .collab-project-bar {
+  padding: 7px 12px;
+}
+
+.collab-shell[data-narrow="1"] .collab-project-select {
+  min-height: 44px;
+}
+
+.collab-pane-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.collab-pane-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collab-pane-sub {
+  font-size: 12px;
+  color: var(--cb-text-ter);
+  flex-shrink: 0;
+}

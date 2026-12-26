@@ -1,0 +1,417 @@
+.collab-seg-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--cb-canvas);
+  border: 1px solid var(--cb-border);
+  gap: 2px;
+  align-self: flex-start;
+}
+
+.collab-seg-btn {
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cb-text-sec);
+  cursor: pointer;
+}
+
+.collab-seg-btn.active {
+  background: var(--cb-surface);
+  color: var(--cb-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09), inset 0 0 0 1px color-mix(in srgb, var(--cb-accent) 28%, var(--cb-border));
+}
+
+.collab-btn-primary {
+  padding: 7px 15px;
+  border-radius: 9px;
+  border: none;
+  background: var(--cb-accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.collab-btn-primary:hover:not(:disabled) {
+  background: var(--cb-accent-hover);
+}
+
+.collab-btn-primary:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.collab-btn-secondary {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--cb-card-border);
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.collab-btn-secondary:hover:not(:disabled) {
+  background: var(--cb-subtle);
+  border-color: var(--cb-card-border-hover);
+}
+
+.collab-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.collab-follow-chip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + var(--cb-safe-bottom));
+  transform: translateX(-50%);
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cb-card-border);
+  background: var(--cb-surface);
+  color: var(--cb-accent);
+  box-shadow: var(--cb-shadow-float);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Setup view */
+.collab-setup-wrap {
+  max-width: 660px;
+  width: 100%;
+  margin: 18px auto 32px;
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.collab-slot-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+@container collabcards (max-width: 500px) {
+  .collab-slot-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .collab-modal .collab-slot-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.collab-slot-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--cb-card-border);
+  background: var(--cb-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.collab-slot-card.invalid {
+  border-color: var(--cb-red);
+  background: var(--cb-red-soft);
+}
+
+.collab-slot-selector {
+  min-width: 0;
+}
+
+.collab-slot-selector > div {
+  width: 100%;
+  min-width: 0;
+}
+
+.collab-slot-selector > div > button {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px !important;
+  border-radius: 9px !important;
+  border: 1px solid var(--cb-border) !important;
+  background: var(--cb-subtle) !important;
+  color: var(--cb-text) !important;
+  gap: 8px !important;
+  font-size: 13px !important;
+  justify-content: flex-start;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
+}
+
+.collab-slot-selector > div > button:hover {
+  border-color: var(--cb-card-border-hover) !important;
+  background: var(--cb-hover) !important;
+}
+
+.collab-slot-selector .idea-agent-selector-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  color: var(--cb-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.collab-slot-selector .idea-agent-selector-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collab-slot-selector .idea-agent-selector-effort {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--cb-accent-soft);
+  color: var(--cb-accent);
+}
+
+.collab-slot-selector > div > button > svg:last-of-type {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.collab-task-box {
+  border: 1px solid var(--cb-card-border);
+  border-radius: 14px;
+  background: var(--cb-surface);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--cb-shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.collab-task-box:focus-within {
+  border-color: var(--cb-accent);
+  box-shadow: 0 0 0 3px var(--cb-accent-soft);
+}
+
+.collab-task-box.drag-over {
+  border-color: var(--cb-accent);
+  border-style: dashed;
+  background: var(--cb-accent-soft);
+  box-shadow: 0 0 0 3px var(--cb-accent-ring);
+}
+
+.collab-task-textarea {
+  width: 100%;
+  min-height: 110px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--cb-text);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.collab-task-textarea:read-only {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.collab-attach-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.collab-attach-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.collab-attach-img-card {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--cb-border);
+  background: var(--cb-subtle);
+  aspect-ratio: 1 / 1;
+}
+
+.collab-attach-img-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.collab-attach-img-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  line-height: 1;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 5px 5px 0 0;
+}
+
+.collab-attach-img-remove-glyph {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  display: inline-grid;
+  place-items: center;
+}
+
+.collab-attach-img-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.collab-attach-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 10px;
+  padding: 6px 0;
+}
+
+.collab-attach-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 240px;
+  min-height: 28px;
+  padding: 0 0 0 10px;
+  border-radius: 999px;
+  background: var(--cb-accent-soft);
+  color: var(--cb-text);
+  font-size: 12px;
+}
+
+.collab-attach-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collab-attach-file-remove {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -10px -8px -12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cb-text-sec);
+  cursor: pointer;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.collab-attach-file-remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.collab-requirement-model {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--cb-text-sec);
+}
+
+.collab-task-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.collab-task-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+}
+
+.collab-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cb-card-border);
+  background: var(--cb-subtle);
+  color: var(--cb-text-sec);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.collab-attach-btn:hover:not(:disabled) {
+  border-color: var(--cb-card-border-hover);
+  color: var(--cb-text);
+}
+
+.collab-attach-btn.has-files {
+  border-color: var(--cb-accent);
+  background: var(--cb-accent-soft);
+  color: var(--cb-accent);
+}
+
+.collab-attach-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.collab-task-hint {
+  font-size: 12px;
+  color: var(--cb-text-ter);
+  min-width: 0;
+}

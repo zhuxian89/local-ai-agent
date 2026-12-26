@@ -564,6 +564,7 @@ export function createSessionLifecycleHandler({
                     effort: exchange?.effort || "",
                     fast_service: exchange?.fast_service || "",
                     context_limit: exchange?.context_limit,
+                    hidden: exchange?.hidden === true,
                     content: exchange?.content || "",
                     timestamp: exchange?.timestamp || new Date().toISOString(),
                     pending_ack: false,

@@ -60,7 +60,7 @@ func (b *Bridge) Close() {
 
 const tools = `{"tools":[
  {"name":"list_devices","description":"List only devices linked to this chat. Check pending_request_id before continuing.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},
- {"name":"ask_device","description":"Send target and message once. For running or pending requests pass ONLY request_id to collect the original reply. Follow next. Never resubmit a task.","inputSchema":{"type":"object","properties":{"target":{"type":"string"},"message":{"type":"string"},"request_id":{"type":"string"}},"additionalProperties":false}}
+ {"name":"ask_device","description":"Send target and message once. When the remote device finishes, this chat is woken automatically with the reply so you can continue analyzing. Do not wait, poll or resubmit. Use request_id alone to read a previous result when needed.","inputSchema":{"type":"object","properties":{"target":{"type":"string"},"message":{"type":"string"},"request_id":{"type":"string"}},"additionalProperties":false}}
 ]}`
 
 func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {

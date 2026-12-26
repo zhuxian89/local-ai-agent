@@ -1,6 +1,6 @@
 import { translateWithLocale, type Locale, type MessageKey, type MessageParams } from "../i18n";
 import type { ToolCall } from "./session";
-import type { ActivityFactsV1, ActivityOperation, ActivityState } from "./activityFacts";
+import { readActivityFacts, type ActivityFactsV1, type ActivityOperation, type ActivityState } from "./activityFacts";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -57,6 +57,24 @@ const genericLabels: Record<ActivityOperation, MessageKey> = {
   search: "toolActivity.search", web_search: "toolActivity.webSearch", fetch: "toolActivity.fetch",
   file_change: "toolActivity.fileChange", mcp: "toolActivity.integration", task: "toolActivity.task", other: "toolActivity.other",
 };
+
+// Compact status lines use structured inputs, independent of any human-written label.
+export function activitySubject(call: ToolCall, operation: ActivityOperation) {
+  const facts = readActivityFacts(call.activity);
+  const action = facts?.actions?.[0];
+  const meta = call.meta || {};
+  const args = inputRecord(meta.input);
+  if (operation === "search" || operation === "web_search") {
+    return text(action?.type === "search" && action.query) || text(meta.pattern) || text(meta.query) || text(args.pattern) || text(args.query);
+  }
+  if (operation === "execute") {
+    const info = commandInfo(text(meta.command) || text(args.command));
+    return info.kind === "simple" ? info.preview?.split(/\s+/,1)[0].split("/").pop() || "" : "";
+  }
+  if (operation === "mcp") return text(facts?.tool?.name) || text(meta.tool);
+  return text(action?.path) || text(action?.type === "read" && action.name) || text(meta.filePath) || text(meta.path)
+    || text(args.file_path) || text(args.path) || text(call.locations?.[0]?.path);
+}
 
 export function buildActivitySummary(call: ToolCall, facts: ActivityFactsV1 | undefined, context: {
   operation: ActivityOperation; state: ActivityState; locale: Locale; rootPath?: string;

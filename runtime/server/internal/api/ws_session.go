@@ -420,9 +420,13 @@ func (h *WSHandler) runSessionMessage(job sessionMessageJob) {
 		Shell:           job.Shell,
 		TerminalCols:    job.TerminalCols,
 		Content:         job.User.Content,
+		HiddenUser:      job.User.Hidden,
 		UserTimestamp:   job.User.Timestamp,
 		ClientCtx:       job.ClientCtx,
 		OnStart: func(start usecase.MessageStart) {
+			if deviceTurn != nil {
+				deviceTurn.SetSourceSeq(start.BaseExchangeSeq + 1)
+			}
 			h.AppContext.ClearTaskAuxFlagsForSession(rootID, key)
 			user := job.User
 			user.Model, user.Mode, user.Effort, user.FastService = start.Model, start.Mode, start.Effort, start.FastService
@@ -486,6 +490,7 @@ func (h *WSHandler) startNextQueuedSessionMessage(rootID, key string) {
 	streamHub := h.AppContext.GetSessionStreamHub()
 	item, queue, ok := streamHub.reserveNextQueuedSessionMessage(key)
 	if !ok {
+		h.tryStartDeviceWakeup(device.Chat{Root: rootID, Key: key})
 		return
 	}
 	streamHub.BroadcastSessionQueueUpdated(rootID, key, queue)
@@ -538,6 +543,15 @@ func (h *WSHandler) handleSessionReady(clientID string, req WSRequest) {
 	streamHub := h.AppContext.GetSessionStreamHub()
 	streamHub.BindSessionClient(key, clientID)
 	streamHub.ReplayPending(rootID, clientID, key, eventCursor)
+	// The initial HTTP snapshot may predate the WebSocket subscription.
+	if d := h.AppContext.Devices; d != nil {
+		linked, err := d.HasLinks(context.Background(), device.Chat{Root: rootID, Key: key})
+		if err != nil {
+			log.Printf("[devices] 读取会话关联失败 %v", err)
+		} else if linked {
+			streamHub.SendToClient(clientID, WSResponse{Type: "session.device", Payload: map[string]any{"root_id": rootID, "session_key": key}})
+		}
+	}
 }
 
 func (h *WSHandler) sessionMessageContext() (context.Context, context.CancelFunc) {

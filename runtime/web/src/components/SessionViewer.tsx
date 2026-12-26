@@ -19,6 +19,9 @@ import { copyText } from "../services/clipboard";
 
 import { useI18n } from "../i18n";
 import { formatSessionDuration } from "../services/sessionDuration";
+import { DeviceMessage } from "./devices/DeviceMessage";
+import { useDeviceActivities, placeActivities } from "../hooks/useDeviceActivities";
+import type { DeviceActivity } from "../services/deviceCollaboration";
 import { SessionActivity } from "./SessionActivity";
 import { settingsChanges } from "../services/sessionSettingsChange";
 import { SessionRecovery } from "./SessionRecovery";
@@ -91,10 +94,13 @@ function SessionViewerInner({
     session?.context_window,
     isAwaiting,
   );
+  const localBusy = isAwaiting || isStreaming;
+  const devices = useDeviceActivities(rootId || "", session?.source === "device_collaboration" || session?.type === "command" ? "" : sessionKey || "", connected, localBusy);
+  const placement = useMemo(() => placeActivities(devices.rows, timeline, localBusy), [devices.rows, timeline, localBusy]);
   const userMessageIndexByTimelineIndex = useMemo(() => {
     const indexes = new Map<number, number>();
     timeline.forEach((item, index) => {
-      if (item.type === "user_text") indexes.set(index, indexes.size + 1);
+      if (item.type === "user_text" && !item.hidden) indexes.set(index, indexes.size + 1);
     });
     return indexes;
   }, [timeline]);
@@ -110,7 +116,7 @@ function SessionViewerInner({
       fastService: `${item.fastService || ""}`.trim(),
     });
     timeline.forEach((item, index) => {
-      if (item.type !== "user_text") return;
+      if (item.type !== "user_text" || item.hidden) return;
       if (previous && previous.agent === item.agent) {
         const changes = settingsChanges(settingsOf(previous), settingsOf(item));
         if (changes.length) {
@@ -215,7 +221,7 @@ function SessionViewerInner({
       stickSessionToBottom("auto");
     }
     setShowJumpToLatest(distanceFromSessionBottom(container) > NEAR_BOTTOM_DISTANCE);
-  }, [sessionKey, timeline, isStreaming, streamVersion, slashCommandResult, fileReturnPosition, rootId, loading]);
+  }, [sessionKey, timeline, devices.rows, isStreaming, streamVersion, slashCommandResult, fileReturnPosition, rootId, loading]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -533,6 +539,9 @@ function SessionViewerInner({
       );
     }
     const isUser = item.type === "user_text";
+    if (isUser && item.hidden) {
+      return null;
+    }
     const userMessageIndex = isUser ? userMessageIndexByTimelineIndex.get(idx) : undefined;
     const settingsNotice = isUser ? settingsNoticeByTimelineIndex.get(idx) : undefined;
     const next = idx + 1 < timeline.length ? timeline[idx + 1] : null;
@@ -1227,8 +1236,27 @@ function SessionViewerInner({
     );
   };
 
+  const locateDevice = (id: string) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const local = container.querySelectorAll<HTMLElement>(".mindfs-msg-row--user");
+    const node = id ? container.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(id)}"]`) : local[local.length - 1];
+    if (!node) return;
+    cancelTargetSeqScroll();
+    readingActivityRef.current = true;
+    shouldStickToBottomRef.current = false;
+    node.focus({preventScroll: true});
+    node.scrollIntoView({block: "center"});
+  };
+  const renderDevices = (rows?: DeviceActivity[]) => rows?.map(row =>
+    <DeviceMessage key={row.request_id} row={row} root={rootId || ""} sessionKey={sessionKey || ""}
+      original={placement.originals.get(row.seq)} deferred={placement.deferred.has(row.request_id)}
+      onSeen={devices.unread.has(row.request_id) ? devices.seen : undefined} />
+  );
+
   const activity = <SessionActivity key={sessionKey} timeline={timeline} lastEventAt={lastEventAt} connected={connected} recoveryText={streamStatusText}
-    active={isAwaiting || isStreaming || !!activeHostedAsk} rootId={rootId || undefined} sessionKey={sessionKey || undefined} rootPath={rootPath || undefined}
+    devices={devices.columns} offset={devices.offset} onLocate={locateDevice}
+    active={localBusy || !!activeHostedAsk} rootId={rootId || undefined} sessionKey={sessionKey || undefined} rootPath={rootPath || undefined}
     onResolveQuestion={hostedAskKey ? () => setOpenPhoneAsk(hostedAskKey) : undefined} />;
 
   return (
@@ -1348,7 +1376,15 @@ function SessionViewerInner({
             ) : null}
             <ActivityTimeline timeline={timeline} rootId={rootId || ""} sessionKey={sessionKey || ""}
               rootPath={rootPath || undefined}
-              renderItem={renderTimelineItem} itemSpacing={timelineItemSpacing} />
+              renderItem={(item, index, spacing) => item.type === "user_text" && devices.rows.length
+                ? <>{renderDevices(placement.before.get(item.id))}{renderTimelineItem(item, index, spacing)}
+                    {renderDevices(placement.requests.get(item.seq || 0))}</>
+                : renderTimelineItem(item, index, spacing)} itemSpacing={timelineItemSpacing} />
+            {renderDevices(placement.pending)}
+            {renderDevices(placement.before.get(""))}
+            {devices.error && <div className="dc-error-banner" role="alert"><span>{devices.error}</span><button type="button" onClick={devices.retry}>
+              {locale === "en-US" ? "Reload device replies" : "重新加载设备回信"}
+            </button></div>}
             {renderSlashCommandResult()}
             {activityHost ? createPortal(activity, activityHost) : activity}
             {session && rootId ? <SessionRecovery key={`${rootId}:${sessionKey}`} session={session} rootId={rootId}

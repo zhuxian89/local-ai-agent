@@ -57,7 +57,7 @@ export function useSessionSidebarModel({ appFoundationApi, workbenchLayoutApi, c
     if (known) return item.search_snippet ? { ...known, preview: item.search_snippet } : known;
     const cached = sessionCacheRef.current[key] as Session | undefined;
     const exchanges = [...(cached?.exchanges || [])].reverse();
-    const preview = exchanges.find(entry => (entry.role === "assistant" || entry.role === "user") && entry.content?.trim())?.content?.replace(/\s+/g, " ").trim().slice(0, 140);
+    const preview = exchanges.find(entry => !entry.hidden && (entry.role === "assistant" || entry.role === "user") && entry.content?.trim())?.content?.replace(/\s+/g, " ").trim().slice(0, 140);
     const pending = item.pending || multiProjectPendingByKey[key];
     const ask = pending && exchanges.find(entry => entry.role === "user" || entry.toolCall?.kind === "ask_user")?.toolCall;
     const waiting = phoneWaiting[key] ?? (ask && ["running", "pending", "in_progress"].includes(ask.status || "") ? ask.callId : "");

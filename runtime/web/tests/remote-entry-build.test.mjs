@@ -1,19 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import os from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { build } from "vite";
+import { webDist } from "./helpers/web-dist.mjs";
 import { chromium, expect } from "@playwright/test";
 
 test("shipped HTML opens Relay nodes and projects without pairing and preserves local entry", async t => {
-  // The same browser check can also run against files extracted from a ZIP.
-  const outDir = process.env.IDEA_REMOTE_ENTRY_DIST || await mkdtemp(path.join(os.tmpdir(), "idea-remote-entry-"));
-  if (!process.env.IDEA_REMOTE_ENTRY_DIST) {
-    t.after(() => rm(outDir, { recursive: true, force: true }));
-    await build({ root: fileURLToPath(new URL("../", import.meta.url)), logLevel: "silent", build: { outDir, emptyOutDir: true } });
-  }
+  const outDir = await webDist(t);
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: "en-US" });

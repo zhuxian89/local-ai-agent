@@ -101,7 +101,7 @@ export async function smokeSessionModel(browser, bootstrapURL, rootId, reports) 
     await page.keyboard.press('Escape');
     await assertSelection(target, alternateModel);
     await page.locator('.idea-permission-select').click();
-    await page.getByRole('option', {name: /Standard/}).click();
+    await page.getByRole('option', {name: 'default', exact: true}).click();
     const request = await send({...target, model: alternateModel, mode: 'default'}, 'Use my chosen model and permission');
     target.model = alternateModel;
     target.mode = 'default';
@@ -132,7 +132,7 @@ export async function smokeSessionModel(browser, bootstrapURL, rootId, reports) 
     emit('session.queue.updated', target, {queue: []});
     await select(sessions[1]);
     await select(target);
-    await expect(page.locator('.idea-permission-select')).toHaveAccessibleName('Execution permissions: Standard');
+    await expect(page.locator('.idea-permission-select')).toHaveAccessibleName('Execution permissions: default');
 
     // Exercise an idle conversation too: explicit choices must survive the
     // optimistic user bubble, acceptance, authoritative metadata and streaming.

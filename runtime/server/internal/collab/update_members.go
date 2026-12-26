@@ -103,8 +103,8 @@ func (s *Service) updateQuickRunMembers(ctx context.Context, store *Store, rootI
 		select {
 		case <-prevDone:
 		case <-ctx.Done():
-			s.pauseCurrentStep(context.Background(), store, rootID, runID, "已切换模型，等待旧回合结束时请求取消，请点击继续使用新模型执行")
-			return RunDetail{}, ctx.Err()
+			pauseErr := s.pauseCurrentStep(context.Background(), store, rootID, runID, "已切换模型，等待旧回合结束时请求取消，请点击继续使用新模型执行")
+			return RunDetail{}, errors.Join(ctx.Err(), pauseErr)
 		}
 
 		bgCtx := context.WithoutCancel(ctx)

@@ -1595,8 +1595,14 @@ test("Collab Quick Mode shell, global templates, dispute decisions, reused conve
   await expect(page.getByText("收到，单聊会话保持完全独立。")).toBeVisible();
 
   // 2. Global Templates, Model Echo & Unavailable Model Blocking (no silent substitution)
+  await page.route("**/api/collab/templates?*", route => route.fulfill({
+    status: 503, contentType: "application/json", body: JSON.stringify({error: "templates offline"}),
+  }), {times: 1});
   await entryBtn.click();
   await expect(page.locator(".collab-shell")).toBeVisible();
+  await expect(page.locator(".collab-setup-wrap [role=alert]")).toContainText("读取全局模板失败");
+  await expect(page.locator(".collab-setup-wrap select")).toHaveCount(0);
+  await page.getByRole("button", {name: "重新读取模板"}).click();
   const templateSelect = page.locator(".collab-setup-wrap select");
   await expect(templateSelect).toHaveValue("tpl-default");
 

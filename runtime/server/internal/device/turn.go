@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"time"
+	"sync/atomic"
 )
 
 type Turn struct {
@@ -20,8 +20,7 @@ type Turn struct {
 	detach    func()
 	mu        sync.Mutex
 	active    map[string]Target
-	waiting   map[string]bool
-	waits     map[string]int
+	seq       atomic.Int64
 	stopped   bool
 }
 
@@ -34,8 +33,7 @@ func (s *Service) Begin(ctx context.Context, browser string, chat Chat, content 
 		return nil, err
 	}
 	if len(selected) == 0 {
-		var linked bool
-		if err = s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM links WHERE root=? AND chat=?)", chat.Root, chat.Key).Scan(&linked); err != nil || !linked {
+		if linked, err := s.HasLinks(ctx, chat); err != nil || !linked {
 			return nil, err
 		}
 	}
@@ -46,11 +44,10 @@ func (s *Service) Begin(ctx context.Context, browser string, chat Chat, content 
 	if err != nil {
 		return nil, err
 	}
-	t := &Turn{svc: s, client: c, chat: chat, active: make(map[string]Target), waiting: make(map[string]bool), waits: make(map[string]int)}
+	t := &Turn{svc: s, client: c, chat: chat, active: make(map[string]Target)}
 	for _, target := range selected {
 		_, err = s.db.ExecContext(ctx, `INSERT INTO links(node,root,chat,target,dest,name,project) VALUES(?,?,?,?,?,?,?)
- ON CONFLICT(node,root,chat,target) DO UPDATE SET name=excluded.name,project=excluded.project,dest=excluded.dest,
- pending=CASE WHEN dest=excluded.dest THEN pending ELSE '' END,status=CASE WHEN dest=excluded.dest THEN status ELSE '' END`,
+ ON CONFLICT(node,root,chat,target) DO UPDATE SET name=excluded.name,dest=excluded.dest`,
 			c.node, chat.Root, chat.Key, target.ID, target.Root, target.Name, target.Project)
 		if err != nil {
 			return nil, err
@@ -60,20 +57,26 @@ func (s *Service) Begin(ctx context.Context, browser string, chat Chat, content 
 	if err != nil || len(links) == 0 {
 		return nil, err
 	}
-	if len(selected) == 0 {
+	// A linked chat is still usable locally during an outage. Never expose
+	// device metadata to a browser whose session could not be verified.
+	if len(selected) == 0 && browser != "local" {
 		if err = c.send(ctx, command{Op: "verify"}, &struct{}{}); err != nil {
-			return nil, err
+			return nil, nil
 		}
+	}
+	if err := s.resume(ctx, c, chat, links); err != nil {
+		return nil, err
 	}
 	type hint struct {
 		Target    string `json:"target"`
 		Device    string `json:"device"`
 		Pending   string `json:"pending_request_id,omitempty"`
+		Last      string `json:"last_request_id,omitempty"`
 		Mentioned bool   `json:"mentioned,omitempty"`
 	}
 	var items []hint
 	for _, v := range links {
-		h := hint{Target: v.ID, Device: v.Name, Pending: v.Pending}
+		h := hint{Target: v.ID, Device: v.Name, Pending: v.Pending, Last: v.Last}
 		for _, m := range selected {
 			if m.ID == v.ID {
 				h.Mentioned = true
@@ -82,7 +85,7 @@ func (s *Service) Begin(ctx context.Context, browser string, chat Chat, content 
 		items = append(items, h)
 	}
 	data, _ := json.Marshal(items)
-	t.Hint = "[设备协作] " + string(data) + "\n用户本轮点名的设备标为 mentioned，请用 mindfs_devices 的 ask_device 向它发送本次任务。未点名时仅在需要时联系已关联设备。若有 pending_request_id，继续时只传 request_id 取回原结果，按 next 处理。不要发送聊天历史。\n"
+	t.Hint = "[设备协作] " + string(data) + "\n用户本轮点名的设备标为 mentioned，请用 mindfs_devices 的 ask_device 向它发送本次任务。未点名时仅在需要时联系已关联设备。任务由后台跟进；远端完成后会自动唤醒你继续分析并回复，无需让用户手动催促。提交后请简要告知用户，继续处理本地工作或结束本轮。不要轮询、重复派发或要求用户说继续。有 pending_request_id 表示该设备正在执行原任务。用户追问已有结果时，可只传 request_id 读取 last_request_id 对应的回信。不要发送聊天历史。\n"
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.turns[chat] != nil {
@@ -107,7 +110,10 @@ func (t *Turn) Close() {
 }
 
 func (t *Turn) links() ([]Target, error) {
-	rows, err := t.svc.db.Query("SELECT target,dest,name,project,pending,status FROM links WHERE node=? AND root=? AND chat=?", t.client.node, t.chat.Root, t.chat.Key)
+	rows, err := t.svc.db.Query(`SELECT target,dest,name,project,pending,status,
+ COALESCE((SELECT id FROM outgoing o WHERE o.node=l.node AND o.root=l.root AND o.chat=l.chat
+ AND o.target=l.target AND o.id<>l.pending ORDER BY o.rowid DESC LIMIT 1),'')
+ FROM links l WHERE node=? AND root=? AND chat=?`, t.client.node, t.chat.Root, t.chat.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +121,7 @@ func (t *Turn) links() ([]Target, error) {
 	var out []Target
 	for rows.Next() {
 		var d Target
-		if err = rows.Scan(&d.ID, &d.Root, &d.Name, &d.Project, &d.Pending, &d.Status); err != nil {
+		if err = rows.Scan(&d.ID, &d.Root, &d.Name, &d.Project, &d.Pending, &d.Status, &d.Last); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -135,15 +141,15 @@ func (t *Turn) call(ctx context.Context, tool string, input json.RawMessage) (an
 		return nil, err
 	}
 	if tool == "list_devices" {
-		targets, err := t.svc.List(ctx, t.client.browser)
+		targets, err := t.svc.Preview(ctx, t.client.browser, t.chat)
 		if err != nil {
 			return nil, err
 		}
 		out := []map[string]any{}
 		for _, v := range links {
 			for _, d := range targets {
-				if d.ID == v.ID && d.Root == v.Root {
-					out = append(out, map[string]any{"target": v.ID, "device": d.Name, "project": d.Project, "online": d.Online, "pending_request_id": v.Pending, "status": v.Status})
+				if d.ID == v.ID {
+					out = append(out, map[string]any{"target": v.ID, "device": d.Name, "project": d.Project, "problem": d.Problem, "online": d.Online, "pending_request_id": v.Pending, "status": v.Status, "last_request_id": v.Last})
 				}
 			}
 		}
@@ -159,12 +165,18 @@ func (t *Turn) call(ctx context.Context, tool string, input json.RawMessage) (an
 	for _, v := range links {
 		if in.ID != "" && in.Target == "" && in.Message == "" {
 			if v.Pending == in.ID {
-				return t.ask(ctx, v, in.ID, "")
+				return receipt(in.ID, v.Status), nil
 			}
-			var ok int
-			err = t.svc.db.QueryRowContext(ctx, "SELECT 1 FROM outgoing WHERE id=? AND node=? AND root=? AND chat=? AND target=? AND dest=?", in.ID, t.client.node, t.chat.Root, t.chat.Key, v.ID, v.Root).Scan(&ok)
+			var raw []byte
+			err = t.svc.db.QueryRowContext(ctx, `SELECT a.data FROM outgoing o LEFT JOIN device_activity a ON a.id=o.id
+ WHERE o.id=? AND node=? AND root=? AND chat=? AND target=?`, in.ID, t.client.node, t.chat.Root, t.chat.Key, v.ID).Scan(&raw)
 			if err == nil {
-				return t.dispatch(ctx, v, "get", in.ID, "")
+				if len(raw) == 0 {
+					return t.client.dispatch(ctx, &v, Request{Op: "get", ID: in.ID, Chat: t.chat})
+				}
+				var result Result
+				err = json.Unmarshal(raw, &result)
+				return result, err
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return nil, err
@@ -172,91 +184,39 @@ func (t *Turn) call(ctx context.Context, tool string, input json.RawMessage) (an
 		}
 		if in.ID == "" && in.Target == v.ID && strings.TrimSpace(in.Message) != "" {
 			if v.Pending != "" {
-				return Result{Status: "pending", ID: v.Pending, Next: "请先仅传 request_id 取回原结果"}, nil
+				return Result{ID: v.Pending, Status: v.Status, Next: "此设备仍在处理原任务，本次新任务未发送。原回信将自动显示。"}, nil
 			}
-			return t.ask(ctx, v, rand.Text(), in.Message)
+			return t.ask(ctx, v, in.Message)
 		}
 	}
 	return nil, errors.New("目标未关联或请求不存在，请检查 list_devices")
 }
 
-func (t *Turn) dispatch(ctx context.Context, v Target, op, id, message string) (Result, error) {
-	var res Result
-	err := t.client.send(ctx, command{Op: "dispatch", Target: v.ID, Root: v.Root, Payload: &Request{op, id, t.chat, message}}, &res)
-	if err != nil {
-		return res, err
-	}
-	if res.ID != id || res.Status == "" {
-		return res, errors.New("无效的远端回执")
-	}
-	return res, nil
+func (t *Turn) SetSourceSeq(seq int) { t.seq.Store(int64(seq)) }
+
+func receipt(id, status string) Result {
+	return Result{ID: id, Status: status, Next: "后台自动跟进；远端完成后会自动唤醒本会话继续分析。不要轮询或重新派发，可继续本机工作或结束本轮。"}
 }
 
-func (t *Turn) ask(ctx context.Context, v Target, id, message string) (Result, error) {
+func (t *Turn) ask(ctx context.Context, v Target, message string) (Result, error) {
+	origin, err := t.svc.origin(ctx, t.chat.Root)
+	if err != nil {
+		return Result{}, err
+	}
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.stopped {
-		t.mu.Unlock()
 		return Result{}, context.Canceled
 	}
-	if t.waiting[id] {
-		t.mu.Unlock()
-		return Result{}, errors.New("已在等待此请求")
+	a := newActivity(v, rand.Text(), message, int(t.seq.Load()))
+	t.svc.watchMu.Lock()
+	defer t.svc.watchMu.Unlock()
+	if err := t.reserve(ctx, v, a); err != nil {
+		return Result{}, err
 	}
-	op := "get"
-	if message != "" {
-		if err := t.reserve(ctx, v, id); err != nil {
-			t.mu.Unlock()
-			return Result{}, err
-		}
-		op = "start"
-	} else {
-		if t.waits[id] >= 2 {
-			t.mu.Unlock()
-			return Result{ID: id, Status: "running", Next: "暂停等待，告知用户稍后说“继续”查看结果。"}, nil
-		}
-		t.waits[id]++
-	}
-	t.active[id] = v
-	t.waiting[id] = true
-	t.mu.Unlock()
-	defer func() { t.mu.Lock(); delete(t.waiting, id); t.mu.Unlock() }()
-	until := time.Now().Add(32 * time.Second)
-	for {
-		res, err := t.dispatch(ctx, v, op, id, message)
-		if err != nil {
-			var rejected *relayFailure
-			if errors.As(err, &rejected) && (rejected.status == 413 || (op == "start" && (rejected.status < 500 || rejected.status == 503))) {
-				_, e := t.save(v, id, "failed", true)
-				return Result{}, errors.Join(err, e)
-			}
-			return Result{Status: "unknown", ID: id, Next: fmt.Sprintf("结果待确认，仅按原 ID 查询。%v", err)}, nil
-		}
-		if res.Status != "running" || time.Now().After(until) {
-			if res.Status == "running" {
-				res.Next = "只传 request_id 继续等待，不重发任务"
-				t.mu.Lock()
-				if t.waits[id] >= 2 {
-					res.Next = "暂停等待，告知用户稍后说“继续”查看结果。"
-				}
-				t.mu.Unlock()
-			}
-			_, err = t.save(v, id, res.Status, res.Status != "running" && res.Status != "waiting_for_user" && res.Status != "unknown")
-			return res, err
-		}
-		op = "get"
-		message = ""
-	}
-}
-
-func (t *Turn) save(v Target, id, status string, done bool) (sql.Result, error) {
-	next := id
-	if done {
-		t.mu.Lock()
-		delete(t.active, id)
-		t.mu.Unlock()
-		next = ""
-	}
-	return t.svc.db.Exec("UPDATE links SET status=?,pending=? WHERE node=? AND root=? AND chat=? AND target=? AND pending=?", status, next, t.client.node, t.chat.Root, t.chat.Key, v.ID, id)
+	t.active[a.ID] = v
+	t.svc.watch(t.client, t.chat, v, a, &Request{Op: "start", Chat: t.chat, ID: a.ID, Origin: origin, Message: a.Task})
+	return receipt(a.ID, a.Status), nil
 }
 
 // PrepareStop binds cancellation to the turn that was active at the click.
@@ -291,15 +251,7 @@ func (s *Service) PrepareStop(ctx context.Context, browser string, chat Chat) (f
 	return func() error {
 		var failures []error
 		for id, v := range work {
-			var res Result
-			err := c.send(ctx, command{Op: "dispatch", Target: v.ID, Root: v.Root, Payload: &Request{Op: "cancel", ID: id, Chat: t.chat}}, &res)
-			if err == nil {
-				if res.ID != id || (res.Status != "cancelled" && res.Status != "completed") {
-					err = errors.New("目标停止结果待确认")
-				} else {
-					_, err = t.save(v, id, res.Status, true)
-				}
-			}
+			err := s.control(ctx, c, chat, v, Request{Op: "cancel", ID: id, Chat: chat})
 			if err != nil {
 				failures = append(failures, fmt.Errorf("%s: %w", v.Name, err))
 			}
@@ -308,13 +260,14 @@ func (s *Service) PrepareStop(ctx context.Context, browser string, chat Chat) (f
 	}, nil
 }
 
-func (t *Turn) reserve(ctx context.Context, v Target, id string) error {
+func (t *Turn) reserve(ctx context.Context, v Target, a Activity) error {
+	id := a.ID
 	tx, err := t.svc.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE links SET pending=?,status='running' WHERE node=? AND root=? AND chat=? AND target=? AND dest=? AND pending=''`, id, t.client.node, t.chat.Root, t.chat.Key, v.ID, v.Root)
+	res, err := tx.ExecContext(ctx, `UPDATE links SET pending=?,status='submitted' WHERE node=? AND root=? AND chat=? AND target=? AND dest=? AND pending=''`, id, t.client.node, t.chat.Root, t.chat.Key, v.ID, v.Root)
 	if err != nil {
 		return err
 	}
@@ -326,6 +279,13 @@ func (t *Turn) reserve(ctx context.Context, v Target, id string) error {
 		return errors.New("已有请求或项目已变，请先查看设备状态")
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO outgoing VALUES(?,?,?,?,?,?)", id, t.client.node, t.chat.Root, t.chat.Key, v.ID, v.Root); err != nil {
+		return err
+	}
+	data, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO device_activity(id,data) VALUES(?,?)", a.ID, data); err != nil {
 		return err
 	}
 	return tx.Commit()

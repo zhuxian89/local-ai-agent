@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"mindfs/server/internal/fs"
 	"mindfs/server/internal/relay"
@@ -47,6 +48,9 @@ func openDevice(t *testing.T) (*Service, *session.Manager) {
 	s, e := Open(t.Context(), dir)
 	if e != nil {
 		t.Fatal(e)
+	}
+	s.Roots = func() []fs.RootInfo {
+		return []fs.RootInfo{mgr.Root(), {ID: "project", Name: "project"}, {ID: "proj", Name: "proj"}}
 	}
 	s.Manager = func(string) (*session.Manager, error) { return mgr, nil }
 	t.Cleanup(func() { s.Close(); mgr.Shutdown() })
@@ -112,7 +116,26 @@ func TestReceiverOnlyExplicitStopCancels(t *testing.T) {
 	}
 }
 
-func TestPendingAndTimeout(t *testing.T) {
+func waitStatus(t *testing.T, s *Service, chat Chat, id, status string) Activity {
+	t.Helper()
+	deadline := time.Now().Add(8 * time.Second)
+	var got []Activity
+	for time.Now().Before(deadline) {
+		var err error
+		got, err = s.Activities(t.Context(), "local", chat, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) == 1 && got[0].Status == status {
+			return got[0]
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("expected %s, got %+v", status, got)
+	return Activity{}
+}
+
+func TestAsyncPendingAndAutomaticReply(t *testing.T) {
 	s, _ := openDevice(t)
 	var starts, gets atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -159,23 +182,22 @@ func TestPendingAndTimeout(t *testing.T) {
 	}
 	start := `{"target":"linux","message":"test"}`
 	first := call(start)
-	if first.Status != "waiting_for_user" {
+	if first.Status != "submitted" {
 		t.Fatal(first)
 	}
 	turn.Close()
-	turn = begin("continue")
+	waitStatus(t, s, turn.chat, first.ID, "waiting_for_user")
+	turn = begin("local question")
 	defer turn.Close()
 	if !strings.Contains(turn.Hint, first.ID) || call(start).ID != first.ID {
 		t.Fatal("lost pending request")
 	}
 	get := "{\"request_id\":\"" + first.ID + "\"}"
-	turn.waits[first.ID] = 2
-	if call(get).Status != "running" || gets.Load() != 0 {
-		t.Fatal("wait budget ignored")
+	if call(get).Status != "waiting_for_user" || gets.Load() != 0 {
+		t.Fatal("MCP must not poll")
 	}
-	turn.waits[first.ID] = 0
-	if call(get).Reply != "done" || starts.Load() != 1 || gets.Load() != 1 {
-		t.Fatal("duplicate start")
+	if got := waitStatus(t, s, turn.chat, first.ID, "completed"); got.Reply != "done" || starts.Load() != 1 || gets.Load() != 1 {
+		t.Fatal("duplicate start or missing reply", got)
 	}
 	if call(get).Reply != "done" || starts.Load() != 1 {
 		t.Fatal("original result not available")
@@ -279,10 +301,11 @@ func TestDeviceLostReceiptRestartAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := turn.call(ctx, "ask_device", []byte(`{"target":"linux","message":"run once"}`))
-	if err != nil || result.(Result).Status != "unknown" {
+	if err != nil || result.(Result).Status != "submitted" {
 		t.Fatal(result, err)
 	}
 	turn.Close()
+	waitStatus(t, s, a, result.(Result).ID, "unknown")
 	s.Close()
 	reopened, err := Open(ctx, os.Getenv("IDE_AGENT_DATA_DIR"))
 	if err != nil {
@@ -307,6 +330,7 @@ func TestDeviceLostReceiptRestartAndReplay(t *testing.T) {
 	if _, err = other.call(ctx, "ask_device", req); err == nil {
 		t.Fatal("cross-session request accepted")
 	}
+	waitStatus(t, reopened, a, result.(Result).ID, "completed")
 	got, err := again.call(ctx, "ask_device", req)
 	if err != nil || got.(Result).Reply != "original" || starts.Load() != 1 {
 		t.Fatal(got, err, starts.Load())

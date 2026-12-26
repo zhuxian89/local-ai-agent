@@ -29,7 +29,7 @@ import { deletePrompt, savePrompt } from "../services/prompts";
 import "./actionQueue.css";
 import { PendingAttachment, QueuedMessageInfo, ActionBarProps } from "./actionBarTypes";
 import { DevicePicker } from "./devices/DevicePicker";
-import { listDevices, checkDeviceMention } from "../services/deviceCollaboration";
+import { deviceProject, listDevices, checkDeviceMention } from "../services/deviceCollaboration";
 import { ShellSelector } from "./ShellSelector";
 import {
   getSelectionPreview,
@@ -333,18 +333,18 @@ export function ActionBar({
       return;
     }
     const controller = new AbortController();
-    listDevices(controller.signal).then(items => {
+    listDevices(planRootId, planSessionKey, controller.signal).then(items => {
       if (!controller.signal.aborted) {
         setServers(items.map(d => ({
-          name: d.name, type: "device", disabled: !d.online,
-          description: d.online ? d.project : locale === "en-US" ? "Offline" : "离线",
+          name: d.name, type: "device", disabled: !d.online || !!d.problem,
+          description: deviceProject(d, locale === "en-US"),
         })));
       }
     }).catch(err => {
       if (!controller.signal.aborted) console.warn("Device suggestions unavailable", err.message);
     });
     return () => controller.abort();
-  }, [searchDevices, currentRootId, locale]);
+  }, [searchDevices, planRootId, planSessionKey, locale]);
 
   useEffect(() => {
     if (!activeToken || !currentRootId || (activeToken.type === "slash" && mode !== "command" && !agent)) {
@@ -1497,7 +1497,7 @@ export function ActionBar({
                   onChange={setAgentMode}
                 /> : null}
                 <div className="idea-input-action-controls" style={{ display: compactWorkbench ? undefined : "contents" }}>
-                {allowDevices && <DevicePicker key={currentRootId} agents={agents} prepare={() => editorRef.current?.prepareTextInsertion("device")} />}
+                {allowDevices && <DevicePicker key={planRootId + planSessionKey} root={planRootId} sessionKey={planSessionKey} agents={agents} prepare={() => editorRef.current?.prepareTextInsertion("device")} />}
                 <button
                 data-onboarding="attachment-action"
                 type="button"

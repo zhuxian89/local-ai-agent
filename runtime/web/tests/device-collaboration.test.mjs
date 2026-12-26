@@ -27,7 +27,7 @@ test('device collaboration keeps mentions as text and preserves draft on conflic
         (options?.method === "PUT" ? Response.json(window.saved = JSON.parse(options.body)) :
         Response.json({ settings:{enabled:false,agent:'codex',model:'',root:''},projects:[{id:'root',name:'MindFS'}] })) :
         String(url).endsWith('/device-collaboration/check') ? (options.body.includes('ambiguous') ? Response.json({error:'重名'}, {status:409}) : Response.json({})) :
-        String(url).endsWith('/device-collaboration') ? Response.json([{id:'b',name:'Linux服务器',online:true,project:'MindFS'},{id:'m',name:'MacBook Pro',online:true,project:'App'},{id:'c',name:'Windows',online:false,project:'Win'}]) :
+        String(url).includes('/device-collaboration?root_id=root') ? Response.json([{id:'b',name:'Linux服务器',online:true,project:'MindFS'},{id:'m',name:'MacBook Pro',online:true,project:'App',match:'default'},{id:'d',name:'Linux2',online:true,match:'ambiguous'},{id:'c',name:'Windows',online:false,project:'Win'}]) :
         String(url).includes('/api/agents')
         ? Response.json({ agents, shells: [] }) : String(url).includes('/api/') ? Response.json([]) : original(url, options);
       function App() {
@@ -71,6 +71,8 @@ test('device collaboration keeps mentions as text and preserves draft on conflic
       const picker = page.locator('.device-trigger');
       await click(picker);
       await expect(page.locator('.devices-row').filter({hasText:'Windows'})).toBeDisabled();
+      await expect(page.locator('.devices-row').filter({hasText:'MacBook Pro'})).toContainText('App（默认）');
+      await expect(page.locator('.devices-row').filter({hasText:'Linux2'})).toContainText('发送后选择项目');
       await click(page.locator('.devices-row').filter({hasText:'Linux服务器'}));
       assert.equal(await editor.textContent(), '@Linux服务器 ');
       await page.keyboard.insertText('查看日志');

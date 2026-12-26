@@ -78,25 +78,29 @@ func buildSessionUserMessageResponse(rootID, sessionKey, sessionType, sessionNam
 	if strings.TrimSpace(sessionName) != "" {
 		sessionPayload["name"] = sessionName
 	}
+	exchangePayload := map[string]any{
+		"role":          "user",
+		"agent":         msg.Agent,
+		"model":         msg.Model,
+		"mode":          msg.Mode,
+		"effort":        msg.Effort,
+		"fast_service":  msg.FastService,
+		"context_limit": msg.ContextLimit,
+		"content":       msg.Content,
+		"timestamp":     msg.Timestamp,
+		"queued":        queued,
+		"queue_state":   queueState,
+	}
+	if msg.Hidden {
+		exchangePayload["hidden"] = true
+	}
 	return WSResponse{
 		Type: "session.user_message",
 		Payload: map[string]any{
 			"root_id":     rootID,
 			"session_key": sessionKey,
 			"session":     sessionPayload,
-			"exchange": map[string]any{
-				"role":          "user",
-				"agent":         msg.Agent,
-				"model":         msg.Model,
-				"mode":          msg.Mode,
-				"effort":        msg.Effort,
-				"fast_service":  msg.FastService,
-				"context_limit": msg.ContextLimit,
-				"content":       msg.Content,
-				"timestamp":     msg.Timestamp,
-				"queued":        queued,
-				"queue_state":   queueState,
-			},
+			"exchange":    exchangePayload,
 		},
 	}
 }

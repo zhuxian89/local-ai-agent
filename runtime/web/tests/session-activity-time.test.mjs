@@ -20,7 +20,7 @@ test("activity durations cross minute and hour boundaries in both languages", as
         <SessionActivity timeline={timeline} lastEventAt={startedAt} connected recoveryText="" />
       </I18nProvider>);
     ` },
-    bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
+    bundle: true, write: false, outfile: "session-activity-time.js", platform: "browser", format: "iife", jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env.VITE_NATIVE_PLATFORM": '""' },
   });
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
@@ -34,7 +34,7 @@ test("activity durations cross minute and hour boundaries in both languages", as
       page.on("pageerror", error => errors.push(error.message));
       await page.clock.install({ time: new Date("2026-09-14T01:00:00Z") });
       await page.setContent('<html><body><div id="root"></div></body></html>');
-      await page.addScriptTag({ content: result.outputFiles[0].text });
+      await page.addScriptTag({ content: result.outputFiles.find(file => file.path.endsWith(".js")).text });
       const timer = page.locator(".session-activity-time");
       await timer.waitFor();
       let elapsed = 0;

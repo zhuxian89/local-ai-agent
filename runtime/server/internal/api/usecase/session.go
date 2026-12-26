@@ -51,6 +51,7 @@ type SendMessageInput struct {
 	ReturnErrorOnCancel    bool
 	StreamFilter           StreamTextFilter
 	SkipSwitchHint         bool
+	HiddenUser             bool
 	MemberSlotID           string
 	OnRegistered           func() error
 	OnToolCall             func(agenttypes.ToolCall)
@@ -300,7 +301,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 		return err
 	}
 	readOnly := in.ReadOnly || session.IsReadOnlySession(current)
-	if !readOnly && in.PlanMode != nil && current.PlanMode != *in.PlanMode {
+	if !in.HiddenUser && !readOnly && in.PlanMode != nil && current.PlanMode != *in.PlanMode {
 		if err := manager.UpdatePlanMode(ctx, current, *in.PlanMode); err != nil {
 			return err
 		}
@@ -698,7 +699,7 @@ func (s *Service) SendMessage(ctx context.Context, in SendMessageInput) error {
 	if err := manager.UpdateModel(ctx, current, resolvedModel); err != nil {
 		return err
 	}
-	if err := manager.AddExchangeForAgentAt(exchangeCtx, current, "user", in.Content, in.Agent, resolvedMode, resolvedEffort, resolvedFastService, userTimestamp); err != nil {
+	if err := manager.AddExchangeForAgentAt(session.WithExchangeHidden(exchangeCtx, in.HiddenUser), current, "user", in.Content, in.Agent, resolvedMode, resolvedEffort, resolvedFastService, userTimestamp); err != nil {
 		log.Printf("[session] persist.user.error root=%s session=%s agent=%s err=%v", in.RootID, current.Key, in.Agent, err)
 		return err
 	}

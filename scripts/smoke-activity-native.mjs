@@ -35,7 +35,8 @@ cpSync(path.join(root, 'build/local-runtime', binary), path.join(work, binary));
 cpSync(path.join(root, 'runtime/task_template.json'), path.join(work, 'task_template.json'));
 const token = randomBytes(32).toString('hex');
 const child = spawn(path.join(work, binary), ['--project', project], {cwd: work, stdio: ['pipe', 'pipe', 'pipe'],
-  env: {...process.env, IDE_AGENT_TOKEN: token, IDE_AGENT_DATA_DIR: path.join(work, 'data'), MINDFS_AGENTS_CONFIG: path.join(work, 'agents.json'), MINDFS_STATIC_DIR: path.join(root, 'build/local-runtime/web')}});
+  env: {...process.env, IDE_AGENT_TOKEN: token, IDE_AGENT_DATA_DIR: path.join(work, 'data'),
+    IDE_AGENT_REMOTE_HOST_DIR: path.join(work, 'host'), MINDFS_AGENTS_CONFIG: path.join(work, 'agents.json'), MINDFS_STATIC_DIR: path.join(root, 'build/local-runtime/web')}});
 // Runtime diagnostics may contain local authentication details: do not print them.
 child.stderr.resume();
 let browser;

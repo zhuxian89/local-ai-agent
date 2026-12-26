@@ -115,6 +115,28 @@ func TestManagerSearchMatchesSingleChineseCharacter(t *testing.T) {
 	}
 }
 
+func TestSearchOmitsHiddenDevicePrompts(t *testing.T) {
+	ctx := t.Context()
+	manager := NewManager(rootfs.NewRootInfo("root", "root", t.TempDir()))
+	defer manager.Shutdown()
+	chat, err := manager.Create(ctx, CreateInput{Type: TypeChat, Name: "调查日志"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []Exchange{
+		{Role: "user", Hidden: true, Content: "内部续写提示：连接超时"},
+		{Role: "agent", Content: "分析结果是连接超时"},
+	} {
+		if err := manager.AppendExchange(chat, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hits, err := manager.Search(ctx, SearchOptions{Query: "连接超时"})
+	if err != nil || len(hits) != 1 || hits[0].MatchType != "reply" || hits[0].Seq != 2 {
+		t.Fatalf("expected the visible reply, got %+v, err=%v", hits, err)
+	}
+}
+
 func TestManagerExternalCursorSurvivesAgentStateUpdate(t *testing.T) {
 	root := rootfs.NewRootInfo("mindfs", "mindfs", t.TempDir())
 	manager := NewManager(root)

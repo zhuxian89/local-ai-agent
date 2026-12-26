@@ -37,6 +37,22 @@ func (h *WSHandler) InitDevices(ctx context.Context) error {
 		return err
 	}
 	d.Manager = s.GetSessionManager
+	d.Roots = s.ListRoots
+	d.Notify = func(chat device.Chat, id string) {
+		hub := s.GetSessionStreamHub()
+		for _, clientID := range hub.GetSessionClientIDs(chat.Key, false) {
+			hub.SendToClient(clientID, WSResponse{Type: "session.device", Payload: map[string]any{"root_id": chat.Root, "session_key": chat.Key, "request_id": id}})
+		}
+	}
+	d.OnFinish = h.onDeviceActivityFinished
+	d.Answer = func(ctx context.Context, root, key, agent, toolID string, answers map[string]string) error {
+		uc := usecase.Service{Registry: s}
+		if err := uc.AnswerQuestion(ctx, usecase.AnswerQuestionInput{RootID: root, SessionKey: key, Agent: agent, ToolUseID: toolID, Answers: answers}); err != nil {
+			return err
+		}
+		h.broadcastAnsweredQuestion(ctx, root, key, toolID)
+		return nil
+	}
 	d.Run = h.runDeviceJob
 	d.Cancel = func(ctx context.Context, root, key, id string) error {
 		return (&usecase.Service{Registry: s}).CancelSessionTurn(ctx, usecase.CancelSessionTurnInput{RootID: root, Key: key, DeviceRequestID: id})
@@ -47,25 +63,49 @@ func (h *WSHandler) InitDevices(ctx context.Context) error {
 
 func (h *HTTPHandler) devices(w http.ResponseWriter, r *http.Request) {
 	var err error
+	q := r.URL.Query()
+	chat := device.Chat{Root: q.Get("root_id"), Key: q.Get("session_key")}
 	if r.Method == http.MethodPost {
-		var in struct{ Text string }
-		if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
-			respondError(w, 400, err)
+		var p device.Request
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&p) != nil || chat.Key == "" || chat.Root == "" {
+			respondError(w, 400, errors.New("无效的协作请求"))
 			return
 		}
-		if _, err = h.AppContext.Devices.ResolveMentions(r.Context(), deviceBrowser(r), in.Text); err != nil {
+		if err = h.AppContext.Devices.Control(r.Context(), deviceBrowser(r), chat, p); err != nil {
 			respondError(w, 409, err)
 			return
 		}
 		respondJSON(w, 200, struct{}{})
 		return
 	}
-	items, err := h.AppContext.Devices.List(r.Context(), deviceBrowser(r))
+	if q.Has("activity") {
+		items, err := h.AppContext.Devices.Activities(r.Context(), deviceBrowser(r), chat, q.Get("request_id"))
+		if err != nil {
+			respondError(w, 503, err)
+			return
+		}
+		respondJSON(w, 200, map[string]any{"items": items, "now": time.Now().UnixMilli()})
+		return
+	}
+	items, err := h.AppContext.Devices.Preview(r.Context(), deviceBrowser(r), chat)
 	if err != nil {
 		respondError(w, 503, err)
 		return
 	}
 	respondJSON(w, 200, items)
+}
+
+func (h *HTTPHandler) checkDeviceMention(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Text string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+		respondError(w, 400, err)
+		return
+	}
+	if _, err := h.AppContext.Devices.ResolveMentions(r.Context(), deviceBrowser(r), in.Text); err != nil {
+		respondError(w, 409, err)
+		return
+	}
+	respondJSON(w, 200, struct{}{})
 }
 
 func (h *HTTPHandler) deviceSettings(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +164,11 @@ func (s *AppContext) beginDeviceTurn(ctx context.Context, job sessionMessageJob)
 	if meta.Source == session.SourceDevice || session.IsCollabSource(meta.Source) {
 		return nil, nil
 	}
-	return s.Devices.Begin(ctx, job.Browser, device.Chat{Root: job.RootID, Key: job.Key}, job.User.Content)
+	content := job.User.Content
+	if job.User.Hidden {
+		content = ""
+	}
+	return s.Devices.Begin(ctx, job.Browser, device.Chat{Root: job.RootID, Key: job.Key}, content)
 }
 
 func (h *WSHandler) runDeviceJob(ctx context.Context, j device.Job) device.Result {
@@ -158,7 +202,7 @@ func (h *WSHandler) runDeviceJob(ctx context.Context, j device.Job) device.Resul
 			s.BroadcastSessionMetaUpdated(j.Root, meta)
 			s.BroadcastSessionUserMessageAt(j.Root, j.Key, meta.Type, meta.Name, j.Agent, start.Model, j.Mode, j.Effort, j.Fast, false, j.Message, stamp, start.BaseExchangeSeq)
 		},
-		OnUpdate: func(event agenttypes.Event) { s.BroadcastSessionUpdate(j.Root, j.Key, event) },
+		OnUpdate: func(event agenttypes.Event) { j.Progress(event); s.BroadcastSessionUpdate(j.Root, j.Key, event) },
 	})
 	if started {
 		if err != nil && !errors.Is(err, context.Canceled) {

@@ -81,8 +81,7 @@ hook 应该返回数据和回调，不该返回 JSX。改法：
 
 ### 踩过的坑
 
-- 在本机已装独立后台之下运行冒烟测试（`scripts/smoke-runtime.mjs`）前，要清掉继承来的环境变量，否则会撞已装服务的数据锁：
-  `env -u IDE_AGENT_REMOTE_HOST_DIR -u MINDFS_STATIC_DIR -u IDE_AGENT_DATA_DIR HOME=<临时目录> node scripts/smoke-runtime.mjs`。
+- `scripts/smoke-runtime.mjs` 和 `scripts/smoke-activity-native.mjs` 为测试进程指定单独的数据目录、宿主目录和 Agent 配置。新增同类测试时也要隔离 `IDE_AGENT_REMOTE_HOST_DIR`，否则内置后台会争用正在运行的独立后台的数据锁。
 - macOS 的 `sed -i` 需要一个空字符串参数（`sed -i '' ...`）；zsh 不会把变量按空格拆成多个参数，批量参数用 `while read` 循环。
 - 删除整条语句时要连同它前面的缩进一起删，否则缩进会粘到下一行（`jsxextract cleanup` 已处理）。
 - 自动重排长 import 可能把原本单行的 import 拆成多行，导致按正则匹配 import 的测试失败。

@@ -35,6 +35,7 @@ type PendingUserMessage struct {
 	Effort       string    `json:"effort,omitempty"`
 	FastService  string    `json:"fast_service,omitempty"`
 	PlanMode     bool      `json:"plan_mode,omitempty"`
+	Hidden       bool      `json:"hidden,omitempty"`
 	Content      string    `json:"content"`
 	Timestamp    time.Time `json:"timestamp"`
 }
@@ -53,6 +54,7 @@ type SessionPendingState struct {
 	QueueFrozen     bool
 	User            *PendingUserMessage
 	Queue           []QueuedUserMessage
+	deviceReplies   deviceReplyBatch
 	ReplyingList    []StreamEvent
 	BaseExchangeSeq int
 	NextEventSeq    uint64
@@ -135,6 +137,7 @@ func cloneUserExchange(msg *PendingUserMessage) *session.Exchange {
 		Effort:       msg.Effort,
 		FastService:  msg.FastService,
 		ContextLimit: msg.ContextLimit,
+		Hidden:       msg.Hidden,
 		Content:      msg.Content,
 		Timestamp:    msg.Timestamp,
 	}
@@ -556,7 +559,7 @@ func (h *StreamHub) ClearSessionPending(sessionKey string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	state := h.pendingSessions[sessionKey]
-	if state != nil && len(state.Queue) > 0 {
+	if state != nil && (len(state.Queue) > 0 || len(state.deviceReplies.items) > 0) {
 		state.Active = false
 		state.User = nil
 		state.ReplyingList = nil

@@ -62,7 +62,7 @@ export function useSessionViewModel({ appFoundationApi, currentRootApi, sessionS
         seq: number;
         summary: string;
       }[] => {
-        if (item.type !== "user_text") return [];
+        if (item.type !== "user_text" || item.hidden) return [];
         const text = item.content
           .replace(/\[(?:read file|file):\s*[^\]]+\]/g, " ")
           .replace(/\s+/g, " ")

@@ -1318,3 +1318,34 @@ func TestDeleteRunCleansRunDirectoryAndAllRoundStageSessions(t *testing.T) {
 		}
 	}
 }
+
+func TestPauseRunReportsWriteFailureWithoutBroadcast(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "pause.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	store, err := NewStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := store.CreateRun(t.Context(), Run{RootID: "r", Steps: []StepCard{{Key: StepImpl, Status: StepStatusRunning}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(nil, &notifyingCollabRunner{
+		fakeCollabRunner: &fakeCollabRunner{store: store, rootPath: t.TempDir()},
+		onUpdate:         func(r Run) { t.Errorf("broadcast unsaved state %v", r.Status) },
+	})
+	if _, err := db.Exec("PRAGMA query_only = ON"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.PauseRun(t.Context(), run.RootID, run.ID); err == nil || !strings.Contains(err.Error(), "保存暂停状态失败") {
+		t.Fatalf("pause error = %v", err)
+	}
+	stored, err := store.GetRun(t.Context(), run.ID)
+	if err != nil || stored.Status != RunStatusRunning {
+		t.Fatalf("stored status=%s err=%v", stored.Status, err)
+	}
+}

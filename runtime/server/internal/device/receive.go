@@ -11,14 +11,19 @@ import (
 	"strings"
 	"time"
 
+	agent "mindfs/server/internal/agent/types"
 	"mindfs/server/internal/session"
 )
 
 type Request struct {
-	Op      string `json:"op"`
-	ID      string `json:"request_id"`
-	Chat    Chat   `json:"chat"`
-	Message string `json:"message,omitempty"`
+	Op      string            `json:"op"`
+	ID      string            `json:"request_id"`
+	Chat    Chat              `json:"chat"`
+	Message string            `json:"message,omitempty"`
+	Choice  string            `json:"choice,omitempty"`
+	Origin  Project           `json:"origin,omitzero"`
+	ToolID  string            `json:"tool_id,omitempty"`
+	Answers map[string]string `json:"answers,omitempty"`
 }
 
 type Envelope struct {
@@ -27,20 +32,28 @@ type Envelope struct {
 }
 
 type Result struct {
-	Status  string `json:"status"`
-	ID      string `json:"request_id,omitempty"`
-	Reply   string `json:"reply,omitempty"`
-	Next    string `json:"next,omitempty"`
-	Seconds int    `json:"elapsed_sec,omitempty"`
+	Status   string          `json:"status"`
+	ID       string          `json:"request_id,omitempty"`
+	Reply    string          `json:"reply,omitempty"`
+	Next     string          `json:"next,omitempty"`
+	Seconds  int             `json:"elapsed_sec,omitempty"`
+	Project  string          `json:"project,omitempty"`
+	Match    string          `json:"match,omitempty"`
+	Progress *Progress       `json:"progress,omitempty"`
+	Choices  []ProjectChoice `json:"choices,omitempty"`
+	Question *agent.ToolCall `json:"question,omitempty"`
 }
 
 type Job struct {
 	Settings
 	Key, ID, Message string
 	Ready            func() error
+	Progress         func(agent.Event)
 }
 
 type execution struct {
+	agent   string
+	tracker tracker
 	done    chan struct{}
 	started time.Time
 	cancel  context.CancelFunc
@@ -64,23 +77,46 @@ func (s *Service) Receive(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.receive(r.Context(), c.node, cfg, env)
 	if err != nil {
-		result = Result{Status: "failed", Reply: err.Error()}
+		result.Status, result.Reply = "failed", err.Error()
 	}
 	result.ID = env.Payload.ID
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
 }
 
-func (s *Service) receive(ctx context.Context, node string, cfg Settings, env Envelope) (Result, error) {
+func (s *Service) receive(ctx context.Context, node string, cfg Settings, env Envelope) (res Result, err error) {
 	p := env.Payload
+	source, _ := json.Marshal([]string{env.Source, p.Chat.Root, p.Chat.Key})
+	if p.Op == "match" {
+		root, match, err := s.resolveProject(ctx, node, string(source), cfg.Root, p)
+		if match == "ambiguous" {
+			return Result{Status: "needs_project", Match: match}, nil
+		}
+		return Result{Status: "matched", Project: root.Name, Match: match}, err
+	}
+	// Serialize creation with an overtaking cancel, including when the selected
+	// root differs from the Relay entry. Release before any long poll.
+	s.receiveMu.Lock()
+	root, match, err := s.resolveProject(ctx, node, string(source), cfg.Root, p)
+	if err != nil {
+		s.receiveMu.Unlock()
+		if candidates, ok := err.(projectConflict); ok {
+			return Result{Status: "needs_project", Match: match, Choices: candidates.choices()}, nil
+		}
+		return Result{Match: match}, err
+	}
+	cfg.Root = root.ID
+	defer func() { res.Project = root.Name; res.Match = match }()
 	mgr, err := s.Manager(cfg.Root)
 	if err != nil {
+		s.receiveMu.Unlock()
 		return Result{}, err
 	}
-	source, _ := json.Marshal([]string{env.Source, p.Chat.Root, p.Chat.Key})
+	if root.Name == "" {
+		root.Name = mgr.Root().Name
+	}
 	args := []any{node, cfg.Root, string(source), p.ID}
 	liveID := node + "/" + cfg.Root + "/" + string(source) + "/" + p.ID
-	s.mu.Lock()
 	var key string
 	var data []byte
 	const where = " WHERE node=? AND root=? AND source=? AND id=?"
@@ -90,11 +126,11 @@ func (s *Service) receive(ctx context.Context, node string, cfg Settings, env En
 		// An explicit stop may overtake the start on a second Relay stream.
 		if p.Op == "cancel" {
 			_, err = s.db.Exec(`INSERT INTO replies VALUES(?,?,?,?,'','{"status":"cancelled"}')`, args...)
-			s.mu.Unlock()
+			s.receiveMu.Unlock()
 			return Result{Status: "cancelled"}, err
 		}
 		if p.Op != "start" || strings.TrimSpace(p.Message) == "" {
-			s.mu.Unlock()
+			s.receiveMu.Unlock()
 			return Result{}, errors.New("未找到原请求，不会重新执行")
 		}
 		key, err = s.destination(ctx, mgr, cfg, args[:3], env.Name, p.Message)
@@ -103,15 +139,15 @@ func (s *Service) receive(ctx context.Context, node string, cfg Settings, env En
 		}
 		if err == nil {
 			runCtx, cancel := context.WithCancel(s.ctx)
-			active = &execution{make(chan struct{}), time.Now(), cancel}
+			active = &execution{done: make(chan struct{}), started: time.Now(), cancel: cancel, agent: cfg.Agent}
 			s.live[liveID] = active
-			job := Job{cfg, key, p.ID, p.Message, runCtx.Err}
+			job := Job{Settings: cfg, Key: key, ID: p.ID, Message: p.Message, Ready: runCtx.Err, Progress: active.tracker.update}
 			go func() {
 				defer cancel()
 				result := s.Run(runCtx, job)
 				encoded, _ := json.Marshal(result)
-				s.mu.Lock()
-				defer s.mu.Unlock()
+				s.receiveMu.Lock()
+				defer s.receiveMu.Unlock()
 				if _, e := s.db.Exec("UPDATE replies SET result=?"+where+" AND chat<>''", append([]any{encoded}, args...)...); e != nil {
 					log.Printf("[devices] 保存回答失败 %v", e)
 				}
@@ -120,7 +156,7 @@ func (s *Service) receive(ctx context.Context, node string, cfg Settings, env En
 			}()
 		}
 	}
-	s.mu.Unlock()
+	s.receiveMu.Unlock()
 	if err != nil {
 		return Result{}, err
 	}
@@ -129,9 +165,19 @@ func (s *Service) receive(ctx context.Context, node string, cfg Settings, env En
 			return Result{}, err
 		}
 	}
+	if p.Op == "answer" {
+		q := ordinaryQuestion(mgr.PendingQuestion(key))
+		if active == nil || q == nil || q.CallID != p.ToolID || len(p.Answers) == 0 {
+			return Result{}, errors.New("该问题已失效，请查看最新进展")
+		}
+		if err := s.Answer(ctx, cfg.Root, key, active.agent, p.ToolID, p.Answers); err != nil {
+			return Result{}, err
+		}
+		return Result{Status: "answered"}, nil
+	}
 	if active == nil {
 		if len(data) == 0 {
-			return Result{Status: "interrupted", Next: "远端执行已中断，结果待确认，请查看远端会话。"}, nil
+			return Result{Status: "interrupted", Reply: "远端执行已中断，结果待确认，请查看远端会话。"}, nil
 		}
 		var result Result
 		err = json.Unmarshal(data, &result)
@@ -144,12 +190,9 @@ func (s *Service) receive(ctx context.Context, node string, cfg Settings, env En
 		active.cancel()
 	}
 	// A short wait avoids holding the Relay header open for the whole agent turn.
-	delay := 4 * time.Second
+	delay := 2 * time.Second
 	if p.Op == "start" {
 		delay = 100 * time.Millisecond
-	}
-	if mgr.HasPendingAskUserQuestions(ctx, key) && p.Op != "cancel" {
-		return Result{Status: "waiting_for_user", Next: "请到目标服务器的「设备协作」中处理，完成后说“继续”。"}, nil
 	}
 	select {
 	case <-ctx.Done():
@@ -158,7 +201,13 @@ func (s *Service) receive(ctx context.Context, node string, cfg Settings, env En
 		env.Payload.Op = "get"
 		return s.receive(ctx, node, cfg, env)
 	case <-time.After(delay):
-		return Result{Status: "running", Seconds: int(time.Since(active.started).Seconds())}, nil
+		r := Result{Status: "running", Seconds: int(time.Since(active.started).Seconds()), Progress: active.tracker.snapshot()}
+		if q := mgr.PendingQuestion(key); q != nil && p.Op != "cancel" {
+			r.Status = "waiting_for_user"
+			r.Question = ordinaryQuestion(q)
+			r.Next = "等待确认，处理后会自动返回结果。"
+		}
+		return r, nil
 	}
 }
 

@@ -28,7 +28,7 @@ test("quiet workbench follows real activity without silence-based overrides", as
       }
       createRoot(document.getElementById("root")).render(<App />);
     ` },
-    bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
+    bundle: true, write: false, outfile: "activity-reactions.js", platform: "browser", format: "iife", jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env.VITE_NATIVE_PLATFORM": '""' },
   });
   const browser = await chromium.launch({ headless: true, channel: "chrome" });
@@ -51,7 +51,7 @@ test("quiet workbench follows real activity without silence-based overrides", as
     });
     await page.goto("https://activity.fixture.test/");
     await page.addStyleTag({ content: readFileSync(new URL("../src/index.css", import.meta.url), "utf8").replace(/^@import.*$/gm, "") });
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    await page.addScriptTag({ content: bundle.outputFiles.find(file => file.path.endsWith(".js")).text });
     await expect(page.locator(".session-activity-emoji")).toHaveAttribute("data-emoji", "👀");
     return page;
   }

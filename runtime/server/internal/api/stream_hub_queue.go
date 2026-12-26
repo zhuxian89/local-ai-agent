@@ -101,7 +101,11 @@ func (h *StreamHub) FreezeQueuedSessionMessages(sessionKey string) ([]QueuedUser
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	state := h.pendingSessions[sessionKey]
-	if state == nil || len(state.Queue) == 0 {
+	if state == nil {
+		return nil, false
+	}
+	state.deviceReplies = deviceReplyBatch{}
+	if len(state.Queue) == 0 {
 		return nil, false
 	}
 	state.QueueFrozen = true

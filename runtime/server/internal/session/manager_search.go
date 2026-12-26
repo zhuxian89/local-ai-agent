@@ -194,7 +194,7 @@ func (m *Manager) searchSessionContent(s *Session, qLower string) (SearchHit, bo
 			continue
 		}
 		var entry Exchange
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+		if err := json.Unmarshal([]byte(line), &entry); err != nil || entry.Hidden {
 			continue
 		}
 		content := strings.TrimSpace(entry.Content)

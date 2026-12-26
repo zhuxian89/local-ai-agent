@@ -169,7 +169,7 @@ test('the multi-agent sidebar reuses the same footer pieces instead of copying t
   const app = read('../src/App.tsx');
   assert.match(app, /sidebarFooter=\{!isMobile \? \(\s*<SidebarServiceFooter\s+showMonitor=\{isStandaloneRuntime\}/);
   assert.match(app, /onRelayAction=\{handleRelayAction\}[\s\S]*?publicStandaloneVersion=\{publicStandaloneVersion\}/);
-  assert.match(read('../src/components/collab/CollabShell.tsx'), /全局模板[\s\S]*?\{sidebarFooter\}/);
+  assert.match(read('../src/components/collab/CollabSidebar.tsx'), /全局模板[\s\S]*?\{sidebarFooter\}/);
 });
 
 test('the version is shown on its own, without a product prefix', async () => {

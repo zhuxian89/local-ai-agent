@@ -64,6 +64,7 @@ type Exchange struct {
 	Effort           string                    `json:"effort,omitempty"`
 	ContextWindow    *agenttypes.ContextWindow `json:"context_window,omitempty"`
 	FastService      string                    `json:"fast_service,omitempty"`
+	Hidden           bool                      `json:"hidden,omitempty"`
 	Content          string                    `json:"content"`
 	Timestamp        time.Time                 `json:"timestamp"`
 }

@@ -144,18 +144,24 @@ func (m *Manager) AcceptPendingAskUserAnswer(ctx context.Context, sessionKey, ca
 }
 
 func (m *Manager) HasPendingAskUserQuestions(_ context.Context, sessionKey string) bool {
+	return m.PendingQuestion(sessionKey) != nil
+}
+
+func (m *Manager) PendingQuestion(sessionKey string) *agenttypes.ToolCall {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// A stable choice keeps the same question on screen across progress polls.
+	var next *agenttypes.ToolCall
 	for _, call := range m.pendingToolCalls[strings.TrimSpace(sessionKey)] {
-		if call.Kind != agenttypes.ToolKindAskUser {
+		if call.Kind != agenttypes.ToolKindAskUser || (next != nil && next.CallID < call.CallID) {
 			continue
 		}
 		switch strings.ToLower(strings.TrimSpace(call.Status)) {
 		case "", "running", "pending", "in_progress":
-			return true
+			next = &call
 		}
 	}
-	return false
+	return next
 }
 
 func (m *Manager) ClearPendingExchangeAux(_ context.Context, sessionKey string) {
@@ -209,6 +215,23 @@ func exchangeMemberSlot(ctx context.Context) string {
 	return value
 }
 
+type exchangeHiddenContextKey struct{}
+
+func WithExchangeHidden(ctx context.Context, hidden bool) context.Context {
+	if !hidden {
+		return ctx
+	}
+	return context.WithValue(ctx, exchangeHiddenContextKey{}, true)
+}
+
+func exchangeHidden(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	value, _ := ctx.Value(exchangeHiddenContextKey{}).(bool)
+	return value
+}
+
 func (m *Manager) AddExchangeForAgent(ctx context.Context, session *Session, role, content, agent, mode, effort, fastService string) error {
 	return m.AddExchangeForAgentAt(ctx, session, role, content, agent, mode, effort, fastService, time.Time{})
 }
@@ -228,6 +251,7 @@ func (m *Manager) AddExchangeForAgentAt(ctx context.Context, session *Session, r
 		Effort:           strings.TrimSpace(effort),
 		ContextWindow:    cloneContextWindow(exchangeContextWindow(ctx)),
 		FastService:      fastService,
+		Hidden:           exchangeHidden(ctx),
 		Content:          content,
 		Timestamp:        timestamp.UTC(),
 	})

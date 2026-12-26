@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"mindfs/server/internal/fs"
 	"mindfs/server/internal/relay"
 	"mindfs/server/internal/session"
 	_ "modernc.org/sqlite"
@@ -25,6 +26,9 @@ type Target struct {
 	Root    string `json:"root"`
 	Project string `json:"project"`
 	Online  bool   `json:"online"`
+	Match   string `json:"match,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	Last    string `json:"-"`
 	Pending string `json:"pending_request_id,omitempty"`
 	Status  string `json:"status,omitempty"`
 }
@@ -40,18 +44,26 @@ type Settings struct {
 }
 
 type Service struct {
-	db       *sql.DB
-	ctx      context.Context
-	store    *relay.CredentialsStore
-	bridge   Bridge
-	Route    func() string
-	Manager  func(string) (*session.Manager, error)
-	Run      func(context.Context, Job) Result
-	Cancel   func(context.Context, string, string, string) error
-	configMu sync.Mutex
-	mu       sync.Mutex
-	live     map[string]*execution
-	turns    map[Chat]*Turn
+	db        *sql.DB
+	ctx       context.Context
+	store     *relay.CredentialsStore
+	bridge    Bridge
+	Roots     func() []fs.RootInfo
+	Notify    func(Chat, string)
+	OnFinish  func(Chat, string, Activity)
+	Answer    func(context.Context, string, string, string, string, map[string]string) error
+	cancel    context.CancelFunc
+	watchMu   sync.Mutex
+	watchers  map[string]context.CancelFunc
+	Route     func() string
+	Manager   func(string) (*session.Manager, error)
+	Run       func(context.Context, Job) Result
+	Cancel    func(context.Context, string, string, string) error
+	receiveMu sync.Mutex
+	configMu  sync.Mutex
+	mu        sync.Mutex
+	live      map[string]*execution
+	turns     map[Chat]*Turn
 }
 
 type Chat struct{ Root, Key string }
@@ -78,15 +90,19 @@ func Open(ctx context.Context, dir string) (*Service, error) {
  CREATE TABLE IF NOT EXISTS settings(node TEXT PRIMARY KEY, config TEXT NOT NULL, secret TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS links(node TEXT,root TEXT,chat TEXT,target TEXT,dest TEXT,name TEXT,project TEXT,pending TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT '',PRIMARY KEY(node,root,chat,target));
  CREATE TABLE IF NOT EXISTS outgoing(id TEXT PRIMARY KEY,node TEXT,root TEXT,chat TEXT,target TEXT,dest TEXT);
- CREATE TABLE IF NOT EXISTS replies(node TEXT,root TEXT,source TEXT,id TEXT,chat TEXT NOT NULL,result TEXT NOT NULL,PRIMARY KEY(node,root,source,id));`)
+ CREATE TABLE IF NOT EXISTS replies(node TEXT,root TEXT,source TEXT,id TEXT,chat TEXT NOT NULL,result TEXT NOT NULL,PRIMARY KEY(node,root,source,id));
+ CREATE INDEX IF NOT EXISTS replies_source ON replies(node,source);
+ CREATE TABLE IF NOT EXISTS device_activity(id TEXT PRIMARY KEY, data TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS outgoing_chat ON outgoing(node,root,chat);`)
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
-	return &Service{db: db, ctx: ctx, store: store, live: map[string]*execution{}, turns: map[Chat]*Turn{}}, nil
+	ctx, cancel := context.WithCancel(ctx)
+	return &Service{cancel: cancel, watchers: map[string]context.CancelFunc{}, db: db, ctx: ctx, store: store, live: map[string]*execution{}, turns: map[Chat]*Turn{}}, nil
 }
 
-func (s *Service) Close() { s.bridge.Close(); s.db.Close() }
+func (s *Service) Close() { s.cancel(); s.bridge.Close(); s.db.Close() }
 
 type command struct {
 	Op      string   `json:"op"`
@@ -245,6 +261,24 @@ func (s *Service) Configure(ctx context.Context, browser, project string, cfg Se
 
 // Retain only the request identity so a late retry cannot recreate deleted work.
 func (s *Service) Forget(ctx context.Context, root, key string) error {
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	rows, err := s.db.QueryContext(ctx, "SELECT pending FROM links WHERE root=? AND chat=? AND pending<>''", root, key)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var pending []string
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return err
+		}
+		pending = append(pending, id)
+	}
+	if err = rows.Err(); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -252,6 +286,7 @@ func (s *Service) Forget(ctx context.Context, root, key string) error {
 	defer tx.Rollback()
 	for _, q := range []string{
 		"DELETE FROM links WHERE root=? AND chat=?",
+		"DELETE FROM device_activity WHERE id IN (SELECT id FROM outgoing WHERE root=? AND chat=?)",
 		"DELETE FROM outgoing WHERE root=? AND chat=?",
 		`UPDATE replies SET chat='',result='{"status":"deleted"}' WHERE root=? AND chat=?`,
 	} {
@@ -259,5 +294,13 @@ func (s *Service) Forget(ctx context.Context, root, key string) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	for _, id := range pending {
+		if cancel := s.watchers[id]; cancel != nil {
+			cancel()
+		}
+	}
+	return nil
 }

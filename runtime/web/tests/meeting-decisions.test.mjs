@@ -28,6 +28,6 @@ test('ready actions are not locked by interrupted follow-up answers and secondar
   const pane = read('../src/components/collab/MeetingPane.tsx');
   assert.match(pane, /const readyBusy = busy \|\| run\.status === "running";/);
   assert.ok(!/readyBusy\s*=\s*.*outstandingAnswer/.test(pane), 'interrupted follow-up answers must not lock ready actions');
-  const css = read('../src/components/collab/CollabShell.css');
+  const css = read('../src/components/collab/CollabSetup.css');
   assert.match(css, /\.collab-btn-secondary:disabled\s*\{[^}]*cursor:\s*not-allowed/);
 });

@@ -46,6 +46,7 @@ const token = randomBytes(32).toString('hex');
 const child = spawn(executable, ['--project', project], {
   cwd: work, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
   env: {...process.env, IDE_AGENT_TOKEN: token, IDE_AGENT_DATA_DIR: data,
+    IDE_AGENT_REMOTE_HOST_DIR: path.join(work, 'host'),
     MINDFS_AGENTS_CONFIG: path.join(work, 'agents.json'),
     MINDFS_STATIC_DIR: path.join(root, 'build/local-runtime/web'), MINDFS_RELAY_BASE_URL: remoteURL},
 });
