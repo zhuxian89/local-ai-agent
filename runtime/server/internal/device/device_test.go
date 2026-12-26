@@ -367,6 +367,90 @@ func TestOrdinaryMentionsWithoutCollaboration(t *testing.T) {
 	check()
 }
 
+func TestDeviceMentionsDuringRelayOutage(t *testing.T) {
+	s, _ := openDevice(t)
+	ctx := t.Context()
+	chat := Chat{"root", "local-only"}
+	var status atomic.Int32
+	status.Store(http.StatusServiceUnavailable)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch code := int(status.Load()); code {
+		case http.StatusOK:
+			json.NewEncoder(w).Encode([]Target{{ID: "mac", Name: "MacBook Pro", Online: true}, {ID: "linux", Name: "Linux", Online: true}})
+		case http.StatusServiceUnavailable:
+			http.Error(w, "service down", code)
+		default:
+			w.WriteHeader(code)
+			json.NewEncoder(w).Encode(map[string]string{"error": "relay error"})
+		}
+	}))
+	defer server.Close()
+	if err := s.store.Save(relay.Credentials{Relay: relay.RelayCredentials{
+		NodeID: "source", DeviceToken: "test", Endpoint: "ws" + strings.TrimPrefix(server.URL, "http") + "/ws/connector",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(text string, wantError bool) {
+		t.Helper()
+		targets, err := s.ResolveMentions(ctx, "local", text)
+		if (err != nil) != wantError || len(targets) != 0 {
+			t.Errorf("preflight %q: targets=%v err=%v", text, targets, err)
+		}
+		turn, err := s.Begin(ctx, "local", chat, text)
+		if turn != nil {
+			turn.Close()
+		}
+		if (err != nil) != wantError || turn != nil {
+			t.Errorf("send %q: turn=%t err=%v", text, turn != nil, err)
+		}
+	}
+	check("解释 @Override", false)
+	check("解释 @scope/package", false)
+	check("@scope/package 怎么安装", false)
+	check("@Override", false)
+	check("@Linux 读日志", true)
+	check("@Linux服务器，查日志", true)
+
+	status.Store(http.StatusOK)
+	if targets, err := s.List(ctx, "local"); err != nil || len(targets) != 2 {
+		t.Fatalf("list: %v %v", targets, err)
+	}
+	status.Store(http.StatusBadGateway)
+	check("帮我问 @MacBook Pro", true)
+	check("解释 @Override，再问 @Linux，检查日志", true)
+	check("解释 @Linuxes 和 `@Linux`", false)
+	check("@Override public String toString()", false)
+	if _, err := s.List(ctx, "local"); err == nil {
+		t.Fatal("explicit discovery should report the outage")
+	}
+	status.Store(http.StatusForbidden)
+	check("请联系 @Linux", true)
+	status.Store(http.StatusOK)
+	if targets, err := s.ResolveMentions(ctx, "local", "问 @Linux"); err != nil || len(targets) != 1 || targets[0].ID != "linux" {
+		t.Fatalf("after recovery: %v %v", targets, err)
+	}
+	turn, err := s.Begin(ctx, "local", Chat{"root", "linked"}, "@Linux 读日志")
+	if err != nil || turn == nil {
+		t.Fatalf("link after recovery: %v", err)
+	}
+	turn.Close()
+	server.Close()
+	check("解释 @Override", false)
+	check("请联系 @Linux", true)
+	restarted, err := Open(ctx, os.Getenv("IDE_AGENT_DATA_DIR"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	if _, err := restarted.ResolveMentions(ctx, "local", "请联系 @Linux"); err == nil {
+		t.Fatal("a previously linked device became plain text after restart")
+	}
+	if linked, err := s.HasLinks(ctx, chat); err != nil || linked {
+		t.Fatalf("unexpected link: %t %v", linked, err)
+	}
+}
+
 func TestStopTargetsOnlyOriginalTurn(t *testing.T) {
 	s, _ := openDevice(t)
 	var stopped []string

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -64,6 +65,12 @@ type Service struct {
 	mu        sync.Mutex
 	live      map[string]*execution
 	turns     map[Chat]*Turn
+
+	// Only names, never routing or authorization data. Protected by mu.
+	lastList struct {
+		node, base string
+		names      []Target
+	}
 }
 
 type Chat struct{ Root, Key string }
@@ -170,6 +177,9 @@ func (c client) send(ctx context.Context, in command, out any) error {
 		if resp.StatusCode == 404 {
 			return errUnsupported
 		}
+		if in.Op == "list" && resp.StatusCode >= http.StatusInternalServerError {
+			return &relayFailure{resp.StatusCode, "Relay " + resp.Status}
+		}
 		return fmt.Errorf("Relay %s", resp.Status)
 	}
 	return dec.Decode(out)
@@ -180,9 +190,22 @@ func (s *Service) List(ctx context.Context, browser string) ([]Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.list(ctx, c)
+}
+
+func (s *Service) list(ctx context.Context, c client) ([]Target, error) {
 	var targets []Target
-	err = c.send(ctx, command{Op: "list"}, &targets)
-	return targets, err
+	if err := c.send(ctx, command{Op: "list"}, &targets); err != nil {
+		return nil, err
+	}
+	names := make([]Target, len(targets))
+	for i, target := range targets {
+		names[i] = Target{Name: target.Name, Online: target.Online}
+	}
+	s.mu.Lock()
+	s.lastList.node, s.lastList.base, s.lastList.names = c.node, c.base, names
+	s.mu.Unlock()
+	return targets, nil
 }
 
 // An ordinary message can include @Override or a package name even without Relay.
@@ -190,14 +213,27 @@ func (s *Service) ResolveMentions(ctx context.Context, browser, text string) ([]
 	if browser == "" || !HasMention(text) {
 		return nil, nil
 	}
-	targets, err := s.List(ctx, browser)
-	if errors.Is(err, errUnbound) || errors.Is(err, errUnsupported) {
+	c, err := s.client(browser)
+	if errors.Is(err, errUnbound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return Mentions(text, targets)
+	targets, err := s.list(ctx, c)
+	if err == nil {
+		return Mentions(text, targets)
+	}
+	if errors.Is(err, errUnsupported) {
+		return nil, nil
+	}
+	var failure *relayFailure
+	var network *url.Error
+	unavailable := errors.As(err, &network) || (errors.As(err, &failure) && failure.status >= http.StatusInternalServerError)
+	if ctx.Err() != nil || !unavailable {
+		return nil, err
+	}
+	return nil, s.checkOfflineMention(ctx, c, text, err)
 }
 
 func (s *Service) settings(node string) (Settings, string, error) {

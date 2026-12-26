@@ -1,8 +1,11 @@
 feature: 2026-11-11-standalone-backend
 status: in_progress
 entrypoint: README.md
-current_step: collab-maintenance-20261226
+current_step: relay-ordinary-mentions
 steps:
+- id: relay-ordinary-mentions
+  description: 设备列表遇到网络故障或 5xx 时，正文中的普通 @ 文本可正常发送，已知设备点名仍保留草稿并显示原错。源码和隔离回归已完成，未打包发布。
+  status: done
 - id: collab-maintenance-20261226
   description: 自动续写、协作暂停、模板加载和测试目录隔离已修复。多模型协作前后端已按职责拆分。后端 32 个测试包、网页 463 项、隔离冒烟 12 项通过。源码已提交至本地 main（a0f5dd6），未打包发布。
   status: done
