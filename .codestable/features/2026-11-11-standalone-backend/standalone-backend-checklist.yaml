@@ -4,13 +4,13 @@ entrypoint: README.md
 current_step: standalone-preview-89-5
 steps:
 - id: standalone-preview-89-5
-  description: 按用户要求合入协作页宽屏和移动布局，原候选不发布。正在从新提交构建 .5，复验受影响范围。
-  status: in_progress
+  description: 独立后台 0.1.89-standalone.5 已公开预发布，包含个人工具、本周建议、问题反馈与协作新建页改版。24 个公开附件已逐字节验证，默认版本仍为 0.1.88。
+  status: done
 - id: relay-ordinary-mentions
-  description: 设备列表遇到网络故障或 5xx 时，正文中的普通 @ 文本可正常发送，已知设备点名仍保留草稿并显示原错。源码和隔离回归已完成，未打包发布。
+  description: 设备列表遇到网络故障或 5xx 时，正文中的普通 @ 文本可正常发送，已知设备点名仍保留草稿并显示原错。已随 0.1.89-standalone.5 预发布。
   status: done
 - id: collab-maintenance-20261226
-  description: 自动续写、协作暂停、模板加载和测试目录隔离已修复。多模型协作前后端已按职责拆分。后端 32 个测试包、网页 463 项、隔离冒烟 12 项通过。源码已提交至本地 main（a0f5dd6），未打包发布。
+  description: 自动续写、协作暂停、模板加载和测试目录隔离已修复。多模型协作前后端已按职责拆分。后端 32 个测试包、网页 463 项、隔离冒烟 12 项通过。已随 0.1.89-standalone.5 预发布。
   status: done
 - id: standalone-preview-0-1-89-standalone-1
   description: 已在 GitHub 预发布 0.1.89-standalone.1，支持 Windows、macOS 和 Linux 的 x64 与 ARM64。按用户要求跳过本次发版验证，正式默认版本仍为 0.1.88。

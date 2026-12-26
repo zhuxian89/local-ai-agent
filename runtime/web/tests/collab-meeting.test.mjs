@@ -299,9 +299,10 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   const picker = page.getByRole("region", { name: "参会成员" });
   const leads = picker.locator(".meeting-picker-person");
   await expect(leads).toHaveCount(2);
-  const templateRow = page.locator(".collab-template-row");
-  const templateLabel = templateRow.getByText("模板", { exact: true });
-  const skillButton = templateRow.getByRole("button", { name: /附加规范 Skill \(8\)/ });
+  const config = page.getByLabel("协作配置");
+  const templateLabel = config.getByText("协作模板", { exact: true });
+  const template = config.getByLabel("选择协作模板");
+  const skillButton = config.getByRole("button", { name: /附加规范 Skill \(8\)/ });
   await expect(skillButton).toBeVisible();
   for (const width of [430, 375, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -311,10 +312,11 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
       return range.getClientRects().length;
     });
     assert.equal(labelLines, 1, `模板 label wrapped at ${width}px`);
-    const selectBox = await templateRow.locator("select").boundingBox();
+    const selectBox = await template.boundingBox();
     const skillBox = await skillButton.boundingBox();
-    assert.ok(skillBox.x >= selectBox.x + selectBox.width && skillBox.x + skillBox.width <= width);
-    assert.ok(skillBox.y < selectBox.y + selectBox.height && selectBox.y < skillBox.y + skillBox.height);
+    assert.ok(selectBox.x >= 0 && selectBox.x + selectBox.width <= width, "模板选择框应在屏幕内");
+    assert.ok(skillBox.x >= 0 && skillBox.x + skillBox.width <= width, "Skill 入口应在屏幕内");
+    assert.ok(skillBox.y >= selectBox.y + selectBox.height, "Skill 入口位于模板下方，不能重叠");
   }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok((await page.locator(".meeting-mode-switch").boundingBox()).height <= 36);
@@ -400,7 +402,7 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await expect(page.getByLabel("讨论方式")).toHaveCount(0);
   await expect(page.getByLabel("成员1权限")).toHaveValue("");
   await page.getByLabel("成员2权限").selectOption("agent-default");
-  await page.getByPlaceholder("输入会议议题", { exact: false }).fill("如何升级已有数据");
+  await agenda.fill("如何升级已有数据");
   await page.getByRole("checkbox", { name: "先做需求理解" }).uncheck();
   await page.getByRole("button", { name: "开始会议", exact: true }).click();
   await expect(page.getByLabel("会议流程")).toBeVisible();
@@ -592,7 +594,7 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await templateEditor.getByRole("button", { name: "应用", exact: true }).click();
   await expect(page.getByLabel("讨论方式")).toHaveCount(0);
   const topic = "为什么会重复发送消息？";
-  await page.getByPlaceholder("输入会议议题", { exact: false }).fill(topic);
+  await agenda.fill(topic);
   await page.getByRole("checkbox", { name: "先做需求理解" }).uncheck();
   await page.getByRole("button", { name: "开始会议", exact: true }).click();
   await expect(page.getByLabel("当前轮次")).toContainText("多议题");
@@ -656,7 +658,7 @@ test("开大会群聊与附件点名、多议题逐项裁决并实现、单议�
   await page.locator(".remote-topbar .collab-entry-btn:visible").first().click();
   await page.getByRole("button", { name: "开大会", exact: true }).click();
   await expect(page.getByLabel("讨论方式")).toHaveCount(0);
-  await page.getByPlaceholder("输入会议议题", { exact: false }).fill("多条目折叠与一键否决验证");
+  await agenda.fill("多条目折叠与一键否决验证");
   await page.getByRole("checkbox", { name: "先做需求理解" }).uncheck();
   await page.getByRole("button", { name: "开始会议", exact: true }).click();
   finishRound(detail);
